@@ -1,0 +1,12 @@
+parameters:
+    paths:
+        - app/
+        - routes/
+        - tests/
+        - database/
+    level: max
+    ignoreErrors:
+        # Larastan is doesn't work on laravel 13, that's why these ignore errors exist.
+
+        
+
