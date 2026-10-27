@@ -1,8 +1,11 @@
 <?php
 
+use App\Http\Controllers\BuildingController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
+
+Route::apiResource('/buildings', BuildingController::class)->except(['update']);
 
 Route::get('/up', function () {
     return response()->json(['api_status' => 'up'], 200);
