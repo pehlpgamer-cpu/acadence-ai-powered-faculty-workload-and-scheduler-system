@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\BuildingController;
+use App\Http\Controllers\Api\V1\BuildingController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
