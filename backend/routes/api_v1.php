@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\AuthController;
 
 
-Route::apiResource('/buildings', BuildingController::class)->except(['update']);
+
 
 Route::get('/up', function () {
     return response()->json(['api_status' => 'up'], 200);
@@ -17,6 +17,7 @@ Route::prefix('auth')->group(function () {
     Route::post('login', [AuthController::class, 'login']);
 });
 
+
 // Protected routes: the auth:api middleware rejects requests without a valid token (401)
 Route::middleware('auth:api')->group(function () {
     Route::prefix('auth')->group(function () {
@@ -25,3 +26,5 @@ Route::middleware('auth:api')->group(function () {
         Route::post('refresh', [AuthController::class, 'refresh']);
     });
 });
+
+Route::apiResource('buildings', BuildingController::class);

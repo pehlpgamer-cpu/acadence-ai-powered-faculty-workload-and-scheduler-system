@@ -4,18 +4,19 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Requests\StoreBuildingRequest;
 use App\Http\Requests\UpdateBuildingRequest;
+use App\Http\Resources\V1\BuildingResource;
 use App\Models\Building;
 use Illuminate\Http\JsonResponse;
+use Laravel\Mcp\Request;
 
 class BuildingController
 {
     /**
      * Display a listing of the resource.
      */
-    public function index(): JsonResponse
+    public function index(Request $request)
     {
-        $buildings = Building::query()->paginate();
-        return response()->json($buildings);
+        return BuildingResource::collection(Building::paginate());
     }
 
     /**
@@ -31,7 +32,7 @@ class BuildingController
      */
     public function show(Building $building)
     {
-        //
+        return new BuildingResource($building);
     }
 
     /**
