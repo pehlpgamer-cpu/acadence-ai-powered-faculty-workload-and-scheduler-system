@@ -23,6 +23,10 @@ class DatabaseSeeder extends Seeder
             'email' => 'admin@example.com',
         ]);
 
-        Building::factory(20)->create();
+        // Building::factory(20)->create();
+
+        $this->call([
+            BuildingSeeder::class
+        ]);
     }
 }

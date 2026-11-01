@@ -2,27 +2,29 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Api\V1\Buildings\CreateBuildingAction;
+use App\Actions\Api\V1\Buildings\GetBuildingAction;
+use App\Actions\Api\V1\Buildings\QueryBuildingsAction;
 use App\Http\Requests\StoreBuildingRequest;
 use App\Http\Requests\UpdateBuildingRequest;
-use App\Http\Resources\V1\BuildingResource;
+use App\Http\Resources\Api\V1\BuildingResource;
 use App\Models\Building;
-use Illuminate\Http\JsonResponse;
-use Laravel\Mcp\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class BuildingController
 {
     /**
      * Display a listing of the resource.
      */
-    public function index(Request $request)
+    public function index(QueryBuildingsAction $action): LengthAwarePaginator
     {
-        return BuildingResource::collection(Building::paginate());
+        return $action();
     }
 
     /**
      * Store a newly created resource in storage.
      */
-    public function store(StoreBuildingRequest $request)
+    public function store(StoreBuildingRequest $request, CreateBuildingAction $action)
     {
         //
     }
@@ -30,9 +32,9 @@ class BuildingController
     /**
      * Display the specified resource.
      */
-    public function show(Building $building)
+    public function show(Building $building, GetBuildingAction $action)
     {
-        return new BuildingResource($building);
+        return $action($building);
     }
 
     /**
