@@ -15,8 +15,12 @@ class BuildingSeeder extends Seeder
     {
         $buildings = [
             $this->seed('IT Building', 2, 7),
-            $this->seed('Fisheries', 5, 40),
+            $this->seed('Fisheries', 6, 40),
             $this->seed('CAS', 2, 24),
+            $this->seed('HM building', 5, 32),
+            $this->seed('nameless building 001', 3, 15),
+            $this->seed('nameless building 002', 1, 7),
+
         ];
 
         foreach ($buildings as $building)

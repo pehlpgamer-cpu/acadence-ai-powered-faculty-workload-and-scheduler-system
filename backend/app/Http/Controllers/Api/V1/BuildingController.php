@@ -2,54 +2,130 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Actions\Api\V1\Buildings\CreateBuildingAction;
-use App\Actions\Api\V1\Buildings\GetBuildingAction;
-use App\Actions\Api\V1\Buildings\QueryBuildingsAction;
 use App\Http\Requests\StoreBuildingRequest;
 use App\Http\Requests\UpdateBuildingRequest;
 use App\Http\Resources\Api\V1\BuildingResource;
 use App\Models\Building;
+use Dedoc\Scramble\Attributes\PathParameter;
+use Dedoc\Scramble\Attributes\QueryParameter;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\Enums\FilterOperator;
+use Spatie\QueryBuilder\QueryBuilder;
 
 class BuildingController
 {
     /**
      * Display a listing of the resource.
      */
-    public function index(QueryBuildingsAction $action): LengthAwarePaginator
+    #[QueryParameter( 'filter[name]',   type: 'string', example: 'IT Building')]
+    #[QueryParameter( 'filter[rooms]',  type: 'int',)]
+    #[QueryParameter( 'filter[floors]', type: 'int',)]
+    #[QueryParameter( 'filter[trashed]', type: 'string', examples: ['only', 'with'])]
+    public function index(): LengthAwarePaginator
     {
-        return $action();
+        return QueryBuilder::for(Building::class)
+            ->allowedFilters('name', 
+                AllowedFilter::operator('rooms', FilterOperator::DYNAMIC),
+                AllowedFilter::operator('floors', FilterOperator::DYNAMIC),
+                AllowedFilter::trashed()
+            )
+            ->defaultSort('name')
+            ->allowedSorts('name', 'floors', 'rooms')
+            ->paginate()
+            ->appends(request()->query());
     }
 
     /**
      * Store a newly created resource in storage.
      */
-    public function store(StoreBuildingRequest $request, CreateBuildingAction $action)
+    public function store(StoreBuildingRequest $request): JsonResponse
     {
-        //
+        $building = DB::transaction(
+            callback:
+                function () use ($request)
+                {
+                    return Building::query()->create([
+                        'name' => $request->name,
+                        'floors' => $request->floors,
+                        'rooms' => $request->rooms,
+                        'google_map_link' => $request->google_map_link,
+                    ]);
+                },
+            attempts: 2
+        );
+        return response()->json(BuildingResource::make($building), 201);
     }
 
     /**
      * Display the specified resource.
      */
-    public function show(Building $building, GetBuildingAction $action)
+    #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
+    public function show(Building $building): JsonResponse
     {
-        return $action($building);
+        return response()->json(BuildingResource::make($building));
     }
 
     /**
      * Update the specified resource in storage.
      */
+    #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
     public function update(UpdateBuildingRequest $request, Building $building)
     {
-        //
+        
+        DB::transaction(
+            callback: function () use ($request, $building)
+            {
+                if ($request->filled('name'))
+                    $building->update(['name' => $request->name]);
+
+                if ($request->filled('floors'))
+                    $building->update(['floors' => $request->floors]);
+
+                if ($request->rooms !== null)
+                    $building->update(['rooms' => $request->rooms]);
+
+                if ($request->google_map_link !== null)
+                    $building->update(['google_map_link' => $request->google_map_link]);
+            },
+            attempts: 2
+        );
+        return response()->json(BuildingResource::make($building));
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Building $building)
+    public function destroy(Building $building): JsonResponse
     {
-        //
+
+        $isSuccessful = DB::transaction(
+            callback: function() use ($building)
+            {
+                return $building->delete();
+            },
+            attempts: 2
+        );
+        if ($isSuccessful)
+        {
+            return response()->json([
+                'message' => "successfully deleted $building building"
+            ]);
+        }
+        else
+        {
+            return response()->json(
+                data: [
+                    'message' => "building $building not found"
+                ],
+                status: 404
+            );
+
+        }
     }
+
+
 }

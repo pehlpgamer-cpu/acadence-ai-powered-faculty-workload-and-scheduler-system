@@ -3,9 +3,11 @@
 use App\Http\Controllers\Api\V1\BuildingController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\WorkloadScheduleController;
+use Dedoc\Scramble\Scramble;
 
-
-
+// Scramble::registerUiRoute(path: 'docs/v1', api: 'v1');
+// Scramble::registerJsonSpecificationRoute(path: 'docs/v1.json', api: 'v1');
 
 Route::get('/up', function () {
     return response()->json(['api_status' => 'up'], 200);
@@ -28,3 +30,5 @@ Route::middleware('auth:api')->group(function () {
 });
 
 Route::apiResource('buildings', BuildingController::class);
+Route::apiResource('workload_schedule', WorkloadScheduleController::class);
+

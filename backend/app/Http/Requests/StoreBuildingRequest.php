@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Building;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule as R;
 
 class StoreBuildingRequest extends FormRequest
 {
@@ -12,7 +14,7 @@ class StoreBuildingRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return false;
+        return true;
     }
 
     /**
@@ -23,7 +25,31 @@ class StoreBuildingRequest extends FormRequest
     public function rules(): array
     {
         return [
-            //
+            'name' => [
+                R::required(),
+                R::string(),
+                R::unique(Building::class, 'name'),
+                'min:1',
+                'max:32'
+            ],
+            'floors' => [
+                R::required(),
+                'integer:strict',
+                'min:1',
+                'max:10'
+            ],
+            'rooms' => [
+                R::required(),
+                'integer:strict',
+                'min:1',
+                'max:100'
+            ],
+            'google_map_link' => [
+                R::nullable(),
+                R::string(),
+                R::activeUrl(),
+                'max:255'
+            ],
         ];
     }
 }
