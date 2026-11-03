@@ -20,6 +20,6 @@ class BuildingResource extends JsonApiResource
      * The resource's relationships.
      */
     public $relationships = [
-        'rooms'
+        //'assignedRooms' => RoomResource::class,
     ];
 }

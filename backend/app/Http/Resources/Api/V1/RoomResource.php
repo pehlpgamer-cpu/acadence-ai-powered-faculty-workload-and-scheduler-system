@@ -1,0 +1,19 @@
+<?php
+
+namespace App\Http\Resources\Api\V1;
+
+use Illuminate\Http\Resources\JsonApi\JsonApiResource;
+
+class RoomResource extends JsonApiResource
+{
+    public $attributes = [
+        'name',
+    ];
+
+    public $relationships = [
+        // 'building' => BuildingResource::class,
+        // 'roomType' => RoomTypeResource::class,
+        // 'courses' => CourseResource::class,
+        // 'courseRooms' => CourseRoomResource::class,
+    ];
+}

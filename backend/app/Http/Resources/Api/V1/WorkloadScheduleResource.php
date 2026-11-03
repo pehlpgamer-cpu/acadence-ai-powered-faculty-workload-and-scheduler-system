@@ -1,0 +1,22 @@
+<?php
+
+namespace App\Http\Resources\Api\V1;
+
+use Illuminate\Http\Resources\JsonApi\JsonApiResource;
+
+class WorkloadScheduleResource extends JsonApiResource
+{
+    public $attributes = [
+        'is_on_site',
+        'time_start',
+        'time_end',
+        'day'
+    ];
+
+    public $relationships = [
+        // 'workloadType' => WorkloadTypeResource::class,
+        // 'faculty' => UserResource::class,
+        // 'course' => CourseResource::class,
+        // 'room' => RoomResource::class,
+    ];
+}

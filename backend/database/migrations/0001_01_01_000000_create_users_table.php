@@ -21,6 +21,23 @@ return new class extends Migration
             $table->timestamps();
         });
 
+        // Schema::create('users', function (Blueprint $table) {
+        //     $table->uuid('id')->primary();
+        //     $table->string('email', 128)->unique();
+        //     $table->string('password', 256);
+        //     $table->string('first_name', 32);
+        //     $table->string('middle_name', 32)->nullable();
+        //     $table->string('last_name', 32);
+        //     $table->string('major')->nullable();
+        //     $table->date('birth_date');
+        //     $table->integer('workload_hours');
+        //     $table->integer('overload_priority');
+        //     $table->dateTime('approved_at')->nullable()->default(null);
+        //     $table->foreignUuid('gender_id')->constrained('genders')->restrictOnDelete();
+        //     $table->rememberToken();
+        //     $table->timestamps();
+        // });
+
         Schema::create('password_reset_tokens', function (Blueprint $table) {
             $table->string('email')->primary();
             $table->string('token');

@@ -2,15 +2,13 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Http\Requests\StoreBuildingRequest;
-use App\Http\Requests\UpdateBuildingRequest;
+use App\Http\Requests\Api\V1\StoreBuildingRequest;
+use App\Http\Requests\Api\V1\UpdateBuildingRequest;
 use App\Http\Resources\Api\V1\BuildingResource;
 use App\Models\Building;
 use Dedoc\Scramble\Attributes\PathParameter;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\Enums\FilterOperator;
@@ -24,10 +22,11 @@ class BuildingController
     #[QueryParameter( 'filter[name]',   type: 'string', example: 'IT Building')]
     #[QueryParameter( 'filter[rooms]',  type: 'int',)]
     #[QueryParameter( 'filter[floors]', type: 'int',)]
-    #[QueryParameter( 'filter[trashed]', type: 'string', examples: ['only', 'with'])]
-    public function index(): LengthAwarePaginator
+    #[QueryParameter( 'filter[trashed]', type: 'string')]
+    #[QueryParameter( 'sort', type: 'string', example: 'name,-rooms,floors')]
+    public function index(): JsonResponse
     {
-        return QueryBuilder::for(Building::class)
+        $response = QueryBuilder::for(Building::class)
             ->allowedFilters('name', 
                 AllowedFilter::operator('rooms', FilterOperator::DYNAMIC),
                 AllowedFilter::operator('floors', FilterOperator::DYNAMIC),
@@ -37,6 +36,8 @@ class BuildingController
             ->allowedSorts('name', 'floors', 'rooms')
             ->paginate()
             ->appends(request()->query());
+
+        return response()->json($response);
     }
 
     /**
@@ -73,7 +74,7 @@ class BuildingController
      * Update the specified resource in storage.
      */
     #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
-    public function update(UpdateBuildingRequest $request, Building $building)
+    public function update(UpdateBuildingRequest $request, Building $building): JsonResponse
     {
         
         DB::transaction(

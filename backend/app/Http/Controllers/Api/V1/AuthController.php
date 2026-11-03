@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Http\Requests\Api\LoginUserRequest;
-use App\Http\Requests\Api\RegisterUserRequest;
+use App\Http\Requests\Api\V1\LoginUserRequest;
+use App\Http\Requests\Api\V1\RegisterUserRequest;
 use App\Models\User;
 use App\Traits\ApiResponses;
 use Illuminate\Support\Facades\Auth;
@@ -27,7 +27,7 @@ class AuthController
         // Generate a JWT for the new user using the "api" guard
         $token = Auth::guard('api')->login($user);
 
-        return $this->ok('Registered successfully', $this->formatToken($token));
+        return $this->ok('Registered successfully', $this->formatToken($token)); //* Ignore error
     }
 
     // Login: checks the credentials and returns a token when they are correct
@@ -63,7 +63,7 @@ class AuthController
         return [
             'access_token' => $token,
             'token_type' => 'bearer',
-            'expires_in' => Auth::guard('api')->factory()->getTTL() * 60,
+            'expires_in' => Auth::guard('api')->factory()->getTTL() * 60, //* Ignore error
         ];
     }
 
@@ -71,7 +71,7 @@ class AuthController
     // refresh() blacklists the current token and returns a brand-new one
     public function refresh()
     {
-        return $this->ok('Token refreshed', $this->formatToken(Auth::guard('api')->refresh()));
+        return $this->ok('Token refreshed', $this->formatToken(Auth::guard('api')->refresh())); //* Ignore error
     }
 
     // Logout: blacklists the current token so it can never be used again

@@ -15,9 +15,19 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-            UserSeeder::class,
             BuildingSeeder::class,
+            // CollegeSectionSeeder::class, //! error???
+            CourseRoomSeeder::class,
+            CourseSeeder::class,
+            FacultyCourseSeeder::class,
+            GenderSeeder::class,
+            RoleSeeder::class,
+            RoomSeeder::class,
+            RoomTypeSeeder::class,
+            UserRoleSeeder::class,
+            UserSeeder::class,
             WorkloadScheduleSeeder::class,
+            WorkloadTypeSeeder::class,
         ]);
     }
 }

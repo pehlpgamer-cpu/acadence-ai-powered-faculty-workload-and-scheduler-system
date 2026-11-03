@@ -1,13 +1,20 @@
 <?php
 
-use App\Http\Controllers\Api\V1\BuildingController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\AuthController;
-use App\Http\Controllers\WorkloadScheduleController;
-use Dedoc\Scramble\Scramble;
+use App\Http\Controllers\Api\V1\BuildingController;
+use App\Http\Controllers\Api\V1\CollegeSectionController;
+use App\Http\Controllers\Api\V1\CourseController;
 
-// Scramble::registerUiRoute(path: 'docs/v1', api: 'v1');
-// Scramble::registerJsonSpecificationRoute(path: 'docs/v1.json', api: 'v1');
+use App\Http\Controllers\Api\V1\GenderController;
+use App\Http\Controllers\Api\V1\RoleController;
+use App\Http\Controllers\Api\V1\RoomController;
+use App\Http\Controllers\Api\V1\RoomTypeController;
+
+use App\Http\Controllers\Api\V1\UserController;
+
+use App\Http\Controllers\Api\V1\WorkloadScheduleController;
+use App\Http\Controllers\Api\V1\WorkloadTypeController;
 
 Route::get('/up', function () {
     return response()->json(['api_status' => 'up'], 200);
@@ -30,5 +37,14 @@ Route::middleware('auth:api')->group(function () {
 });
 
 Route::apiResource('buildings', BuildingController::class);
-Route::apiResource('workload_schedule', WorkloadScheduleController::class);
+Route::apiResource('buildings', BuildingController::class);
+Route::apiResource('genders', GenderController::class);
+Route::apiResource('roles', RoleController::class);
+Route::apiResource('workload-types', WorkloadTypeController::class)->parameters(['workload-types' => 'workloadType']);
+Route::apiResource('room-types', RoomTypeController::class)->parameters(['room-types' => 'roomType']);
+Route::apiResource('courses', CourseController::class);
+Route::apiResource('college-sections', CollegeSectionController::class)->parameters(['college-sections' => 'collegeSection']);
 
+Route::apiResource('rooms', RoomController::class);
+Route::apiResource('users', UserController::class);
+Route::apiResource('workload-schedules', WorkloadScheduleController::class)->parameters(['workload-schedules' => 'workloadSchedule']);

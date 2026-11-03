@@ -1,0 +1,22 @@
+<?php
+
+namespace App\Http\Requests\Api\V1;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class UpdateRoomRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'name' => ['sometimes', 'required', 'string', 'max:32'],
+            'room_type_id' => ['sometimes', 'required', 'uuid', 'exists:room_types,id'],
+            'building_id' => ['sometimes', 'required', 'uuid', 'exists:buildings,id'],
+        ];
+    }
+}

@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Requests\Api\V1\StoreWorkloadScheduleRequest;
+use App\Http\Requests\Api\V1\UpdateWorkloadScheduleRequest;
+use App\Http\Resources\Api\V1\WorkloadScheduleResource;
+use App\Models\WorkloadSchedule;
+
+use Dedoc\Scramble\Attributes\PathParameter;
+use Dedoc\Scramble\Attributes\QueryParameter;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+
+use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\QueryBuilder;
+
+class WorkloadScheduleController
+{
+    /**
+     * Display a listing of the resource.
+     */
+    #[QueryParameter('filter[faculty_id]', type: 'string')]
+    #[QueryParameter('filter[workload_type_id]', type: 'string')]
+    #[QueryParameter('filter[course_id]', type: 'string')]
+    #[QueryParameter('filter[room_id]', type: 'string')]
+    #[QueryParameter('filter[time_block_id]', type: 'string')]
+    #[QueryParameter('sort', type: 'string', example: 'faculty_id,-created_at')]
+    public function index(): JsonResponse
+    {
+        $response = QueryBuilder::for(WorkloadSchedule::class)
+            ->allowedFilters(
+                AllowedFilter::exact('faculty_id'),
+                AllowedFilter::exact('workload_type_id'),
+                AllowedFilter::exact('course_id'),
+                AllowedFilter::exact('room_id'),
+                AllowedFilter::exact('time_block_id')
+            )
+            ->defaultSort('faculty_id')
+            ->allowedSorts('faculty_id', 'workload_type_id', 'time_block_id', 'course_id', 'room_id')
+            ->paginate()
+            ->appends(request()->query());
+
+        return response()->json($response);
+    }
+
+    /**
+     * Store a newly created resource in storage.
+     */
+    public function store(StoreWorkloadScheduleRequest $request): JsonResponse
+    {
+        $workloadSchedule = DB::transaction(
+            callback: function () use ($request) {
+                
+            },
+            attempts: 2
+        );
+
+        return response()->json(WorkloadScheduleResource::make($workloadSchedule), 201);
+    }
+
+    /**
+     * Display the specified resource.
+     */
+    #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
+    public function show(WorkloadSchedule $workloadSchedule): JsonResponse
+    {
+        return response()->json(WorkloadScheduleResource::make($workloadSchedule));
+    }
+
+    /**
+     * Update the specified resource in storage.
+     */
+    #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
+    public function update(UpdateWorkloadScheduleRequest $request, WorkloadSchedule $workloadSchedule): JsonResponse
+    {
+        DB::transaction(
+            callback: function () use ($request) {
+                
+            },
+            attempts: 2
+        );
+
+        return response()->json(WorkloadScheduleResource::make($workloadSchedule->refresh()));
+    }
+
+    /**
+     * Remove the specified resource from storage.
+     */
+    #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
+    public function destroy(WorkloadSchedule $workloadSchedule): JsonResponse
+    {
+        $isSuccessful = DB::transaction(
+            callback: function () use ($workloadSchedule) {
+                return $workloadSchedule->delete();
+            },
+            attempts: 2
+        );
+
+        if ($isSuccessful) {
+            return response()->json([
+                'message' => "successfully deleted workloadschedule $workloadSchedule->id"
+            ]);
+        }
+
+        return response()->json(
+            data: [
+                'message' => "workloadschedule $workloadSchedule->id not found"
+            ],
+            status: 404
+        );
+    }
+
+    
+}

@@ -3,41 +3,41 @@
 namespace Database\Seeders;
 
 use App\Models\Building;
-
 use Illuminate\Database\Seeder;
 
 class BuildingSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         $buildings = [
-            $this->seed('IT Building', 2, 7),
-            $this->seed('Fisheries', 6, 40),
-            $this->seed('CAS', 2, 24),
-            $this->seed('HM building', 5, 32),
-            $this->seed('nameless building 001', 3, 15),
-            $this->seed('nameless building 002', 1, 7),
-
+            $this->seed('0192f8a0-7b31-7c21-8d00-000000000001', 'IT Building', 2, 7),
+            $this->seed('0192f8a0-7b31-7c21-8d00-000000000002', 'Fisheries', 6, 40),
+            $this->seed('0192f8a0-7b31-7c21-8d00-000000000003', 'CAS', 2, 24),
+            $this->seed('0192f8a0-7b31-7c21-8d00-000000000004', 'HM building', 5, 32),
+            $this->seed('0192f8a0-7b31-7c21-8d00-000000000005', 'nameless building 001', 3, 15),
+            $this->seed('0192f8a0-7b31-7c21-8d00-000000000006', 'nameless building 002', 1, 7),
         ];
 
-        foreach ($buildings as $building)
-        {
+        foreach ($buildings as $building) {
             Building::factory()->create([
+                'id' => $building['id'],
                 'name' => $building['name'],
                 'floors' => $building['floors'],
                 'rooms' => $building['rooms'],
                 'google_map_link' => $building['google_map_link'],
             ]);
         }
-    
     }
 
-    private function seed(string $name, int $floors, int $rooms, ?string $google_map_link = null): array
-    {
+    private function seed(
+        string $id,
+        string $name,
+        int $floors,
+        int $rooms,
+        ?string $google_map_link = null
+    ): array {
         return [
+            'id' => $id,
             'name' => $name,
             'floors' => $floors,
             'rooms' => $rooms,

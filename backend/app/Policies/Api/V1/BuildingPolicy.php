@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Api\V1\Policies;
+namespace App\Policies\Api\V1;
 
 use App\Models\Building;
 use App\Models\User;

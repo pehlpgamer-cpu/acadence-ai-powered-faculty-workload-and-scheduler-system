@@ -12,7 +12,16 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('workload_schedules', function (Blueprint $table) {
-            $table->id();
+            $table->uuid('id')->primary();
+            $table->boolean('is_on_site')->default(true);
+            $table->time('time_start');
+            $table->time('time_end');
+            $table->string('day', 24);
+            $table->foreignUuid('workload_type_id')->constrained('workload_types')->restrictOnDelete();
+            $table->foreignUuid('faculty_id')->constrained('users')->restrictOnDelete();
+            $table->foreignUuid('course_id')->nullable()->constrained('courses')->nullOnDelete();
+            $table->foreignUuid('room_id')->nullable()->constrained('rooms')->nullOnDelete();
+            $table->softDeletesDatetime();
             $table->timestamps();
         });
     }
