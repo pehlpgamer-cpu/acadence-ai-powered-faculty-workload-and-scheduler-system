@@ -14,10 +14,10 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
-        $password = 'Password-1234567890';
+        $password = 'Calzone2-Snaking2-Bonnet4-Tighten4';
         $users = [
-            $this->seed('admin', 'admin@email.com', $password),
-            $this->seed('faculty', 'faculty@email.com', $password), 
+            $this->seed('01a1a052-c6a7-7d52-8a68-000000000001', 'admin', 'admin@email.com', $password),
+            $this->seed('01a1a052-c6a7-7d52-8a68-000000000002', 'faculty', 'faculty@email.com', $password), 
         ];
 
         foreach ($users as $user)
@@ -32,9 +32,10 @@ class UserSeeder extends Seeder
 
     }
 
-    private function seed(string $name, string $email, string $password): array
+    private function seed(string $id, string $name, string $email, string $password): array
     {
         return [
+            'id' => $id,
             'name' => $name,
             'email' => $email,
             'password' => Hash::make($password),

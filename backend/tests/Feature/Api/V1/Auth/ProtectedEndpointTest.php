@@ -6,9 +6,8 @@ use App\Utils\Api;
 use Database\Seeders\UserSeeder;
 
 use function Pest\Laravel\getJson;
-use function Pest\Laravel\postJson;
 use function Pest\Laravel\seed;
-use function Pest\Laravel\withToken;
+
 
 
 
@@ -33,7 +32,7 @@ test('Authenticated user', function () {
         Api::uriPath(ApiVersion::V1, Endpoint::Auth, '/login'),
         [
             'email' => 'admin@email.com',
-            'password' => 'Password-1234567890',
+            'password' => 'Calzone2-Snaking2-Bonnet4-Tighten4',
         ]
     );
 
