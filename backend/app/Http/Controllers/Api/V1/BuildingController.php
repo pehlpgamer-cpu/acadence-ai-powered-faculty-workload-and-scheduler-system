@@ -64,7 +64,7 @@ class BuildingController
     /**
      * Display the specified resource.
      */
-    #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
+    #[PathParameter(name: '', type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')] // TODO: apply to all controllers
     public function show(Building $building): JsonResponse
     {
         return response()->json(BuildingResource::make($building));
@@ -73,7 +73,7 @@ class BuildingController
     /**
      * Update the specified resource in storage.
      */
-    #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
+    #[PathParameter(name: '', type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')] // TODO: apply to all controllers
     public function update(UpdateBuildingRequest $request, Building $building): JsonResponse
     {
         
