@@ -19,6 +19,7 @@ return new class extends Migration
             $table->string('password');
             $table->rememberToken();
             $table->timestamps();
+            $table->softDeletesDatetime();
         });
 
         // Schema::create('users', function (Blueprint $table) {
