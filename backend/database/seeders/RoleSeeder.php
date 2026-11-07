@@ -10,10 +10,9 @@ class RoleSeeder extends Seeder
     public function run(): void
     {
         $roles = [
-            $this->seed('01a19e7a-0800-7c43-8a20-000000000001', 'admin'),
+            $this->seed('01a19e7a-0800-7c43-8a20-000000000001', 'registrar'),
             $this->seed('01a19e7a-0800-7c43-8a20-000000000002', 'professor'),
             $this->seed('01a19e7a-0800-7c43-8a20-000000000003', 'dean'),
-            $this->seed('01a19e7a-0800-7c43-8a20-000000000004', 'registrar'),
         ];
 
         foreach ($roles as $role) {

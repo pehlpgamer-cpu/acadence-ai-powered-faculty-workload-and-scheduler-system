@@ -24,7 +24,6 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             RoomSeeder::class,
             RoomTypeSeeder::class,
-            UserRoleSeeder::class,
             UserSeeder::class,
             WorkloadScheduleSeeder::class,
             WorkloadTypeSeeder::class,
