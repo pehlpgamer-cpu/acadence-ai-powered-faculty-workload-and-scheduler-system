@@ -2,7 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\Building;
+use App\Policies\Api\V1\BuildingPolicy;
 use Dedoc\Scramble\Scramble;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -25,10 +28,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Scramble::registerApi('v1', ['info' => ['version' => '1.0']])
-        // ->expose(
-        //     ui: '/docs/v1/api',
-        //     document: '/docs/v1/openapi.json',
-        // );
+        Gate::policy(Building::class, BuildingPolicy::class);
     }
 }

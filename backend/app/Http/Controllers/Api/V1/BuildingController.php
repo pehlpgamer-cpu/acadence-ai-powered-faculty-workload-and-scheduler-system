@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Const\RoleRecords;
 use App\Http\Requests\Api\V1\StoreBuildingRequest;
 use App\Http\Requests\Api\V1\UpdateBuildingRequest;
 use App\Http\Resources\Api\V1\BuildingResource;
 use App\Models\Building;
+use App\Models\User;
+use App\Permissions\V1\Abilities;
+use App\Traits\ApiResponses;
 use Dedoc\Scramble\Attributes\PathParameter;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
@@ -14,8 +18,9 @@ use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\Enums\FilterOperator;
 use Spatie\QueryBuilder\QueryBuilder;
 
-class BuildingController
+class BuildingController extends APIController
 {
+    use ApiResponses;
     /**
      * Display a listing of the resource.
      */
@@ -24,41 +29,50 @@ class BuildingController
     #[QueryParameter( 'filter[floors]', type: 'int',)]
     #[QueryParameter( 'filter[trashed]', type: 'string')]
     #[QueryParameter( 'sort', type: 'string', example: 'name,-rooms,floors')]
-    public function index(): JsonResponse
+    public function index(User $user): JsonResponse
     {
-        $response = QueryBuilder::for(Building::class)
-            ->allowedFilters('name', 
-                AllowedFilter::operator('rooms', FilterOperator::DYNAMIC),
-                AllowedFilter::operator('floors', FilterOperator::DYNAMIC),
-                AllowedFilter::trashed()
-            )
-            ->defaultSort('name')
-            ->allowedSorts('name', 'floors', 'rooms')
-            ->paginate()
-            ->appends(request()->query());
-
-        return response()->json($response);
+        dd((string) $user->role_id);
+        if ($user->tokenCan(Abilities::IndexBuilding))
+        {
+            $response = QueryBuilder::for(Building::class)
+                ->allowedFilters('name', 
+                    AllowedFilter::operator('rooms', FilterOperator::DYNAMIC),
+                    AllowedFilter::operator('floors', FilterOperator::DYNAMIC),
+                    AllowedFilter::trashed()
+                )
+                ->defaultSort('name')
+                ->allowedSorts('name', 'floors', 'rooms')
+                ->paginate()
+                ->appends(request()->query());
+    
+            return response()->json($response);
+        }
+        return $this->notAuthorized("not authorized to read records");
     }
 
     /**
      * Store a newly created resource in storage.
      */
-    public function store(StoreBuildingRequest $request): JsonResponse
+    public function store(StoreBuildingRequest $request, User $user): JsonResponse
     {
-        $building = DB::transaction(
-            callback:
-                function () use ($request)
-                {
-                    return Building::query()->create([
-                        'name' => $request->name,
-                        'floors' => $request->floors,
-                        'rooms' => $request->rooms,
-                        'google_map_link' => $request->google_map_link,
-                    ]);
-                },
-            attempts: 2
-        );
-        return response()->json(BuildingResource::make($building), 201);
+        if ($user->tokenCan(Abilities::CreateBuilding))
+        {
+            $building = DB::transaction(
+                callback:
+                    function () use ($request)
+                    {
+                        return Building::query()->create([
+                            'name' => $request->name,
+                            'floors' => $request->floors,
+                            'rooms' => $request->rooms,
+                            'google_map_link' => $request->google_map_link,
+                        ]);
+                    },
+                attempts: 2
+            );
+            return response()->json(BuildingResource::make($building), 201);
+        }
+        return $this->notAuthorized("not authorized to create a building");
     }
 
     /**

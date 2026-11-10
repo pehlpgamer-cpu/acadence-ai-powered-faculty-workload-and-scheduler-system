@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Override;
 use PHPOpenSourceSaver\JWTAuth\Contracts\JWTSubject;
+use App\Permissions\V1\Abilities;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
@@ -31,16 +31,35 @@ class User extends Authenticatable implements JWTSubject
         ];
     }
 
-    #[Override]
+
     public function getJWTIdentifier()
     {
         return $this->getKey();
     }
 
-    #[Override]
+
     public function getJWTCustomClaims()
     {
-        return [];
+        return [
+            'abilities' => Abilities::getAbilities($this)
+        ];
+    }
+
+    /**
+     * Checks an ability stored in the current JWT, for example 'product:update'.
+     * Sanctum's own tokenCan() does not read JWT claims, so we implement it here.
+     */
+    public function tokenCan(string $ability): bool
+    {
+        try {
+            // Read the "abilities" claim of the token sent with this request
+            $abilities = auth('api')->payload()->get('abilities') ?? [];
+        } catch (\Throwable $e) {
+            // No token, or an unreadable one: no abilities
+            return false;
+        }
+
+        return in_array($ability, $abilities, true);
     }
 
 }

@@ -34,17 +34,18 @@ Route::middleware('auth:api')->group(function () {
         Route::get('me', [AuthController::class, 'me']);
         Route::post('refresh', [AuthController::class, 'refresh']);
     });
+    
+    Route::apiResource('buildings', BuildingController::class);
+    Route::apiResource('buildings', BuildingController::class);
+    Route::apiResource('genders', GenderController::class);
+    Route::apiResource('roles', RoleController::class);
+    Route::apiResource('workload-types', WorkloadTypeController::class);
+    Route::apiResource('room-types', RoomTypeController::class);
+    Route::apiResource('courses', CourseController::class);
+    Route::apiResource('college-sections', CollegeSectionController::class);
+    
+    Route::apiResource('rooms', RoomController::class);
+    Route::apiResource('users', UserController::class);
+    Route::apiResource('workload-schedules', WorkloadScheduleController::class);
 });
 
-Route::apiResource('buildings', BuildingController::class);
-Route::apiResource('buildings', BuildingController::class);
-Route::apiResource('genders', GenderController::class);
-Route::apiResource('roles', RoleController::class);
-Route::apiResource('workload-types', WorkloadTypeController::class)->parameters(['workload-types' => 'workloadType']);
-Route::apiResource('room-types', RoomTypeController::class)->parameters(['room-types' => 'roomType']);
-Route::apiResource('courses', CourseController::class);
-Route::apiResource('college-sections', CollegeSectionController::class)->parameters(['college-sections' => 'collegeSection']);
-
-Route::apiResource('rooms', RoomController::class);
-Route::apiResource('users', UserController::class);
-Route::apiResource('workload-schedules', WorkloadScheduleController::class)->parameters(['workload-schedules' => 'workloadSchedule']);

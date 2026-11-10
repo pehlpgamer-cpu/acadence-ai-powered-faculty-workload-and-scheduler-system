@@ -4,15 +4,24 @@ namespace Database\Seeders;
 
 use App\Models\Role;
 use Illuminate\Database\Seeder;
-
+use App\Const\RoleRecords;
 class RoleSeeder extends Seeder
 {
     public function run(): void
     {
         $roles = [
-            $this->seed('01a19e7a-0800-7c43-8a20-000000000001', 'registrar'),
-            $this->seed('01a19e7a-0800-7c43-8a20-000000000002', 'professor'),
-            $this->seed('01a19e7a-0800-7c43-8a20-000000000003', 'dean'),
+            $this->seed(
+                RoleRecords::ROLES['registrar']['id'], 
+                RoleRecords::ROLES['registrar']['role']
+            ),
+            $this->seed(
+                RoleRecords::ROLES['professor']['id'], 
+                RoleRecords::ROLES['professor']['role']
+            ),
+            $this->seed(
+                RoleRecords::ROLES['dean']['id'], 
+                RoleRecords::ROLES['dean']['role']
+            ),
         ];
 
         foreach ($roles as $role) {

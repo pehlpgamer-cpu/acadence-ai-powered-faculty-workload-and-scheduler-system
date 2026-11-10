@@ -4,32 +4,19 @@ namespace App\Policies\Api\V1;
 
 use App\Models\Building;
 use App\Models\User;
+use App\Permissions\V1\Abilities;
 use Illuminate\Auth\Access\Response;
 
 class BuildingPolicy
 {
-    /**
-     * Determine whether the user can view any models.
-     */
-    public function viewAny(User $user): bool
-    {
-        return false;
-    }
-
-    /**
-     * Determine whether the user can view the model.
-     */
-    public function view(User $user, Building $building): bool
-    {
-        return false;
-    }
+   
 
     /**
      * Determine whether the user can create models.
      */
-    public function create(User $user): bool
+    public function store(User $user): bool
     {
-        return false;
+        return $user->tokenCan(Abilities::CreateBuilding);
     }
 
     /**
@@ -37,7 +24,7 @@ class BuildingPolicy
      */
     public function update(User $user, Building $building): bool
     {
-        return false;
+        return $user->tokenCan(Abilities::UpdateBuilding);
     }
 
     /**
@@ -45,7 +32,7 @@ class BuildingPolicy
      */
     public function delete(User $user, Building $building): bool
     {
-        return false;
+        return $user->tokenCan(Abilities::DeleteBuilding);
     }
 
     /**

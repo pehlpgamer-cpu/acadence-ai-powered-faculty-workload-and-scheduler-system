@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Const\RoleRecords;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -13,10 +14,7 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
-        $roleIds = [
-            'professor' => '01a19e7a-0800-7c43-8a20-000000000002',
-            'registrar' => '',
-        ];
+        
         $password = 'Calzone2-Snaking2-Bonnet4-Tighten4';
 
         $users = [
@@ -25,14 +23,14 @@ class UserSeeder extends Seeder
                 'admin', 
                 'admin@email.com', 
                 $password,
-                $roleIds['registrar']
+                RoleRecords::ROLES['registrar']['id']
             ),
             $this->seed(
                 '01a1a052-c6a7-7d52-8a68-000000000002', 
-                'faculty', 
-                'faculty@email.com', 
+                'prof', 
+                'prof@email.com', 
                 $password,
-                $roleIds['professor']
+                RoleRecords::ROLES['professor']['id']
             ), 
         ];
 
