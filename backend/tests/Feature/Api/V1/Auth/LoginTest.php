@@ -1,52 +1,59 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
+
 use App\Enums\ApiVersion;
 use App\Enums\Endpoint;
+use App\Models\User;
 use App\Utils\Api;
-use Database\Seeders\UserSeeder;
+use Database\Seeders\RoleSeeder;
 
-
-use function Pest\Laravel\postJson;
 use function Pest\Laravel\seed;
 
+beforeEach(fn () => seed(RoleSeeder::class));
 
+test('valid credentials issue a Sanctum token', function () {
+    $user = User::factory()->create([
+        'email' => 'user@example.com',
+        'password' => 'password',
+    ]);
 
-
-test('Invalid credentials', function () {
-    seed(UserSeeder::class);
-
-    $registerResponse = postJson(
+    $response = $this->postJson(
         Api::uriPath(ApiVersion::V1, Endpoint::Auth, '/login'),
         [
-            "email" => "amin@email.com",
-            "password" => "Clzone2-Snaking2-Bonnet4-Tighten4",   
-        ]
+            'email' => 'user@example.com',
+            'password' => 'password',
+            'device_name' => 'mobile app',
+        ],
     );
 
-    $registerResponse
+    $response
+        ->assertOk()
+        ->assertJsonPath('data.token_type', 'Bearer')
+        ->assertJsonPath('message', 'Login successful')
+        ->assertJsonStructure(['data' => ['access_token', 'token_type']]);
+
+    $this->assertDatabaseHas('personal_access_tokens', [
+        'tokenable_id' => $user->getKey(),
+        'name' => 'mobile app',
+    ]);
+});
+
+test('invalid credentials do not issue a token', function () {
+    User::factory()->create([
+        'email' => 'user@example.com',
+        'password' => 'password',
+    ]);
+
+    $this->postJson(
+        Api::uriPath(ApiVersion::V1, Endpoint::Auth, '/login'),
+        [
+            'email' => 'user@example.com',
+            'password' => 'incorrect-password',
+        ],
+    )
         ->assertUnauthorized()
         ->assertJsonPath('message', 'Invalid credentials');
 
-    $token = $registerResponse->json('data.access_token');
-
-});
-
-test('valid credentials', function () {
-    seed(UserSeeder::class);
-
-    $registerResponse = postJson(
-        Api::uriPath(ApiVersion::V1, Endpoint::Auth, '/login'),
-        [
-            "email" => "admin@email.com",
-            "password" => "Calzone2-Snaking2-Bonnet4-Tighten4",
-        ]
-    );
-
-    $registerResponse
-        ->assertOk()
-        ->assertJsonPath('data.token_type', 'bearer')
-        ->assertJsonPath('data.expires_in', 3600)
-        ->assertJsonPath('message', 'Login successful');
-
-    $token = $registerResponse->json('data.access_token');
-    expect($token)->not->toBeNull();
+    $this->assertDatabaseCount('personal_access_tokens', 0);
 });

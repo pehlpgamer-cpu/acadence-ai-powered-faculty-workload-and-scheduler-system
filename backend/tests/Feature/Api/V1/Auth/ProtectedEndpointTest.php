@@ -1,64 +1,31 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 use App\Enums\ApiVersion;
 use App\Enums\Endpoint;
+use App\Models\User;
 use App\Utils\Api;
-use Database\Seeders\UserSeeder;
+use Database\Seeders\RoleSeeder;
 
-use function Pest\Laravel\getJson;
 use function Pest\Laravel\seed;
 
+beforeEach(fn () => seed(RoleSeeder::class));
 
-
-
-test('Unauthenticated user', function() {
-    seed(UserSeeder::class);
-    $response = getJson(Api::uriPath(ApiVersion::V1, Endpoint::Auth, '/me'));
-    
-    
-    $response
+test('an unauthenticated request cannot access the current user', function () {
+    $this->getJson(Api::uriPath(ApiVersion::V1, Endpoint::Auth, '/me'))
         ->assertUnauthorized()
         ->assertJsonPath('message', 'Unauthenticated.');
-        
 });
 
+test('a Sanctum bearer token authenticates the current user', function () {
+    $user = User::factory()->create();
+    $token = $user->createToken('test suite')->plainTextToken;
 
-
-test('Authenticated user', function () {
-    $this->seed(UserSeeder::class);
-
-    // Authenticate
-    $loginResponse = $this->postJson(
-        Api::uriPath(ApiVersion::V1, Endpoint::Auth, '/login'),
-        [
-            'email' => 'admin@email.com',
-            'password' => 'Calzone2-Snaking2-Bonnet4-Tighten4',
-        ]
-    );
-
-    $loginResponse
+    $this->withToken($token)
+        ->getJson(Api::uriPath(ApiVersion::V1, Endpoint::Auth, '/me'))
         ->assertOk()
-        ->assertJsonPath('data.token_type', 'bearer')
-        ->assertJsonPath('data.expires_in', 3600)
-        ->assertJsonPath('message', 'Login successful');
-
-    $token = $loginResponse->json('data.access_token');
-
-    expect($token)->not->toBeNull();
-
-    // Access protected endpoint
-    $meResponse = $this
-        ->withToken($token)
-        ->getJson(
-            Api::uriPath(ApiVersion::V1, Endpoint::Auth, '/me')
-        );
-
-    $meResponse
-        ->assertOk()
-        ->assertJsonPath('data.email', 'admin@email.com');
+        ->assertJsonPath('data.id', $user->getKey())
+        ->assertJsonPath('data.email', $user->email)
+        ->assertJsonMissingPath('data.password');
 });
-
-
-
-
-

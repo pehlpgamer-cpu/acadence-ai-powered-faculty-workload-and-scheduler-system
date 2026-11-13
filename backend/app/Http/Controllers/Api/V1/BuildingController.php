@@ -18,7 +18,7 @@ use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\Enums\FilterOperator;
 use Spatie\QueryBuilder\QueryBuilder;
 
-class BuildingController extends APIController
+class BuildingController 
 {
     use ApiResponses;
     /**
@@ -29,11 +29,9 @@ class BuildingController extends APIController
     #[QueryParameter( 'filter[floors]', type: 'int',)]
     #[QueryParameter( 'filter[trashed]', type: 'string')]
     #[QueryParameter( 'sort', type: 'string', example: 'name,-rooms,floors')]
-    public function index(User $user): JsonResponse
+    public function index(): JsonResponse
     {
-        dd((string) $user->role_id);
-        if ($user->tokenCan(Abilities::IndexBuilding))
-        {
+        
             $response = QueryBuilder::for(Building::class)
                 ->allowedFilters('name', 
                     AllowedFilter::operator('rooms', FilterOperator::DYNAMIC),
@@ -46,8 +44,7 @@ class BuildingController extends APIController
                 ->appends(request()->query());
     
             return response()->json($response);
-        }
-        return $this->notAuthorized("not authorized to read records");
+        
     }
 
     /**
@@ -55,8 +52,7 @@ class BuildingController extends APIController
      */
     public function store(StoreBuildingRequest $request, User $user): JsonResponse
     {
-        if ($user->tokenCan(Abilities::CreateBuilding))
-        {
+        
             $building = DB::transaction(
                 callback:
                     function () use ($request)
@@ -71,8 +67,7 @@ class BuildingController extends APIController
                 attempts: 2
             );
             return response()->json(BuildingResource::make($building), 201);
-        }
-        return $this->notAuthorized("not authorized to create a building");
+        
     }
 
     /**

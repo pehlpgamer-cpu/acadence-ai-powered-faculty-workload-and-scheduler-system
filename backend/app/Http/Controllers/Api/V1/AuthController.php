@@ -1,84 +1,69 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Requests\Api\V1\LoginUserRequest;
 use App\Http\Requests\Api\V1\RegisterUserRequest;
 use App\Models\User;
 use App\Traits\ApiResponses;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
-class AuthController
+final class AuthController
 {
-    // Gives this controller the ok(), success() and error() response helpers
     use ApiResponses;
 
-    // User Registration: creates the account and logs the user in immediately
-    public function register(RegisterUserRequest $request)
+    public function register(RegisterUserRequest $request): JsonResponse
     {
-        // Create the user. The password is hashed (bcrypt) before it is stored.
-        $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-        ]);
+        $user = User::query()->create($request->safe()->only([
+            'name',
+            'email',
+            'password',
+        ]));
 
-        // Generate a JWT for the new user using the "api" guard
-        $token = Auth::guard('api')->login($user);
-
-        return $this->ok('Registered successfully', $this->formatToken($token)); //* Ignore error
+        return $this->ok(
+            'Registered successfully',
+            $this->tokenData($user, $request->validated('device_name', 'api-token')),
+        );
     }
 
-    // Login: checks the credentials and returns a token when they are correct
-    public function login(LoginUserRequest $request)
+    public function login(LoginUserRequest $request): JsonResponse
     {
-        $credentials = $request->only('email', 'password');
+        $user = User::query()->where('email', $request->validated('email'))->first();
 
-        // attempt() returns false when the email or password is wrong
-        if (!$token = Auth::guard('api')->attempt($credentials)) {
+        if (! $user || ! Hash::check($request->validated('password'), $user->password)) {
             return $this->error('Invalid credentials', 401);
         }
 
-        return $this->ok('Login successful', $this->formatToken($token));
+        return $this->ok(
+            'Login successful',
+            $this->tokenData($user, $request->validated('device_name', 'api-token')),
+        );
     }
 
-    // Verifying/reading an existing token: returns the user that owns the Bearer token
-    public function me()
+    public function me(Request $request): JsonResponse
     {
-        return $this->ok('User retrieved', Auth::guard('api')->user());
+        return $this->ok('User retrieved', $request->user());
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $request->user()->currentAccessToken()->delete();
+
+        return $this->ok('Successfully logged out');
     }
 
     /**
-     * This maps the raw token string to access token, defines its authentication
-     * standard as a bearer token, and dynamically calculates its lifespan (expires_in)
-     * by fetching the API's configured Time-To-Live (TTL) in minutes and multiplying it
-     * by 60 to convert it into seconds. This structured format complies with standard
-     * OAuth 2.0 specifications, allowing frontend applications or mobile clients to
-     * easily read the token, know how to attach it to future API request headers, and
-     * track exactly when it will expire.
+     * @return array{access_token: string, token_type: string}
      */
-    protected function formatToken(string $token): array
+    private function tokenData(User $user, string $deviceName): array
     {
         return [
-            'access_token' => $token,
-            'token_type' => 'bearer',
-            'expires_in' => Auth::guard('api')->factory()->getTTL() * 60, //* Ignore error
+            'access_token' => $user->createToken($deviceName)->plainTextToken,
+            'token_type' => 'Bearer',
         ];
-    }
-
-    // Revoking Authentication Tokens (invalidating/blacklisting):
-    // refresh() blacklists the current token and returns a brand-new one
-    public function refresh()
-    {
-        return $this->ok('Token refreshed', $this->formatToken(Auth::guard('api')->refresh())); //* Ignore error
-    }
-
-    // Logout: blacklists the current token so it can never be used again
-    public function logout()
-    {
-        Auth::guard('api')->logout();
-
-        return $this->ok('Successfully logged out', null);
     }
 }

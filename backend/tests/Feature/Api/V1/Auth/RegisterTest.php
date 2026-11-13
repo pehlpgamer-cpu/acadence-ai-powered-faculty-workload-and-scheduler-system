@@ -1,62 +1,57 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 use App\Enums\ApiVersion;
 use App\Enums\Endpoint;
+use App\Models\User;
 use App\Utils\Api;
-use Database\Seeders\UserSeeder;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Support\Facades\Hash;
 
-use function Pest\Laravel\postJson;
 use function Pest\Laravel\seed;
 
-test('New account ', function() {
-    seed(UserSeeder::class);
+beforeEach(fn () => seed(RoleSeeder::class));
 
-    $registerResponse = postJson(
+test('a user can register and receive a Sanctum token', function () {
+    $response = $this->postJson(
         Api::uriPath(ApiVersion::V1, Endpoint::Auth, '/register'),
         [
-            "name" => "test-name",
-            "email" => "test@example.com",
-            "password" => "E7pRzHUgrBC0EJ^",
-            "password_confirmation" => "E7pRzHUgrBC0EJ^"
-        ]
+            'name' => 'Test User',
+            'email' => 'test@example.com',
+            'password' => 'S7rong-and-Unique!Password',
+            'password_confirmation' => 'S7rong-and-Unique!Password',
+            'device_name' => 'test suite',
+        ],
     );
 
-    $registerResponse
+    $response
         ->assertOk()
-        ->assertJsonPath('data.token_type', 'bearer')
-        ->assertJsonPath('data.expires_in', 3600)
-        ->assertJsonPath('message', 'Registered successfully');
+        ->assertJsonPath('data.token_type', 'Bearer')
+        ->assertJsonPath('message', 'Registered successfully')
+        ->assertJsonStructure(['data' => ['access_token', 'token_type']]);
 
-    $token = $registerResponse->json('data.access_token');
+    $user = User::query()->where('email', 'test@example.com')->firstOrFail();
 
-    expect($token)->not->toBeNull();
+    expect(Hash::check('S7rong-and-Unique!Password', $user->password))->toBeTrue();
+    $this->assertDatabaseHas('personal_access_tokens', [
+        'tokenable_id' => $user->getKey(),
+        'name' => 'test suite',
+    ]);
 });
 
-test('Existing account', function () {
-    $this->seed(UserSeeder::class);
+test('registration validates duplicate email addresses', function () {
+    User::factory()->create(['email' => 'test@example.com']);
 
-    $registerResponse = $this->postJson(
+    $this->postJson(
         Api::uriPath(ApiVersion::V1, Endpoint::Auth, '/register'),
         [
-            "name" => "admin",
-            "email" => "admin@email.com",
-            "password" => "Calzone2-Snaking2-Bonnet4-Tighten4",
-            "password_confirmation" => "Calzone2-Snaking2-Bonnet4-Tighten4"
-        ]
-    );
-
-    
-    // TODO: must follow OWASP standards
-    $registerResponse
+            'name' => 'Test User',
+            'email' => 'test@example.com',
+            'password' => 'S7rong-and-Unique!Password',
+            'password_confirmation' => 'S7rong-and-Unique!Password',
+        ],
+    )
         ->assertUnprocessable()
-        ->assertJsonPath('message', 'The email has already been taken.')
-        ->assertJsonPath('errors.email.0', 'The email has already been taken.'); //!FIX: returns null...
-
+        ->assertJsonValidationErrors('email');
 });
-
-
-
-
-
-
-

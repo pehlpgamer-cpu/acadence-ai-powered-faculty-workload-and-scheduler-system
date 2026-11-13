@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -8,15 +10,14 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use PHPOpenSourceSaver\JWTAuth\Contracts\JWTSubject;
-use App\Permissions\V1\Abilities;
+use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable implements JWTSubject
+class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use SoftDeletes, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
     /**
      * Get the attributes that should be cast.
@@ -30,40 +31,7 @@ class User extends Authenticatable implements JWTSubject
             'password' => 'hashed',
         ];
     }
-
-
-    public function getJWTIdentifier()
-    {
-        return $this->getKey();
-    }
-
-
-    public function getJWTCustomClaims()
-    {
-        return [
-            'abilities' => Abilities::getAbilities($this)
-        ];
-    }
-
-    /**
-     * Checks an ability stored in the current JWT, for example 'product:update'.
-     * Sanctum's own tokenCan() does not read JWT claims, so we implement it here.
-     */
-    public function tokenCan(string $ability): bool
-    {
-        try {
-            // Read the "abilities" claim of the token sent with this request
-            $abilities = auth('api')->payload()->get('abilities') ?? [];
-        } catch (\Throwable $e) {
-            // No token, or an unreadable one: no abilities
-            return false;
-        }
-
-        return in_array($ability, $abilities, true);
-    }
-
 }
-
 
 // <?php
 
@@ -136,4 +104,3 @@ class User extends Authenticatable implements JWTSubject
 //         return $this->hasMany(WorkloadSchedule::class, 'faculty_id');
 //     }
 // }
-
