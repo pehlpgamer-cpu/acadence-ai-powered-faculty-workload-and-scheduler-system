@@ -15,7 +15,7 @@ class UpdateRoleRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'role' => ['sometimes', 'required', 'string', 'max:32', Rule::unique('roles', 'role')->ignore($this->route('role')?->id)],
+            'name' => ['sometimes', 'required', 'string', 'max:32', Rule::unique('roles', 'name')->where('guard_name', 'web')->ignore($this->route('role')?->id)],
         ];
     }
 }

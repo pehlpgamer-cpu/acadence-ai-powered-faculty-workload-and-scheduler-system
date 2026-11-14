@@ -31,7 +31,6 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     Route::apiResource('buildings', BuildingController::class);
-    Route::apiResource('buildings', BuildingController::class);
     Route::apiResource('genders', GenderController::class);
     Route::apiResource('roles', RoleController::class);
     Route::apiResource('workload-types', WorkloadTypeController::class);

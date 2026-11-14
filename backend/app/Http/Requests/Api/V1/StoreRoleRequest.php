@@ -15,7 +15,7 @@ class StoreRoleRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'role' => ['required', 'string', 'max:32', Rule::unique('roles', 'role')],
+            'name' => ['required', 'string', 'max:32', Rule::unique('roles', 'name')->where('guard_name', 'web')],
         ];
     }
 }

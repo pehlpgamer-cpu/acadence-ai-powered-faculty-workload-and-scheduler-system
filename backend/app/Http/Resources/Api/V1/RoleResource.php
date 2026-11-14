@@ -7,11 +7,11 @@ use Illuminate\Http\Resources\JsonApi\JsonApiResource;
 class RoleResource extends JsonApiResource
 {
     public $attributes = [
-        'role',
+        'name',
     ];
 
     public $relationships = [
-        //'users' => UserResource::class,
-        //'userRoles' => UserRoleResource::class,
+        // 'users' => UserResource::class,
+        // 'userRoles' => UserRoleResource::class,
     ];
 }

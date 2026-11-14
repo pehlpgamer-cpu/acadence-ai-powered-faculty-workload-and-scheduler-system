@@ -14,47 +14,44 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
-        
+
         $password = 'Calzone2-Snaking2-Bonnet4-Tighten4';
 
         $users = [
             $this->seed(
-                '01a1a052-c6a7-7d52-8a68-000000000001', 
-                'admin', 
-                'admin@email.com', 
+                'admin',
+                'admin@email.com',
                 $password,
-                RoleRecords::ROLES['registrar']['id']
+                RoleRecords::ROLES['registrar']['name']
             ),
             $this->seed(
-                '01a1a052-c6a7-7d52-8a68-000000000002', 
-                'prof', 
-                'prof@email.com', 
+                'prof',
+                'prof@email.com',
                 $password,
-                RoleRecords::ROLES['professor']['id']
-            ), 
+                RoleRecords::ROLES['professor']['name']
+            ),
         ];
 
-        foreach ($users as $user)
-        {
-            User::query()->create([
+        foreach ($users as $user) {
+            $model = User::query()->create([
                 'name' => $user['name'],
                 'email' => $user['email'],
                 'password' => $user['password'],
             ]);
-        }
 
+            $model->assignRole($user['role']);
+        }
 
     }
 
-    private function seed(string $id, string $name, string $email, string $password, string $roleId): array
+    private function seed(string $name, string $email, string $password, string $role): array
     {
         return [
-            'id' => $id,
             'name' => $name,
             'email' => $email,
             'password' => Hash::make($password),
             'email_verified_at' => fake()->dateTime('now'),
-            'role_id' => $roleId,
+            'role' => $role,
         ];
     }
 }

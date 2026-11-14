@@ -10,8 +10,6 @@ use Dedoc\Scramble\Attributes\PathParameter;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
-use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\Enums\FilterOperator;
 use Spatie\QueryBuilder\QueryBuilder;
 
 class RoleController
@@ -19,16 +17,16 @@ class RoleController
     /**
      * Display a listing of the resource.
      */
-    #[QueryParameter('filter[role]', type: 'string')]
-    #[QueryParameter('sort', type: 'string', example: 'role,-created_at')]
+    #[QueryParameter('filter[name]', type: 'string')]
+    #[QueryParameter('sort', type: 'string', example: 'name,-created_at')]
     public function index(): JsonResponse
     {
         $response = QueryBuilder::for(Role::class)
             ->allowedFilters(
-                'role'
+                'name'
             )
-            ->defaultSort('role')
-            ->allowedSorts('role')
+            ->defaultSort('name')
+            ->allowedSorts('name')
             ->paginate()
             ->appends(request()->query());
 
@@ -42,7 +40,10 @@ class RoleController
     {
         $role = DB::transaction(
             callback: function () use ($request) {
-                return Role::query()->create($request->validated());
+                return Role::query()->create([
+                    ...$request->validated(),
+                    'guard_name' => 'web',
+                ]);
             },
             attempts: 2
         );
@@ -90,13 +91,13 @@ class RoleController
 
         if ($isSuccessful) {
             return response()->json([
-                'message' => "successfully deleted role $role->id"
+                'message' => "successfully deleted role $role->id",
             ]);
         }
 
         return response()->json(
             data: [
-                'message' => "role $role->id not found"
+                'message' => "role $role->id not found",
             ],
             status: 404
         );

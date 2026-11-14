@@ -14,7 +14,7 @@ class StoreBuildingRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        return $this->user()?->can('create', Building::class) ?? false;
     }
 
     /**
@@ -30,25 +30,25 @@ class StoreBuildingRequest extends FormRequest
                 R::string(),
                 R::unique(Building::class, 'name'),
                 'min:1',
-                'max:32'
+                'max:32',
             ],
             'floors' => [
                 R::required(),
                 'integer:strict',
                 'min:1',
-                'max:10'
+                'max:10',
             ],
             'rooms' => [
                 R::required(),
                 'integer:strict',
                 'min:1',
-                'max:100'
+                'max:100',
             ],
             'google_map_link' => [
                 R::nullable(),
                 R::string(),
                 R::activeUrl(),
-                'max:255'
+                'max:255',
             ],
         ];
     }

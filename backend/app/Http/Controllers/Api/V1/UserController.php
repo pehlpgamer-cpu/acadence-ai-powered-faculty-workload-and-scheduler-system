@@ -10,8 +10,8 @@ use Dedoc\Scramble\Attributes\PathParameter;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\Enums\FilterOperator;
 use Spatie\QueryBuilder\QueryBuilder;
 
 class UserController
@@ -26,6 +26,8 @@ class UserController
     #[QueryParameter('sort', type: 'string', example: 'last_name,-created_at')]
     public function index(): JsonResponse
     {
+        Gate::authorize('viewAny', User::class);
+
         $response = QueryBuilder::for(User::class)
             ->allowedFilters(
                 'email',
@@ -46,6 +48,8 @@ class UserController
      */
     public function store(StoreUserRequest $request): JsonResponse
     {
+        Gate::authorize('create', User::class);
+
         $user = DB::transaction(
             callback: function () use ($request) {
                 return User::query()->create($request->validated());
@@ -62,6 +66,8 @@ class UserController
     #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
     public function show(User $user): JsonResponse
     {
+        Gate::authorize('view', $user);
+
         return response()->json(UserResource::make($user));
     }
 
@@ -71,6 +77,8 @@ class UserController
     #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
     public function update(UpdateUserRequest $request, User $user): JsonResponse
     {
+        Gate::authorize('update', $user);
+
         DB::transaction(
             callback: function () use ($request, $user) {
                 $user->update($request->validated());
@@ -87,6 +95,8 @@ class UserController
     #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
     public function destroy(User $user): JsonResponse
     {
+        Gate::authorize('delete', $user);
+
         $isSuccessful = DB::transaction(
             callback: function () use ($user) {
                 return $user->delete();
@@ -96,13 +106,13 @@ class UserController
 
         if ($isSuccessful) {
             return response()->json([
-                'message' => "successfully deleted user $user->id"
+                'message' => "successfully deleted user $user->id",
             ]);
         }
 
         return response()->json(
             data: [
-                'message' => "user $user->id not found"
+                'message' => "user $user->id not found",
             ],
             status: 404
         );
