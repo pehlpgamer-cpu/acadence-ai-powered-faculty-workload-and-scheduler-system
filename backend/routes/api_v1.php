@@ -5,6 +5,8 @@ use App\Http\Controllers\Api\V1\BuildingController;
 use App\Http\Controllers\Api\V1\CollegeSectionController;
 use App\Http\Controllers\Api\V1\CourseController;
 use App\Http\Controllers\Api\V1\GenderController;
+use App\Http\Controllers\Api\V1\ReplaceBuildingController;
+use App\Http\Controllers\Api\V1\ReplaceUserController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\RoomController;
 use App\Http\Controllers\Api\V1\RoomTypeController;
@@ -30,7 +32,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('me', [AuthController::class, 'me']);
     });
 
-    Route::apiResource('buildings', BuildingController::class);
+    // buildings
+    Route::apiResource('buildings', BuildingController::class)->except('update');
+    Route::patch('buildings/{building}', [BuildingController::class, 'update']);
+    Route::put('buildings/{building}', [BuildingController::class, 'replace']);
+
     Route::apiResource('genders', GenderController::class);
     Route::apiResource('roles', RoleController::class);
     Route::apiResource('workload-types', WorkloadTypeController::class);
@@ -39,6 +45,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('college-sections', CollegeSectionController::class);
 
     Route::apiResource('rooms', RoomController::class);
-    Route::apiResource('users', UserController::class);
+
+    // users
+    Route::apiResource('users', UserController::class)->except('update');
+    Route::patch('users/{user}', [UserController::class, 'update']);
+    Route::put('users/{user}', [UserController::class, 'replace']);
+    
     Route::apiResource('workload-schedules', WorkloadScheduleController::class);
 });

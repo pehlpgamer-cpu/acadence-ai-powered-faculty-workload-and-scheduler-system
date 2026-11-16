@@ -31,6 +31,11 @@ class BuildingPolicy
         return $user->can(Permission::UpdateBuilding->value);
     }
 
+    public function replace(User $user, Building $building): bool
+    {
+        return $user->can(Permission::ReplaceBuilding->value);
+    }
+
     /**
      * Determine whether the user can delete the model.
      */

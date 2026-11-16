@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Requests\Api\V1\ReplaceBuildingRequest;
 use App\Http\Requests\Api\V1\StoreBuildingRequest;
 use App\Http\Requests\Api\V1\UpdateBuildingRequest;
 use App\Http\Resources\Api\V1\BuildingResource;
@@ -82,7 +83,7 @@ class BuildingController
     }
 
     /**
-     * Update the specified resource in storage.
+     * Partially update the specified resource in storage.
      */
     #[PathParameter(name: '', type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')] // TODO: apply to all controllers
     public function update(UpdateBuildingRequest $request, Building $building): JsonResponse
@@ -90,27 +91,23 @@ class BuildingController
         Gate::authorize('update', $building);
 
         DB::transaction(
-            callback: function () use ($request, $building) {
-                if ($request->filled('name')) {
-                    $building->update(['name' => $request->name]);
-                }
-
-                if ($request->filled('floors')) {
-                    $building->update(['floors' => $request->floors]);
-                }
-
-                if ($request->rooms !== null) {
-                    $building->update(['rooms' => $request->rooms]);
-                }
-
-                if ($request->google_map_link !== null) {
-                    $building->update(['google_map_link' => $request->google_map_link]);
-                }
-            },
+            callback: fn () => $building->update($request->validated()),
             attempts: 2
         );
 
-        return response()->json(BuildingResource::make($building));
+        return response()->json(BuildingResource::make($building->refresh()));
+    }
+
+    public function replace(ReplaceBuildingRequest $request, Building $building): JsonResponse
+    {
+        Gate::authorize('replace', $building);
+
+        DB::transaction(
+            callback: fn () => $building->update($request->validated()),
+            attempts: 2
+        );
+
+        return response()->json(BuildingResource::make($building->refresh()));
     }
 
     /**

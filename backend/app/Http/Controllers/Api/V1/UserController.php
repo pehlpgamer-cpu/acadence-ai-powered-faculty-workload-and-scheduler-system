@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Requests\Api\V1\ReplaceUserRequest;
 use App\Http\Requests\Api\V1\StoreUserRequest;
 use App\Http\Requests\Api\V1\UpdateUserRequest;
 use App\Http\Resources\Api\V1\UserResource;
@@ -72,7 +73,7 @@ class UserController
     }
 
     /**
-     * Update the specified resource in storage.
+     * Partially update the specified resource in storage.
      */
     #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
     public function update(UpdateUserRequest $request, User $user): JsonResponse
@@ -83,6 +84,18 @@ class UserController
             callback: function () use ($request, $user) {
                 $user->update($request->validated());
             },
+            attempts: 2
+        );
+
+        return response()->json(UserResource::make($user->refresh()));
+    }
+
+    public function replace(ReplaceUserRequest $request, User $user): JsonResponse
+    {
+        Gate::authorize('replace', $user);
+
+        DB::transaction(
+            callback: fn () => $user->update($request->validated()),
             attempts: 2
         );
 

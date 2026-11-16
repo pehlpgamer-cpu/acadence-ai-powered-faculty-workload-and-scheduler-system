@@ -26,19 +26,22 @@ class UpdateBuildingRequest extends FormRequest
         return [
             'name' => [
                 R::sometimes(),
+                R::required(),
                 R::string(),
-                R::unique(Building::class, 'name'),
+                R::unique(Building::class, 'name')->ignore($this->route('building')),
                 'min:1',
                 'max:32',
             ],
             'floors' => [
                 R::sometimes(),
+                R::required(),
                 'integer:strict',
                 'min:1',
                 'max:10',
             ],
             'rooms' => [
                 R::sometimes(),
+                R::required(),
                 'integer:strict',
                 'min:1',
                 'max:100',
@@ -49,13 +52,6 @@ class UpdateBuildingRequest extends FormRequest
                 R::string(),
                 R::activeUrl(),
                 'max:255',
-            ],
-            'deleted_at' => [
-                R::sometimes(),
-                R::nullable(),
-                R::string(),
-                'url',
-                R::dateTime(),
             ],
         ];
     }

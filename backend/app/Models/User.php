@@ -21,6 +21,24 @@ class User extends Authenticatable
     use HasApiTokens, HasFactory, HasRoles, Notifiable, SoftDeletes;
 
     /**
+     * Custom Spatie permission check registered through Gate::before().
+     *
+     * @param  array<int, mixed>  $arguments
+     */
+    public function passesPermissionCheck(string $ability, array $arguments = []): bool
+    {
+        $target = $arguments[0] ?? null;
+
+        if (in_array($ability, ['replace', 'update'], true)
+            && $target instanceof self
+            && $this->is($target)) {
+            return true;
+        }
+
+        return $this->checkPermissionTo($ability);
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>

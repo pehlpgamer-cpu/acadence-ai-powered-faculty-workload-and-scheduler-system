@@ -30,6 +30,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::before(
+            static fn (User $user, string $ability, array $arguments = []): ?bool => $user->passesPermissionCheck($ability, $arguments) ?: null
+        );
+
         Gate::policy(Building::class, BuildingPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
     }

@@ -39,6 +39,11 @@ class UserPolicy
         return $user->can(Permission::UpdateUser->value);
     }
 
+    public function replace(User $user, User $model): bool
+    {
+        return $user->can(Permission::ReplaceUser->value);
+    }
+
     /**
      * Determine whether the user can delete the model.
      */
