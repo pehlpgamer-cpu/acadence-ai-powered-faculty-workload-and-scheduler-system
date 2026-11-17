@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Requests\Api\V1;
+namespace App\Http\Requests\Api\V1\Building;
 
 use App\Models\Building;
 use Illuminate\Foundation\Http\FormRequest;

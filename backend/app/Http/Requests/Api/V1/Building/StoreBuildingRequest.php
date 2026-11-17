@@ -1,19 +1,19 @@
 <?php
 
-namespace App\Http\Requests\Api\V1;
+namespace App\Http\Requests\Api\V1\Building;
 
 use App\Models\Building;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule as R;
 
-class UpdateBuildingRequest extends FormRequest
+class StoreBuildingRequest extends FormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
      */
     public function authorize(): bool
     {
-        return $this->user()?->can('update', $this->route('building')) ?? false;
+        return $this->user()?->can('create', Building::class) ?? false;
     }
 
     /**
@@ -25,29 +25,25 @@ class UpdateBuildingRequest extends FormRequest
     {
         return [
             'name' => [
-                R::sometimes(),
                 R::required(),
                 R::string(),
-                R::unique(Building::class, 'name')->ignore($this->route('building')),
+                R::unique(Building::class, 'name'),
                 'min:1',
                 'max:32',
             ],
             'floors' => [
-                R::sometimes(),
                 R::required(),
                 'integer:strict',
                 'min:1',
                 'max:10',
             ],
             'rooms' => [
-                R::sometimes(),
                 R::required(),
                 'integer:strict',
                 'min:1',
                 'max:100',
             ],
             'google_map_link' => [
-                R::sometimes(),
                 R::nullable(),
                 R::string(),
                 R::activeUrl(),

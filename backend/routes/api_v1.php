@@ -1,16 +1,14 @@
 <?php
 
-use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\Auth\RoleController;
+use App\Http\Controllers\Api\V1\Auth\UserController;
 use App\Http\Controllers\Api\V1\BuildingController;
 use App\Http\Controllers\Api\V1\CollegeSectionController;
 use App\Http\Controllers\Api\V1\CourseController;
 use App\Http\Controllers\Api\V1\GenderController;
-use App\Http\Controllers\Api\V1\ReplaceBuildingController;
-use App\Http\Controllers\Api\V1\ReplaceUserController;
-use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\RoomController;
 use App\Http\Controllers\Api\V1\RoomTypeController;
-use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\WorkloadScheduleController;
 use App\Http\Controllers\Api\V1\WorkloadTypeController;
 use Illuminate\Support\Facades\Route;

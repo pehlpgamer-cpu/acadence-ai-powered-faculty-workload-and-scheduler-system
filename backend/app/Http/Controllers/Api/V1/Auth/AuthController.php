@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Controllers\Api\V1;
+namespace App\Http\Controllers\Api\V1\Auth;
 
-use App\Http\Requests\Api\V1\LoginUserRequest;
-use App\Http\Requests\Api\V1\RegisterUserRequest;
+use App\Http\Requests\Api\V1\Auth\LoginUserRequest;
+use App\Http\Requests\Api\V1\Auth\RegisterUserRequest;
 use App\Models\User;
 use App\Traits\ApiResponses;
 use Illuminate\Http\JsonResponse;

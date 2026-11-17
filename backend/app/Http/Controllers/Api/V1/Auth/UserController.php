@@ -1,10 +1,11 @@
 <?php
 
-namespace App\Http\Controllers\Api\V1;
+namespace App\Http\Controllers\Api\V1\Auth;
 
-use App\Http\Requests\Api\V1\ReplaceUserRequest;
-use App\Http\Requests\Api\V1\StoreUserRequest;
-use App\Http\Requests\Api\V1\UpdateUserRequest;
+use App\Http\Requests\Api\V1\User\ReplaceUserRequest;
+use App\Http\Requests\Api\V1\User\StoreUserRequest;
+use App\Http\Requests\Api\V1\User\UpdateUserRequest;
+
 use App\Http\Resources\Api\V1\UserResource;
 use App\Models\User;
 use Dedoc\Scramble\Attributes\PathParameter;

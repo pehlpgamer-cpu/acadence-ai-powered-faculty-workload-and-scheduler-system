@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Http\Requests\Api\V1\ReplaceBuildingRequest;
-use App\Http\Requests\Api\V1\StoreBuildingRequest;
-use App\Http\Requests\Api\V1\UpdateBuildingRequest;
+use App\Http\Requests\Api\V1\Building\ReplaceBuildingRequest;
+use App\Http\Requests\Api\V1\Building\StoreBuildingRequest;
+use App\Http\Requests\Api\V1\Building\UpdateBuildingRequest;
 use App\Http\Resources\Api\V1\BuildingResource;
 use App\Models\Building;
 use App\Traits\ApiResponses;
