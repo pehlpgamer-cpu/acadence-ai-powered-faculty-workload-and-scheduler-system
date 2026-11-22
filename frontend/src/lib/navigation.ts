@@ -37,6 +37,7 @@ export const navigation: NavGroup[] = [
     items: [
       { title: 'Courses', to: '/courses', icon: Books, ability: Abilities.COURSES_INDEX },
       { title: 'Scheduling Inputs', to: '/scheduling-inputs', icon: ChalkboardTeacher, ability: Abilities.SCHEDULING_INPUTS_VIEW },
+      { title: 'Schedule Versions', to: '/schedule-versions', icon: ChalkboardTeacher, ability: Abilities.SCHEDULE_VERSIONS_INDEX },
       { title: 'Faculty Designations', to: '/faculty-designations', icon: UsersThree },
       {
         title: 'Sections',

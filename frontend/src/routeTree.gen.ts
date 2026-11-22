@@ -18,6 +18,7 @@ import { Route as AppBuildingsRouteImport } from './routes/_app/buildings'
 import { Route as AppCoursesRouteImport } from './routes/_app/courses'
 import { Route as AppFacultyDesignationsRouteImport } from './routes/_app/faculty-designations'
 import { Route as AppOfferingsRouteImport } from './routes/_app/offerings'
+import { Route as AppScheduleVersionsRouteImport } from './routes/_app/schedule-versions'
 import { Route as AppSchedulingInputsRouteImport } from './routes/_app/scheduling-inputs'
 import { Route as AppSectionsRouteImport } from './routes/_app/sections'
 
@@ -65,6 +66,11 @@ const AppOfferingsRoute = AppOfferingsRouteImport.update({
   path: '/offerings',
   getParentRoute: () => AppRoute,
 } as any)
+const AppScheduleVersionsRoute = AppScheduleVersionsRouteImport.update({
+  id: '/schedule-versions',
+  path: '/schedule-versions',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSchedulingInputsRoute = AppSchedulingInputsRouteImport.update({
   id: '/scheduling-inputs',
   path: '/scheduling-inputs',
@@ -85,6 +91,7 @@ export interface FileRoutesByFullPath {
   '/courses': typeof AppCoursesRoute
   '/faculty-designations': typeof AppFacultyDesignationsRoute
   '/offerings': typeof AppOfferingsRoute
+  '/schedule-versions': typeof AppScheduleVersionsRoute
   '/scheduling-inputs': typeof AppSchedulingInputsRoute
   '/sections': typeof AppSectionsRoute
 }
@@ -97,6 +104,7 @@ export interface FileRoutesByTo {
   '/courses': typeof AppCoursesRoute
   '/faculty-designations': typeof AppFacultyDesignationsRoute
   '/offerings': typeof AppOfferingsRoute
+  '/schedule-versions': typeof AppScheduleVersionsRoute
   '/scheduling-inputs': typeof AppSchedulingInputsRoute
   '/sections': typeof AppSectionsRoute
 }
@@ -111,6 +119,7 @@ export interface FileRoutesById {
   '/_app/courses': typeof AppCoursesRoute
   '/_app/faculty-designations': typeof AppFacultyDesignationsRoute
   '/_app/offerings': typeof AppOfferingsRoute
+  '/_app/schedule-versions': typeof AppScheduleVersionsRoute
   '/_app/scheduling-inputs': typeof AppSchedulingInputsRoute
   '/_app/sections': typeof AppSectionsRoute
 }
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | '/courses'
     | '/faculty-designations'
     | '/offerings'
+    | '/schedule-versions'
     | '/scheduling-inputs'
     | '/sections'
   fileRoutesByTo: FileRoutesByTo
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | '/courses'
     | '/faculty-designations'
     | '/offerings'
+    | '/schedule-versions'
     | '/scheduling-inputs'
     | '/sections'
   id:
@@ -150,6 +161,7 @@ export interface FileRouteTypes {
     | '/_app/courses'
     | '/_app/faculty-designations'
     | '/_app/offerings'
+    | '/_app/schedule-versions'
     | '/_app/scheduling-inputs'
     | '/_app/sections'
   fileRoutesById: FileRoutesById
@@ -226,6 +238,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppOfferingsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/schedule-versions': {
+      id: '/_app/schedule-versions'
+      path: '/schedule-versions'
+      fullPath: '/schedule-versions'
+      preLoaderRoute: typeof AppScheduleVersionsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/scheduling-inputs': {
       id: '/_app/scheduling-inputs'
       path: '/scheduling-inputs'
@@ -249,6 +268,7 @@ interface AppRouteChildren {
   AppCoursesRoute: typeof AppCoursesRoute
   AppFacultyDesignationsRoute: typeof AppFacultyDesignationsRoute
   AppOfferingsRoute: typeof AppOfferingsRoute
+  AppScheduleVersionsRoute: typeof AppScheduleVersionsRoute
   AppSchedulingInputsRoute: typeof AppSchedulingInputsRoute
   AppSectionsRoute: typeof AppSectionsRoute
 }
@@ -259,6 +279,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCoursesRoute: AppCoursesRoute,
   AppFacultyDesignationsRoute: AppFacultyDesignationsRoute,
   AppOfferingsRoute: AppOfferingsRoute,
+  AppScheduleVersionsRoute: AppScheduleVersionsRoute,
   AppSchedulingInputsRoute: AppSchedulingInputsRoute,
   AppSectionsRoute: AppSectionsRoute,
 }

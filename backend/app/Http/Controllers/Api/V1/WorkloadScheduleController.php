@@ -10,6 +10,7 @@ use App\Http\Resources\Api\V1\WorkloadScheduleResource;
 use App\Models\WorkloadSchedule;
 use App\Models\AcademicTerm;
 use App\Services\ScheduleValidation;
+use App\Services\ScheduleVersions;
 use Illuminate\Validation\ValidationException;
 
 use Dedoc\Scramble\Attributes\PathParameter;
@@ -116,7 +117,11 @@ class WorkloadScheduleController
 
         $isSuccessful = DB::transaction(
             callback: function () use ($workloadSchedule) {
-                return $workloadSchedule->delete();
+                $term = AcademicTerm::query()->lockForUpdate()->findOrFail($workloadSchedule->academic_term_id);
+                $entry = WorkloadSchedule::query()->where('academic_term_id', $term->id)->lockForUpdate()->findOrFail($workloadSchedule->id);
+                ScheduleVersions::draft($term, request()->user()->id);
+
+                return $entry->delete();
             },
             attempts: 2
         );
@@ -135,12 +140,30 @@ class WorkloadScheduleController
         );
     }
 
+    public function restore(WorkloadSchedule $workloadSchedule): JsonResponse
+    {
+        Gate::authorize('restore', $workloadSchedule);
+
+        DB::transaction(function () use ($workloadSchedule): void {
+            $term = AcademicTerm::query()->lockForUpdate()->findOrFail($workloadSchedule->academic_term_id);
+            $entry = WorkloadSchedule::onlyTrashed()->where('academic_term_id', $term->id)->lockForUpdate()->findOrFail($workloadSchedule->id);
+            ScheduleVersions::draft($term, request()->user()->id);
+            ScheduleValidation::validate($entry);
+            $entry->restore();
+        }, 2);
+
+        return response()->json(null, 204);
+    }
+
     private function saveEntry(WorkloadSchedule $entry, array $attributes): WorkloadSchedule
     {
         $termIds = array_unique(array_filter([$entry->academic_term_id, $attributes['academic_term_id'] ?? null]));
         $terms = AcademicTerm::query()->whereKey($termIds)->orderBy('id')->lockForUpdate()->get();
         if ($terms->count() !== count($termIds) || $terms->contains(fn (AcademicTerm $term) => $term->isArchived())) {
             throw ValidationException::withMessages(['academic_term_id' => 'Select an active academic term.']);
+        }
+        foreach ($terms as $term) {
+            ScheduleVersions::draft($term, request()->user()->id);
         }
 
         if ($entry->exists) {

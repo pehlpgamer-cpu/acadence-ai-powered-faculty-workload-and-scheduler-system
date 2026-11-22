@@ -22,6 +22,9 @@ final class Abilities
     public const WORKLOAD_POLICIES_MANAGE = 'workload-policies.manage';
     public const RESEARCH_ACTIVITIES_MANAGE = 'research-activities.manage';
     public const SCHEDULING_WINDOWS_MANAGE = 'scheduling-windows.manage';
+    public const SCHEDULE_VERSIONS_INDEX = 'schedule-versions.index';
+    public const SCHEDULE_VERSIONS_MANAGE = 'schedule-versions.manage';
+    public const SCHEDULE_VERSIONS_PUBLISH = 'schedule-versions.publish';
     public const USERS_SHOW = 'users.show';
     public const USERS_CREATE = 'users.create';
     public const USERS_UPDATE = 'users.update';
@@ -116,6 +119,7 @@ final class Abilities
     public const WORKLOAD_SCHEDULES_UPDATE = 'workload-schedules.update';
     public const WORKLOAD_SCHEDULES_REPLACE = 'workload-schedules.replace';
     public const WORKLOAD_SCHEDULES_DELETE = 'workload-schedules.delete';
+    public const WORKLOAD_SCHEDULES_RESTORE = 'workload-schedules.restore';
     public const WORKLOAD_SCHEDULES_OWNER_SHOW = 'workload-schedules.owner.show';
 
     public const COURSE_ROOMS_INDEX = 'course-rooms.index';

@@ -12,6 +12,7 @@ use App\Models\WorkloadSchedule;
 use App\Permissions\V1\Abilities;
 use App\Services\ResearchActivities;
 use App\Services\ScheduleValidation;
+use App\Services\ScheduleVersions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -91,8 +92,6 @@ final class ResearchActivityController
 
     private function lockTerm(AcademicTerm $term): void
     {
-        if (AcademicTerm::query()->lockForUpdate()->findOrFail($term->id)->isArchived()) {
-            throw ValidationException::withMessages(['academic_term_id' => 'This academic term is archived.']);
-        }
+        ScheduleVersions::draft(AcademicTerm::query()->lockForUpdate()->findOrFail($term->id), request()->user()->id);
     }
 }

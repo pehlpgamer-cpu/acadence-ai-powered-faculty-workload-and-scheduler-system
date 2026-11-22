@@ -40,7 +40,7 @@ function schedulePayload(array $overrides = []): array
     ];
 }
 
-test('a workload entry completes create, read, patch, put and delete', function (): void {
+test('a workload entry completes create, read, patch, put, delete and restore', function (): void {
     $id = $this->postJson('/api/v1/workload-schedules', schedulePayload())
         ->assertCreated()
         ->assertJsonPath('data.attributes.faculty_id', $this->faculty->id)
@@ -62,6 +62,8 @@ test('a workload entry completes create, read, patch, put and delete', function 
 
     $this->deleteJson("/api/v1/workload-schedules/{$id}")->assertOk();
     $this->assertSoftDeleted('workload_schedules', ['id' => $id]);
+    $this->postJson("/api/v1/workload-schedules/{$id}/restore")->assertNoContent();
+    $this->assertNotSoftDeleted('workload_schedules', ['id' => $id]);
 });
 
 test('create rejects old and unknown field names', function (): void {

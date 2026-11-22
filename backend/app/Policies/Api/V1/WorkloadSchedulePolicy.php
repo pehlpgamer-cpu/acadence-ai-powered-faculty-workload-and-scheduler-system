@@ -47,9 +47,9 @@ final class WorkloadSchedulePolicy
         return $this->editable($user, $workloadSchedule, Abilities::WORKLOAD_SCHEDULES_DELETE);
     }
 
-    public function restore(User $user, WorkloadSchedule $workloadSchedule): bool
+    public function restore(User $user, WorkloadSchedule $workloadSchedule): Response
     {
-        return false;
+        return $this->editable($user, $workloadSchedule, Abilities::WORKLOAD_SCHEDULES_RESTORE);
     }
 
     public function forceDelete(User $user, WorkloadSchedule $workloadSchedule): bool

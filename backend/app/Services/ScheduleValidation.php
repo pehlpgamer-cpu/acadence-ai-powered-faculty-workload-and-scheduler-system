@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 
 final class ScheduleValidation
 {
-    public static function validate(WorkloadSchedule $entry): void
+    public static function validate(WorkloadSchedule $entry, ?int $researchBlockId = null): void
     {
         $errors = [];
         $offering = $entry->course_offering_id === null ? null : CourseOffering::query()
@@ -63,7 +63,7 @@ final class ScheduleValidation
             ->when($entry->exists, fn ($query) => $query->whereKeyNot($entry->getKey()));
 
         if ((clone $overlap)->where('faculty_id', $entry->faculty_id)->exists()
-            || self::researchOverlaps($entry)) {
+            || self::researchOverlaps($entry, $researchBlockId)) {
             $errors['faculty_id'] ??= 'This faculty member already has a session at that time.';
         }
         if ($room !== null && (clone $overlap)->where('room_id', $room->id)->exists()) {
@@ -128,11 +128,12 @@ final class ScheduleValidation
             ->where(self::timeColumn($prefix.'time_end'), '>', $entry->time_start);
     }
 
-    private static function researchOverlaps(WorkloadSchedule $entry): bool
+    private static function researchOverlaps(WorkloadSchedule $entry, ?int $researchBlockId): bool
     {
         $blocks = DB::table('research_blocks')->join('research_activities', 'research_activities.id', '=', 'research_blocks.research_activity_id')
             ->where('research_activities.academic_term_id', $entry->academic_term_id)
-            ->where('research_activities.faculty_id', $entry->faculty_id);
+            ->where('research_activities.faculty_id', $entry->faculty_id)
+            ->when($researchBlockId !== null, fn ($query) => $query->where('research_blocks.id', '!=', $researchBlockId));
 
         return self::windowOverlap($blocks, $entry, 'research_blocks.')->exists();
     }
