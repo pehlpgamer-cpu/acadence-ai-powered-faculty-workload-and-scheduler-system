@@ -7,9 +7,13 @@ use Illuminate\Http\Resources\JsonApi\JsonApiResource;
 class CollegeSectionResource extends JsonApiResource
 {
     public $attributes = [
-        'student_quantity',
-        'section_number',
+        'academic_term_id',
+        'program_id',
+        'label',
         'college_year',
+        'section_number',
+        'section_code',
+        'student_quantity',
     ];
 
     public $relationships = [];

@@ -18,8 +18,9 @@ class DatabaseSeeder extends Seeder
             // Roles and permissions first: UserSeeder assigns roles.
             RolePermissionSeeder::class,
             AcademicTermSeeder::class,
+            ProgramSeeder::class,
+            CollegeSectionSeeder::class,
             BuildingSeeder::class,
-            // CollegeSectionSeeder::class, //! error???
             CourseRoomSeeder::class,
             CourseSeeder::class,
             FacultyCourseSeeder::class,

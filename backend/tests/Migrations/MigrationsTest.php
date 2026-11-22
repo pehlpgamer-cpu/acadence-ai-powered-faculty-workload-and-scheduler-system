@@ -120,5 +120,6 @@ test('the faculty key migration re-runs without changing existing data', functio
 
 test('schedules reference academic terms', function (): void {
     expect(Schema::hasTable('academic_terms'))->toBeTrue()
-        ->and(foreignKeyColumns('workload_schedules'))->toContain('academic_term_id->academic_terms');
+        ->and(foreignKeyColumns('workload_schedules'))->toContain('academic_term_id->academic_terms')
+        ->and(foreignKeyColumns('college_sections'))->toContain('academic_term_id->academic_terms', 'program_id->programs');
 });

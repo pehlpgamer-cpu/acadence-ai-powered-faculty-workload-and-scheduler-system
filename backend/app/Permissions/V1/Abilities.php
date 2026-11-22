@@ -34,6 +34,13 @@ final class Abilities
     public const ACADEMIC_TERMS_ARCHIVE = 'academic-terms.archive';
     public const ACADEMIC_TERMS_REOPEN = 'academic-terms.reopen';
 
+    public const PROGRAMS_INDEX = 'programs.index';
+    public const PROGRAMS_SHOW = 'programs.show';
+    public const PROGRAMS_CREATE = 'programs.create';
+    public const PROGRAMS_UPDATE = 'programs.update';
+    public const PROGRAMS_REPLACE = 'programs.replace';
+    public const PROGRAMS_DELETE = 'programs.delete';
+
     public const BUILDINGS_INDEX = 'buildings.index';
     public const BUILDINGS_SHOW = 'buildings.show';
     public const BUILDINGS_CREATE = 'buildings.create';

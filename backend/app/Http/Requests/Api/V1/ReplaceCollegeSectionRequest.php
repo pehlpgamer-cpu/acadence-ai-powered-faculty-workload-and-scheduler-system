@@ -4,20 +4,27 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Http\Concerns\ValidatesSectionIdentity;
 use App\Models\CollegeSection;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 /**
- * PUT: full replacement of the editable representation, so every field is required.
+ * PUT: full replacement, so every field is required.
  */
 class ReplaceCollegeSectionRequest extends FormRequest
 {
-    public function authorize(): bool
+    use ValidatesSectionIdentity;
+
+    public function authorize(): Response|bool
     {
         $collegeSection = $this->route('college_section');
 
         return $collegeSection instanceof CollegeSection
-            && ($this->user()?->can('replace', $collegeSection) ?? false);
+            && $this->user() !== null
+            ? Gate::inspect('replace', $collegeSection)
+            : false;
     }
 
     /**
@@ -25,10 +32,6 @@ class ReplaceCollegeSectionRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
-            'student_quantity' => ['required', 'integer', 'min:0'],
-            'section_number' => ['required', 'integer', 'min:1'],
-            'college_year' => ['required', 'integer', 'in:1,2,3,4'],
-        ];
+        return $this->sectionRules(['required']);
     }
 }
