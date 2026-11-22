@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\AcademicTerm;
+use App\Models\FacultyDesignation;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Laravel\Sanctum\Sanctum;
@@ -18,15 +19,29 @@ test('research workload counts each activity once regardless of scheduled blocks
     $input = ['title' => 'Research project', 'credited_workload' => '2.25', 'blocks' => [$block, [...$block, 'day' => 'wed']]];
 
     Sanctum::actingAs($registrar);
+    $designation = FacultyDesignation::factory()->create();
+    $policy = "/api/v1/academic-terms/{$term->id}/workload-policies/{$designation->id}";
+    $this->putJson("$profile/designation", ['faculty_designation_id' => $designation->id])->assertNoContent();
+    $limits = [
+        'teaching_limit' => 18, 'research_limit' => 3, 'teaching_unit' => 'credits',
+        'research_unit' => 'credits', 'credit_conversion_rules' => null,
+    ];
+    $this->putJson($policy, $limits)->assertCreated();
     $this->postJson($url, [...$input, 'blocks' => [[...$block, 'time_end' => '07:00']]])->assertUnprocessable();
     $this->postJson($url, [...$input, 'blocks' => [$block, $block]])->assertUnprocessable();
     $id = $this->postJson($url, $input)->assertCreated()->json('id');
     $this->postJson($url, ['title' => 'Literature review', 'credited_workload' => 1, 'blocks' => []])->assertCreated();
     $this->getJson($profile)->assertOk()->assertJsonPath('research.credited_workload', '3.25')
+        ->assertJsonPath('research_assessment.status', 'exceeded')
+        ->assertJsonPath('research_assessment.excess', '0.25')
         ->assertJsonCount(0, 'research.activities.0.blocks')->assertJsonCount(2, 'research.activities.1.blocks');
     $this->putJson("$url/$id", [...$input, 'blocks' => []])->assertNoContent();
     $this->getJson($profile)->assertOk()->assertJsonPath('research.credited_workload', '3.25')
         ->assertJsonCount(0, 'research.activities.1.blocks');
+    $this->putJson($policy, [...$limits, 'research_limit' => '3.25'])->assertCreated();
+    $this->getJson($profile)->assertOk()->assertJsonPath('research_assessment.status', 'at_limit');
+    $this->putJson($policy, [...$limits, 'research_limit' => 4])->assertCreated();
+    $this->getJson($profile)->assertOk()->assertJsonPath('research_assessment.status', 'normal');
     $term->archive();
     $this->deleteJson("$url/$id")->assertUnprocessable();
 

@@ -83,14 +83,18 @@ final class FacultyDesignationController
         $policy = WorkloadPolicies::limits($academicTerm->id, $assignment?->faculty_designation_id);
         $canReadWorkload = Gate::allows('viewAny', WorkloadSchedule::class)
             || (request()->user()->is($user) && request()->user()->can(Abilities::WORKLOAD_SCHEDULES_OWNER_SHOW));
+        $research = $canReadWorkload || Gate::allows(Abilities::RESEARCH_ACTIVITIES_MANAGE)
+            ? ResearchActivities::summary($academicTerm->id, $user->id) : null;
 
         return response()->json([
             'id' => $user->id,
             'name' => $user->name,
             'designation' => $assignment,
             'workload_policy' => $policy,
-            'research' => $canReadWorkload || Gate::allows(Abilities::RESEARCH_ACTIVITIES_MANAGE)
-                ? ResearchActivities::summary($academicTerm->id, $user->id) : null,
+            'research' => $research,
+            'research_assessment' => $research !== null && $policy !== null
+                ? WorkloadPolicies::assess($research['credited_workload'], (string) $policy->research_limit)
+                : null,
             'workload_policy_status' => $policy ? 'configured' : 'workload policy not configured',
             'scheduled_sessions' => $canReadWorkload ? $schedules->count() : null,
         ]);

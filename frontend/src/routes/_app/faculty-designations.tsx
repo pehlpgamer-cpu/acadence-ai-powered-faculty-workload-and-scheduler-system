@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { TermScope } from '#/components/academic-terms/TermScope'
-import { ResearchActivities, type ResearchSummary } from '#/components/academic-terms/ResearchActivities'
+import { ResearchActivities, type ResearchAssessment, type ResearchSummary } from '#/components/academic-terms/ResearchActivities'
 import { WorkloadPolicyEditor, type WorkloadPolicyLimits } from '#/components/academic-terms/WorkloadPolicyEditor'
 import { FormAlert } from '#/components/common/FormAlert'
 import { PageHeader } from '#/components/common/PageHeader'
@@ -28,6 +28,7 @@ type Profile = {
   workload_policy_status: string
   workload_policy: WorkloadPolicyLimits | null
   research: ResearchSummary | null
+  research_assessment: ResearchAssessment | null
 }
 
 const catalogUrl = '/faculty-designations'
@@ -216,6 +217,7 @@ function FacultyTerm({ termId, userId, canAssign, readOnly, designations }: {
             ) : <p className="text-muted-foreground">{data.workload_policy_status}</p>}
             {data.research && (
               <ResearchActivities key={facultyId} summary={data.research}
+                assessment={data.research_assessment}
                 url={`${url}/${facultyId}/research-activities`}
                 unit={data.workload_policy?.research_unit}
                 editable={canManageResearch && !readOnly && !!faculty.data?.data.some((member) => member.id === facultyId)} />

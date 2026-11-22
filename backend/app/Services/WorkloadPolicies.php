@@ -26,4 +26,23 @@ final class WorkloadPolicies
         return self::revisions($termId, $designationId)
             ->first(['id', 'teaching_limit', 'research_limit', 'teaching_unit', 'research_unit']);
     }
+
+    /** Compare values at the stored two-decimal precision. */
+    public static function assess(string $actual, string $limit): array
+    {
+        $actualCents = (int) round((float) $actual * 100);
+        $limitCents = (int) round((float) $limit * 100);
+        $difference = $actualCents - $limitCents;
+
+        return [
+            'actual' => $actual,
+            'limit' => $limit,
+            'excess' => number_format(max(0, $difference) / 100, 2, '.', ''),
+            'status' => match ($difference <=> 0) {
+                1 => 'exceeded',
+                0 => 'at_limit',
+                -1 => 'normal',
+            },
+        ];
+    }
 }

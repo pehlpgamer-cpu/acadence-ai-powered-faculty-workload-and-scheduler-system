@@ -15,9 +15,11 @@ type Activity = {
 }
 
 export type ResearchSummary = { credited_workload: string; activities: Activity[] }
+export type ResearchAssessment = { excess: string; status: 'normal' | 'at_limit' | 'exceeded' }
 
-export function ResearchActivities({ summary, url, editable, unit }: {
+export function ResearchActivities({ summary, assessment, url, editable, unit }: {
   summary: ResearchSummary
+  assessment: ResearchAssessment | null
   url: string
   editable: boolean
   unit?: string
@@ -59,6 +61,11 @@ export function ResearchActivities({ summary, url, editable, unit }: {
     <section className="space-y-3 border-t pt-3">
       <h3 className="font-medium">Research activities</h3>
       <p>Credited research workload: {summary.credited_workload} {unit}</p>
+      {assessment?.status === 'exceeded' && (
+        <p role="status">Research limit exceeded by {assessment.excess} {unit}.</p>
+      )}
+      {assessment?.status === 'at_limit' && <p>Research workload is at the limit.</p>}
+      {assessment?.status === 'normal' && <p>Research workload is within the limit.</p>}
       {editable && <Button variant="outline" onClick={() => edit(null)}>Add research activity</Button>}
       {remove.error && <FormAlert message={errorMessage(remove.error)} />}
       <ul className="divide-y">
