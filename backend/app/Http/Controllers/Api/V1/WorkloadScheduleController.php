@@ -11,6 +11,8 @@ use App\Models\WorkloadSchedule;
 use App\Models\AcademicTerm;
 use App\Services\ScheduleValidation;
 use App\Services\ScheduleVersions;
+use App\Services\WorkloadPolicies;
+use App\Services\ResearchActivities;
 use Illuminate\Validation\ValidationException;
 
 use Dedoc\Scramble\Attributes\PathParameter;
@@ -38,6 +40,7 @@ class WorkloadScheduleController
     {
         // IndexWorkloadScheduleRequest checks WorkloadSchedulePolicy::viewAny() and requires a term.
         $response = QueryBuilder::for(WorkloadSchedule::class)
+            ->with(['faculty:id,name', 'room:id,name', 'course:id,course_code', 'courseOffering.collegeSection.program'])
             ->allowedFilters(
                 AllowedFilter::exact('academic_term_id'),
                 AllowedFilter::exact('faculty_id'),
@@ -49,6 +52,11 @@ class WorkloadScheduleController
             ->defaultSort('faculty_id')
             ->allowedSorts('faculty_id', 'workload_type_id', 'course_id', 'room_id', 'day', 'time_start')
             ->paginate()
+            ->through(function (WorkloadSchedule $entry): WorkloadSchedule {
+                $entry->courseOffering?->setAppends([]);
+
+                return $entry;
+            })
             ->appends(request()->query());
 
         return response()->json($response);
@@ -65,6 +73,38 @@ class WorkloadScheduleController
         );
 
         return response()->json(WorkloadScheduleResource::make($workloadSchedule), 201);
+    }
+
+    public function preview(StoreWorkloadScheduleRequest $request): JsonResponse
+    {
+        return $this->previewEntry(new WorkloadSchedule($request->scheduleAttributes()));
+    }
+
+    public function previewUpdate(UpdateWorkloadScheduleRequest $request, WorkloadSchedule $workloadSchedule): JsonResponse
+    {
+        return $this->previewEntry($workloadSchedule->fill($request->scheduleAttributes()));
+    }
+
+    private function previewEntry(WorkloadSchedule $entry): JsonResponse
+    {
+        ScheduleValidation::validate($entry);
+        $designation = DB::table('faculty_designation_assignments')
+            ->where('academic_term_id', $entry->academic_term_id)
+            ->where('faculty_id', $entry->faculty_id)->first(['faculty_designation_id', 'designation_name']);
+        $policy = WorkloadPolicies::limits($entry->academic_term_id, $designation?->faculty_designation_id);
+        $schedules = WorkloadSchedule::query()->where('academic_term_id', $entry->academic_term_id)
+            ->where('faculty_id', $entry->faculty_id);
+
+        return response()->json([
+            'designation' => $designation?->designation_name,
+            'teaching_unit' => $policy?->teaching_unit,
+            'research_unit' => $policy?->research_unit,
+            'teaching' => $policy === null ? null : WorkloadPolicies::assessTeaching($schedules, $policy, $entry),
+            'research' => $policy === null ? null : WorkloadPolicies::assess(
+                ResearchActivities::summary($entry->academic_term_id, $entry->faculty_id)['credited_workload'],
+                (string) $policy->research_limit,
+            ),
+        ]);
     }
 
     /**

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[Fillable([
     'academic_term_id',
     'is_on_site',
+    'is_locked',
     'time_start',
     'time_end',
     'day',
@@ -33,6 +34,7 @@ class WorkloadSchedule extends Model
     {
         return [
             'is_on_site' => 'boolean',
+            'is_locked' => 'boolean',
             'faculty_id' => 'integer',
         ];
     }

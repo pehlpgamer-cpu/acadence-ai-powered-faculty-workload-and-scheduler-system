@@ -109,6 +109,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('users/{user}', [UserController::class, 'replace']);
     
     Route::apiResource('workload-schedules', WorkloadScheduleController::class)->except('update');
+    Route::post('workload-schedules/preview', [WorkloadScheduleController::class, 'preview']);
+    Route::post('workload-schedules/{workload_schedule}/preview', [WorkloadScheduleController::class, 'previewUpdate']);
     Route::patch('workload-schedules/{workload_schedule}', [WorkloadScheduleController::class, 'update']);
     Route::post('workload-schedules/{workload_schedule}/restore', [WorkloadScheduleController::class, 'restore'])->withTrashed();
     Route::put('workload-schedules/{workload_schedule}', [WorkloadScheduleController::class, 'replace']);

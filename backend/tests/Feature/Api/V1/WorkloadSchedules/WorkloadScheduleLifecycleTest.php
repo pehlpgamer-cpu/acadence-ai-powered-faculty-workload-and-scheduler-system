@@ -41,15 +41,22 @@ function schedulePayload(array $overrides = []): array
 }
 
 test('a workload entry completes create, read, patch, put, delete and restore', function (): void {
-    $id = $this->postJson('/api/v1/workload-schedules', schedulePayload())
+    $this->postJson('/api/v1/workload-schedules/preview', schedulePayload())
+        ->assertOk()->assertJsonPath('teaching', null);
+    $this->assertDatabaseCount('workload_schedules', 0);
+
+    $id = $this->postJson('/api/v1/workload-schedules', schedulePayload(['is_locked' => true]))
         ->assertCreated()
         ->assertJsonPath('data.attributes.faculty_id', $this->faculty->id)
+        ->assertJsonPath('data.attributes.is_locked', true)
         ->json('data.id');
 
     $this->getJson("/api/v1/workload-schedules/{$id}")
         ->assertOk()
         ->assertJsonPath('data.attributes.day', 'mon');
 
+    $this->postJson("/api/v1/workload-schedules/{$id}/preview", ['time_end' => '10:00'])->assertOk();
+    $this->assertDatabaseHas('workload_schedules', ['id' => $id, 'time_end' => '09:30:00']);
     $this->patchJson("/api/v1/workload-schedules/{$id}", ['time_end' => '10:00'])->assertOk();
     $this->assertDatabaseHas('workload_schedules', ['id' => $id, 'time_start' => '08:00:00', 'time_end' => '10:00:00']);
 

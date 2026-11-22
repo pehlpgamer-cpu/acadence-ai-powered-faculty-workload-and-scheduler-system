@@ -17,6 +17,7 @@ import { Route as AppAboutRouteImport } from './routes/_app/about'
 import { Route as AppBuildingsRouteImport } from './routes/_app/buildings'
 import { Route as AppCoursesRouteImport } from './routes/_app/courses'
 import { Route as AppFacultyDesignationsRouteImport } from './routes/_app/faculty-designations'
+import { Route as AppManualScheduleRouteImport } from './routes/_app/manual-schedule'
 import { Route as AppOfferingsRouteImport } from './routes/_app/offerings'
 import { Route as AppScheduleVersionsRouteImport } from './routes/_app/schedule-versions'
 import { Route as AppSchedulingInputsRouteImport } from './routes/_app/scheduling-inputs'
@@ -61,6 +62,11 @@ const AppFacultyDesignationsRoute = AppFacultyDesignationsRouteImport.update({
   path: '/faculty-designations',
   getParentRoute: () => AppRoute,
 } as any)
+const AppManualScheduleRoute = AppManualScheduleRouteImport.update({
+  id: '/manual-schedule',
+  path: '/manual-schedule',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppOfferingsRoute = AppOfferingsRouteImport.update({
   id: '/offerings',
   path: '/offerings',
@@ -90,6 +96,7 @@ export interface FileRoutesByFullPath {
   '/buildings': typeof AppBuildingsRoute
   '/courses': typeof AppCoursesRoute
   '/faculty-designations': typeof AppFacultyDesignationsRoute
+  '/manual-schedule': typeof AppManualScheduleRoute
   '/offerings': typeof AppOfferingsRoute
   '/schedule-versions': typeof AppScheduleVersionsRoute
   '/scheduling-inputs': typeof AppSchedulingInputsRoute
@@ -103,6 +110,7 @@ export interface FileRoutesByTo {
   '/buildings': typeof AppBuildingsRoute
   '/courses': typeof AppCoursesRoute
   '/faculty-designations': typeof AppFacultyDesignationsRoute
+  '/manual-schedule': typeof AppManualScheduleRoute
   '/offerings': typeof AppOfferingsRoute
   '/schedule-versions': typeof AppScheduleVersionsRoute
   '/scheduling-inputs': typeof AppSchedulingInputsRoute
@@ -118,6 +126,7 @@ export interface FileRoutesById {
   '/_app/buildings': typeof AppBuildingsRoute
   '/_app/courses': typeof AppCoursesRoute
   '/_app/faculty-designations': typeof AppFacultyDesignationsRoute
+  '/_app/manual-schedule': typeof AppManualScheduleRoute
   '/_app/offerings': typeof AppOfferingsRoute
   '/_app/schedule-versions': typeof AppScheduleVersionsRoute
   '/_app/scheduling-inputs': typeof AppSchedulingInputsRoute
@@ -133,6 +142,7 @@ export interface FileRouteTypes {
     | '/buildings'
     | '/courses'
     | '/faculty-designations'
+    | '/manual-schedule'
     | '/offerings'
     | '/schedule-versions'
     | '/scheduling-inputs'
@@ -146,6 +156,7 @@ export interface FileRouteTypes {
     | '/buildings'
     | '/courses'
     | '/faculty-designations'
+    | '/manual-schedule'
     | '/offerings'
     | '/schedule-versions'
     | '/scheduling-inputs'
@@ -160,6 +171,7 @@ export interface FileRouteTypes {
     | '/_app/buildings'
     | '/_app/courses'
     | '/_app/faculty-designations'
+    | '/_app/manual-schedule'
     | '/_app/offerings'
     | '/_app/schedule-versions'
     | '/_app/scheduling-inputs'
@@ -231,6 +243,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFacultyDesignationsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/manual-schedule': {
+      id: '/_app/manual-schedule'
+      path: '/manual-schedule'
+      fullPath: '/manual-schedule'
+      preLoaderRoute: typeof AppManualScheduleRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/offerings': {
       id: '/_app/offerings'
       path: '/offerings'
@@ -267,6 +286,7 @@ interface AppRouteChildren {
   AppBuildingsRoute: typeof AppBuildingsRoute
   AppCoursesRoute: typeof AppCoursesRoute
   AppFacultyDesignationsRoute: typeof AppFacultyDesignationsRoute
+  AppManualScheduleRoute: typeof AppManualScheduleRoute
   AppOfferingsRoute: typeof AppOfferingsRoute
   AppScheduleVersionsRoute: typeof AppScheduleVersionsRoute
   AppSchedulingInputsRoute: typeof AppSchedulingInputsRoute
@@ -278,6 +298,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppBuildingsRoute: AppBuildingsRoute,
   AppCoursesRoute: AppCoursesRoute,
   AppFacultyDesignationsRoute: AppFacultyDesignationsRoute,
+  AppManualScheduleRoute: AppManualScheduleRoute,
   AppOfferingsRoute: AppOfferingsRoute,
   AppScheduleVersionsRoute: AppScheduleVersionsRoute,
   AppSchedulingInputsRoute: AppSchedulingInputsRoute,

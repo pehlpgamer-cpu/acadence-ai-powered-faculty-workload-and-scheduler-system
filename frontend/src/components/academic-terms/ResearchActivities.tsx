@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useBlocker } from '@tanstack/react-router'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { FormAlert } from '#/components/common/FormAlert'
@@ -28,6 +29,12 @@ export function ResearchActivities({ summary, assessment, url, editable, unit }:
   const [editing, setEditing] = useState<Activity | null>()
   const [blocks, setBlocks] = useState<Block[]>([])
   const [removing, setRemoving] = useState<number>()
+  const [dirty, setDirty] = useState(false)
+  useBlocker({
+    shouldBlockFn: () => dirty && !window.confirm('Discard unsaved research changes?'),
+    enableBeforeUnload: dirty,
+  })
+  const discard = () => !dirty || window.confirm('Discard unsaved research changes?')
   const save = useMutation({
     mutationFn: async (values: FormData) => {
       const input = { ...Object.fromEntries(values), blocks }
@@ -36,7 +43,9 @@ export function ResearchActivities({ summary, assessment, url, editable, unit }:
     },
     onSuccess: async () => {
       setEditing(undefined)
+      setDirty(false)
       await client.invalidateQueries({ queryKey: ['faculty-designations'] })
+      await client.invalidateQueries({ queryKey: ['schedule-versions'] })
     },
   })
   const remove = useMutation({
@@ -44,10 +53,14 @@ export function ResearchActivities({ summary, assessment, url, editable, unit }:
     onSuccess: async () => {
       setRemoving(undefined)
       setEditing(undefined)
+      setDirty(false)
       await client.invalidateQueries({ queryKey: ['faculty-designations'] })
+      await client.invalidateQueries({ queryKey: ['schedule-versions'] })
     },
   })
   const edit = (activity: Activity | null) => {
+    if (!discard()) return
+    setDirty(false)
     setEditing(activity)
     setBlocks(activity?.blocks.map((block) => ({
       day: block.day,
@@ -107,7 +120,7 @@ export function ResearchActivities({ summary, assessment, url, editable, unit }:
         </div>
       )}
       {editable && editing !== undefined && (
-        <form key={editing?.id ?? 'new'} className="space-y-3 rounded-md border p-3" onSubmit={(event) => {
+        <form key={editing?.id ?? 'new'} className="space-y-3 rounded-md border p-3" onChange={() => setDirty(true)} onSubmit={(event) => {
           event.preventDefault()
           save.mutate(new FormData(event.currentTarget))
         }}>
@@ -132,13 +145,24 @@ export function ResearchActivities({ summary, assessment, url, editable, unit }:
                   </label>
                 )
               })}
-              <Button type="button" variant="ghost" onClick={() => setBlocks(blocks.filter((_, i) => i !== index))}>Remove block</Button>
+              <Button type="button" variant="ghost" onClick={() => {
+                setDirty(true)
+                setBlocks(blocks.filter((_, i) => i !== index))
+              }}>Remove block</Button>
             </fieldset>
           ))}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" disabled={blocks.length >= 100} onClick={() => setBlocks([...blocks, { day: 'mon', time_start: '', time_end: '' }])}>Add scheduled block</Button>
+            <Button type="button" variant="outline" disabled={blocks.length >= 100} onClick={() => {
+              setDirty(true)
+              setBlocks([...blocks, { day: 'mon', time_start: '', time_end: '' }])
+            }}>Add scheduled block</Button>
             <Button disabled={save.isPending}>Save activity</Button>
-            <Button type="button" variant="ghost" onClick={() => setEditing(undefined)}>Cancel</Button>
+            <Button type="button" variant="ghost" onClick={() => {
+              if (discard()) {
+                setDirty(false)
+                setEditing(undefined)
+              }
+            }}>Cancel</Button>
           </div>
         </form>
       )}

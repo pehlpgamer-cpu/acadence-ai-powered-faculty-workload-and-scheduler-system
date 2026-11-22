@@ -10,6 +10,11 @@ export type WorkloadSchedule = {
   id: string
   academic_term_id: string
   is_on_site: boolean
+  is_locked: boolean
+  faculty?: { id: number; name: string } | null
+  room?: { id: string; name: string } | null
+  course?: { course_code: string } | null
+  course_offering?: { college_section?: { label: string } | null } | null
   /** "HH:MM:SS" */
   time_start: string
   /** "HH:MM:SS" */
@@ -44,6 +49,7 @@ const time = z
 export const workloadScheduleSchema = z
   .object({
     is_on_site: z.boolean(),
+    is_locked: z.boolean().optional(),
     time_start: time,
     time_end: time,
     day: z.enum(scheduleDays, 'Pick a day'),

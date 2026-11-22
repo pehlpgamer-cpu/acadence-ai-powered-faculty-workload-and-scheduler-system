@@ -31,13 +31,18 @@ final class WorkloadPolicies
             ]);
     }
 
-    public static function assessTeaching(ScheduleQuery $schedules, object $policy): ?array
+    public static function assessTeaching(ScheduleQuery $schedules, object $policy, ?\App\Models\WorkloadSchedule $proposed = null): ?array
     {
         if ($policy->teaching_per_scheduled_hour === null && $policy->teaching_per_course_unit === null) {
             return null;
         }
 
-        $entries = (clone $schedules)->whereNotNull('course_offering_id')->with('course')->get();
+        $entries = (clone $schedules)->whereNotNull('course_offering_id')->with('course')
+            ->when($proposed?->exists, fn ($query) => $query->whereKeyNot($proposed->getKey()))
+            ->get();
+        if ($proposed?->course_offering_id !== null) {
+            $entries->push($proposed->load('course'));
+        }
         $hours = $entries->sum('duration_minutes') / 60;
         $units = $entries->unique('course_offering_id')->sum('course.units');
         $actual = $hours * (float) $policy->teaching_per_scheduled_hour

@@ -33,6 +33,7 @@ class UpdateWorkloadScheduleRequest extends FormRequest
             // Only active terms accept entries; archived terms are read-only.
             'academic_term_id' => ['sometimes', 'required', 'uuid', Rule::exists('academic_terms', 'id')->where('status', AcademicTermStatus::Active->value)->whereNull('deleted_at')],
             'is_on_site' => ['sometimes', 'required', 'boolean'],
+            'is_locked' => ['sometimes', 'boolean'],
             'time_start' => ['sometimes', 'required', 'date_format:H:i:s'],
             'time_end' => ['sometimes', 'required', 'date_format:H:i:s'],
             'day' => ['sometimes', 'required', 'string', 'in:mon,tue,wed,thu,fri,sat,sun'],

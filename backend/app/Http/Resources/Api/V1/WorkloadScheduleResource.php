@@ -9,6 +9,7 @@ class WorkloadScheduleResource extends JsonApiResource
     public $attributes = [
         'academic_term_id',
         'is_on_site',
+        'is_locked',
         'time_start',
         'time_end',
         'day',
