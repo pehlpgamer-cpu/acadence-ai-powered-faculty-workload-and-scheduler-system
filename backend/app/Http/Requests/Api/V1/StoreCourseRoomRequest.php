@@ -5,6 +5,7 @@ namespace App\Http\Requests\Api\V1;
 use Illuminate\Contracts\Validation\ValidationRule;
 use App\Models\CourseRoom;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreCourseRoomRequest extends FormRequest
 {
@@ -24,7 +25,9 @@ class StoreCourseRoomRequest extends FormRequest
     public function rules(): array
     {
         return [
-            //
+            'course_id' => ['required', 'uuid', Rule::exists('courses', 'id')->withoutTrashed()],
+            'room_id' => ['required', 'uuid', Rule::exists('rooms', 'id')->withoutTrashed()],
+            'priority' => ['required', 'integer', 'min:0', 'max:2147483647'],
         ];
     }
 }

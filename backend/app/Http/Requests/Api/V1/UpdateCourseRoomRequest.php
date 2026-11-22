@@ -13,7 +13,7 @@ class UpdateCourseRoomRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        $courseRoom = $this->route('course_room');
+        $courseRoom = $this->route('entry');
 
         return $courseRoom instanceof CourseRoom
             && ($this->user()?->can('update', $courseRoom) ?? false);
@@ -27,7 +27,7 @@ class UpdateCourseRoomRequest extends FormRequest
     public function rules(): array
     {
         return [
-            //
+            'priority' => ['required', 'integer', 'min:0', 'max:2147483647'],
         ];
     }
 }

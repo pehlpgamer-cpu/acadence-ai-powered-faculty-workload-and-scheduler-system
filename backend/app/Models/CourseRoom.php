@@ -13,4 +13,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class CourseRoom extends Pivot
 {
     use SoftDeletes, HasUuids;
+
+    protected $table = 'course_rooms';
 }

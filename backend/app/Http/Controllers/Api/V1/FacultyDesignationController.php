@@ -65,7 +65,7 @@ final class FacultyDesignationController
                     ->where('assignment.academic_term_id', $academicTerm->id);
             })
             ->orderBy('users.name')->orderBy('users.id')
-            ->paginate(20, ['users.id', 'users.name', 'assignment.faculty_designation_id', 'assignment.designation_name']));
+            ->paginate(20, ['users.id', 'users.name', 'users.email', 'assignment.faculty_designation_id', 'assignment.designation_name']));
     }
 
     public function show(AcademicTerm $academicTerm, User $user): JsonResponse

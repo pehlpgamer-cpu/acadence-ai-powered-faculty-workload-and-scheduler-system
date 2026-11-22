@@ -15,6 +15,7 @@ class StoreRoomRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'capacity' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
             'name' => ['required', 'string', 'max:32'],
             'room_type_id' => ['required', 'uuid', 'exists:room_types,id'],
             'building_id' => ['required', 'uuid', 'exists:buildings,id'],

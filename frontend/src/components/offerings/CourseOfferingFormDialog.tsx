@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { api, type Page } from '#/lib/api'
 import { courseLabel, courseOptionsQueryOptions } from '#/lib/courses'
 import { collegeSectionOptionsQueryOptions } from '#/lib/college-sections'
 import { parseCourseOfferingForm, type CourseOffering } from '#/lib/course-offerings'
@@ -41,6 +42,21 @@ type FormProps = { termId: string; offering: CourseOffering | null; onSaved: () 
 function CourseOfferingForm({ termId, offering, onSaved }: FormProps) {
   const courses = useQuery(courseOptionsQueryOptions())
   const sections = useQuery(collegeSectionOptionsQueryOptions(termId))
+  const roomTypes = useQuery({
+    queryKey: ['room-types', 'options'],
+    queryFn: async () => {
+      const types: { id: string; type: string }[] = []
+      let page = 1
+      let lastPage = 1
+      do {
+        const { data } = await api.get<Page<{ id: string; type: string }>>('/room-types', { params: { page } })
+        types.push(...data.data)
+        lastPage = data.last_page
+        page++
+      } while (page <= lastPage)
+      return types
+    },
+  })
   const save = useSaveCourseOffering(offering?.id ?? null, termId)
   const { errors, formError, onSubmit } = useFormSubmit(save, parseCourseOfferingForm, onSaved)
 
@@ -67,7 +83,16 @@ function CourseOfferingForm({ termId, offering, onSaved }: FormProps) {
           description={offering ? 'Course and section lock once the offering is scheduled.' : undefined}
           error={errors.college_section_id}
         />
-        <SubmitButton className="w-full" pending={save.isPending} pendingLabel="Saving…">
+        <SelectField
+          name="required_room_type_id"
+          label="Required room type"
+          placeholder="No specific room type"
+          disabled={!roomTypes.isSuccess}
+          options={(roomTypes.data ?? []).map((type) => ({ value: type.id, label: type.type }))}
+          defaultValue={offering?.required_room_type_id ?? ''}
+          error={errors.required_room_type_id}
+        />
+        <SubmitButton className="w-full" pending={save.isPending} pendingLabel="Saving…" disabled={!roomTypes.isSuccess}>
           Save offering
         </SubmitButton>
       </FieldGroup>

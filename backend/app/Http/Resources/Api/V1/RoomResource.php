@@ -8,6 +8,7 @@ class RoomResource extends JsonApiResource
 {
     public $attributes = [
         'name',
+        'capacity',
     ];
 
     public $relationships = [

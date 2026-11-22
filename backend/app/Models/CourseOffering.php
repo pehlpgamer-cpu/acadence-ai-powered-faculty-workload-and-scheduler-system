@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * Eager load `course` and `workloadSchedules` before reading the minute
  * totals, otherwise each row runs extra queries.
  */
-#[Fillable(['academic_term_id', 'course_id', 'college_section_id'])]
+#[Fillable(['academic_term_id', 'course_id', 'college_section_id', 'required_room_type_id'])]
 #[Table(keyType: 'string', incrementing: false)]
 class CourseOffering extends Model
 {

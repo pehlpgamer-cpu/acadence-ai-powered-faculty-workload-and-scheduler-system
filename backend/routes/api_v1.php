@@ -8,12 +8,15 @@ use App\Http\Controllers\Api\V1\BuildingController;
 use App\Http\Controllers\Api\V1\CollegeSectionController;
 use App\Http\Controllers\Api\V1\CourseController;
 use App\Http\Controllers\Api\V1\CourseOfferingController;
+use App\Http\Controllers\Api\V1\CourseRoomController;
+use App\Http\Controllers\Api\V1\FacultyCourseController;
 use App\Http\Controllers\Api\V1\GenderController;
 use App\Http\Controllers\Api\V1\FacultyDesignationController;
 use App\Http\Controllers\Api\V1\ProgramController;
 use App\Http\Controllers\Api\V1\RoomController;
 use App\Http\Controllers\Api\V1\ResearchActivityController;
 use App\Http\Controllers\Api\V1\RoomTypeController;
+use App\Http\Controllers\Api\V1\SchedulingWindowController;
 use App\Http\Controllers\Api\V1\WorkloadScheduleController;
 use App\Http\Controllers\Api\V1\WorkloadPolicyController;
 use App\Http\Controllers\Api\V1\WorkloadTypeController;
@@ -33,6 +36,12 @@ Route::prefix('auth')->group(function () {
 // through Form Requests for POST/PATCH/PUT and Gate::authorize() for GET/DELETE.
 Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('faculty-designations', FacultyDesignationController::class)->except('show');
+    Route::apiResource('faculty-courses', FacultyCourseController::class)->only(['index', 'store', 'destroy'])->parameters(['faculty-courses' => 'entry']);
+    Route::apiResource('course-rooms', CourseRoomController::class)->only(['index', 'store', 'destroy'])->parameters(['course-rooms' => 'entry']);
+    Route::patch('course-rooms/{entry}', [CourseRoomController::class, 'update']);
+    Route::get('academic-terms/{academic_term}/scheduling-windows', [SchedulingWindowController::class, 'index']);
+    Route::post('academic-terms/{academic_term}/scheduling-windows', [SchedulingWindowController::class, 'store']);
+    Route::delete('academic-terms/{academic_term}/scheduling-windows/{window}', [SchedulingWindowController::class, 'destroy'])->whereNumber('window');
     Route::get('academic-terms/{academic_term}/faculty', [FacultyDesignationController::class, 'faculty']);
     Route::get('academic-terms/{academic_term}/faculty/{user}', [FacultyDesignationController::class, 'show']);
     Route::put('academic-terms/{academic_term}/faculty/{user}/designation', [FacultyDesignationController::class, 'assign']);

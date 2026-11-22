@@ -32,6 +32,7 @@ trait ValidatesCourseOffering
                 : ['prohibited'],
             'course_id' => [...$presence, 'uuid', Rule::exists('courses', 'id')->whereNull('deleted_at')],
             'college_section_id' => [...$presence, 'uuid', Rule::exists('college_sections', 'id')->whereNull('deleted_at')],
+            'required_room_type_id' => ['nullable', 'uuid', Rule::exists('room_types', 'id')->withoutTrashed()],
         ];
     }
 

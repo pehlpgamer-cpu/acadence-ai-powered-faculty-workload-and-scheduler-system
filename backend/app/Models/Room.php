@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['name', 'room_type_id', 'building_id'])]
+#[Fillable(['name', 'room_type_id', 'building_id', 'capacity'])]
 #[Table(keyType: 'string', incrementing: false)]
 class Room extends Model
 {

@@ -1,50 +1,58 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Requests\Api\V1\StoreCourseRoomRequest;
 use App\Http\Requests\Api\V1\UpdateCourseRoomRequest;
+use App\Models\Course;
 use App\Models\CourseRoom;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
-class CourseRoomController
+final class CourseRoomController
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function index(): JsonResponse
     {
-        //
+        Gate::authorize('viewAny', CourseRoom::class);
+
+        return response()->json(CourseRoom::query()->orderBy('id')->paginate(25));
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(StoreCourseRoomRequest $request)
+    public function store(StoreCourseRoomRequest $request): JsonResponse
     {
-        //
+        $input = $request->validated();
+
+        $entry = DB::transaction(function () use ($input) {
+            Course::query()->lockForUpdate()->findOrFail($input['course_id']);
+            $entry = CourseRoom::withTrashed()->firstOrNew([
+                'course_id' => $input['course_id'],
+                'room_id' => $input['room_id'],
+            ]);
+            $entry->fill($input);
+            $entry->deleted_at = null;
+            $entry->save();
+
+            return $entry;
+        }, 2);
+
+        return response()->json($entry, 201);
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(CourseRoom $courseRoom)
+    public function destroy(CourseRoom $entry): JsonResponse
     {
-        //
+        Gate::authorize('delete', $entry);
+        $entry->delete();
+
+        return response()->json(null, 204);
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(UpdateCourseRoomRequest $request, CourseRoom $courseRoom)
+    public function update(UpdateCourseRoomRequest $request, CourseRoom $entry): JsonResponse
     {
-        //
-    }
+        $entry->update($request->validated());
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(CourseRoom $courseRoom)
-    {
-        //
+        return response()->json($entry);
     }
 }

@@ -18,6 +18,7 @@ class UpdateRoomRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'capacity' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
             'name' => ['sometimes', 'required', 'string', 'max:32'],
             'room_type_id' => ['sometimes', 'required', 'uuid', 'exists:room_types,id'],
             'building_id' => ['sometimes', 'required', 'uuid', 'exists:buildings,id'],

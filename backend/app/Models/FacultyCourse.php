@@ -14,6 +14,10 @@ class FacultyCourse extends Pivot
 {
     use SoftDeletes, HasUuids;
 
+    protected $table = 'faculty_courses';
+
+    public $timestamps = false;
+
     protected function casts(): array
     {
         return [

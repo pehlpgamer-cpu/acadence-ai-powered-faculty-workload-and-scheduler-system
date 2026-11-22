@@ -21,6 +21,7 @@ final class Abilities
     public const FACULTY_DESIGNATIONS_ASSIGN = 'faculty-designations.assign';
     public const WORKLOAD_POLICIES_MANAGE = 'workload-policies.manage';
     public const RESEARCH_ACTIVITIES_MANAGE = 'research-activities.manage';
+    public const SCHEDULING_WINDOWS_MANAGE = 'scheduling-windows.manage';
     public const USERS_SHOW = 'users.show';
     public const USERS_CREATE = 'users.create';
     public const USERS_UPDATE = 'users.update';
