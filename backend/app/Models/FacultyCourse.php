@@ -13,4 +13,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class FacultyCourse extends Pivot
 {
     use SoftDeletes, HasUuids;
+
+    protected function casts(): array
+    {
+        return [
+            'faculty_id' => 'integer',
+        ];
+    }
 }

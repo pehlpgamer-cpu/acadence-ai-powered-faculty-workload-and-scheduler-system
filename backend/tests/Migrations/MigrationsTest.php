@@ -23,12 +23,20 @@ beforeEach(function (): void {
 
 test('a fresh install creates every deferred foreign key', function (): void {
     expect(foreignKeyColumns('rooms'))->toContain('room_type_id->room_types', 'building_id->buildings')
-        ->and(foreignKeyColumns('faculty_courses'))->toContain('course_id->courses')
+        ->and(foreignKeyColumns('faculty_courses'))->toContain('course_id->courses', 'faculty_id->users')
         ->and(foreignKeyColumns('workload_schedules'))->toContain(
             'workload_type_id->workload_types',
+            'faculty_id->users',
             'course_id->courses',
             'room_id->rooms',
         );
+});
+
+test('faculty ids are integer columns matching users.id', function (): void {
+    foreach (['workload_schedules', 'faculty_courses'] as $table) {
+        expect(strtolower(Schema::getColumnType($table, 'faculty_id')))
+            ->toBeIn(['integer', 'int', 'int4', 'int8', 'bigint']);
+    }
 });
 
 test('a fresh install creates the telescope tables', function (): void {
@@ -58,8 +66,8 @@ test('re-applying the deferred keys keeps existing data', function (): void {
     DB::table('room_types')->insert(['id' => $roomTypeId, 'type' => 'Lecture']);
     DB::table('rooms')->insert(['id' => $roomId, 'name' => '101', 'room_type_id' => $roomTypeId, 'building_id' => $buildingId]);
 
-    // Roll back only the telescope + deferred-key migrations, then apply them again.
-    $this->artisan('migrate:rollback', ['--step' => 2])->assertSuccessful();
+    // Roll back the faculty-key, telescope and deferred-key migrations, then apply them again.
+    $this->artisan('migrate:rollback', ['--step' => 3])->assertSuccessful();
     expect(foreignKeyColumns('rooms'))->not->toContain('room_type_id->room_types');
 
     $this->artisan('migrate')->assertSuccessful();
@@ -75,4 +83,25 @@ test('the deferred key migration skips keys that already exist', function (): vo
 
     expect(collect(foreignKeyColumns('rooms'))->filter(fn (string $key): bool => $key === 'room_type_id->room_types'))
         ->toHaveCount(1);
+});
+
+test('the faculty key migration re-runs without changing existing data', function (): void {
+    $userId = DB::table('users')->insertGetId([
+        'name' => 'Faculty', 'email' => 'faculty@example.com', 'password' => 'x',
+    ]);
+    $typeId = (string) Str::uuid();
+    DB::table('workload_types')->insert(['id' => $typeId, 'type' => 'lecture']);
+    $scheduleId = (string) Str::uuid();
+    DB::table('workload_schedules')->insert([
+        'id' => $scheduleId, 'time_start' => '08:00:00', 'time_end' => '09:30:00', 'day' => 'mon',
+        'workload_type_id' => $typeId, 'faculty_id' => $userId,
+    ]);
+
+    $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+    expect(foreignKeyColumns('workload_schedules'))->not->toContain('faculty_id->users');
+
+    $this->artisan('migrate')->assertSuccessful();
+
+    expect(foreignKeyColumns('workload_schedules'))->toContain('faculty_id->users');
+    $this->assertDatabaseHas('workload_schedules', ['id' => $scheduleId, 'faculty_id' => $userId]);
 });

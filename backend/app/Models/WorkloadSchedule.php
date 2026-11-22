@@ -30,6 +30,7 @@ class WorkloadSchedule extends Model
     {
         return [
             'is_on_site' => 'boolean',
+            'faculty_id' => 'integer',
         ];
     }
 

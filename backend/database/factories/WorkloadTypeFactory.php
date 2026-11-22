@@ -18,7 +18,7 @@ class WorkloadTypeFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'type' => fake()->unique()->lexify('type-????'),
         ];
     }
 }

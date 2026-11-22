@@ -22,11 +22,10 @@ class WorkloadScheduleController
     /**
      * Display a listing of the resource.
      */
-    #[QueryParameter('filter[faculty_id]', type: 'string')]
+    #[QueryParameter('filter[faculty_id]', type: 'int')]
     #[QueryParameter('filter[workload_type_id]', type: 'string')]
     #[QueryParameter('filter[course_id]', type: 'string')]
     #[QueryParameter('filter[room_id]', type: 'string')]
-    #[QueryParameter('filter[time_block_id]', type: 'string')]
     #[QueryParameter('sort', type: 'string', example: 'faculty_id,-created_at')]
     public function index(): JsonResponse
     {
@@ -38,10 +37,9 @@ class WorkloadScheduleController
                 AllowedFilter::exact('workload_type_id'),
                 AllowedFilter::exact('course_id'),
                 AllowedFilter::exact('room_id'),
-                AllowedFilter::exact('time_block_id')
             )
             ->defaultSort('faculty_id')
-            ->allowedSorts('faculty_id', 'workload_type_id', 'time_block_id', 'course_id', 'room_id')
+            ->allowedSorts('faculty_id', 'workload_type_id', 'course_id', 'room_id', 'day', 'time_start')
             ->paginate()
             ->appends(request()->query());
 

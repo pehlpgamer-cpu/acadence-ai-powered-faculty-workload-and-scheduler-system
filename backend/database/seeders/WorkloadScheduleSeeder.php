@@ -33,7 +33,7 @@ class WorkloadScheduleSeeder extends Seeder
         string $time_end,
         string $day,
         string $workload_type_id,
-        string $faculty_id,
+        int $faculty_id,
         ?string $course_id = null,
         ?string $room_id = null
     ): array {

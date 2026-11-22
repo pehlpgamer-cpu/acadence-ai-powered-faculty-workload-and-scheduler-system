@@ -10,7 +10,11 @@ class WorkloadScheduleResource extends JsonApiResource
         'is_on_site',
         'time_start',
         'time_end',
-        'day'
+        'day',
+        'workload_type_id',
+        'faculty_id',
+        'course_id',
+        'room_id',
     ];
 
     public $relationships = [

@@ -18,7 +18,7 @@ return new class extends Migration
             $table->time('time_end');
             $table->string('day', 24);
             $table->foreignUuid('workload_type_id'); // FK: 2026_11_23_000000_add_deferred_domain_foreign_keys
-            $table->foreignUuid('faculty_id'); // FK deferred: column type must match users.id first
+            $table->foreignId('faculty_id'); // users.id is an integer. FK: 2026_11_23_000002_convert_faculty_ids_to_user_keys
             $table->foreignUuid('course_id')->nullable(); // FK: 2026_11_23_000000_add_deferred_domain_foreign_keys
             $table->foreignUuid('room_id')->nullable(); // FK: 2026_11_23_000000_add_deferred_domain_foreign_keys
             $table->softDeletesDatetime();
