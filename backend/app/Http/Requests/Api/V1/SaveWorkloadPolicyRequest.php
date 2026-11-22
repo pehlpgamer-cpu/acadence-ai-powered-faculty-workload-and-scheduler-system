@@ -22,6 +22,8 @@ final class SaveWorkloadPolicyRequest extends FormRequest
             'teaching_unit' => ['required', 'string', 'max:40'],
             'research_unit' => ['required', 'string', 'max:40'],
             'credit_conversion_rules' => ['present', 'nullable', 'string', 'max:4000'],
+            'teaching_per_scheduled_hour' => ['nullable', 'numeric', 'decimal:0,4', 'between:0,999999.9999'],
+            'teaching_per_course_unit' => ['nullable', 'numeric', 'decimal:0,4', 'between:0,999999.9999'],
         ];
     }
 }

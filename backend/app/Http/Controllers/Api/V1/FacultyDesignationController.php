@@ -91,6 +91,8 @@ final class FacultyDesignationController
             'name' => $user->name,
             'designation' => $assignment,
             'workload_policy' => $policy,
+            'teaching_assessment' => $canReadWorkload && $policy !== null
+                ? WorkloadPolicies::assessTeaching($schedules, $policy) : null,
             'research' => $research,
             'research_assessment' => $research !== null && $policy !== null
                 ? WorkloadPolicies::assess($research['credited_workload'], (string) $policy->research_limit)

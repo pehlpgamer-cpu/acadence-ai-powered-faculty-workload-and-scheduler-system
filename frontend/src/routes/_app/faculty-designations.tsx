@@ -29,6 +29,7 @@ type Profile = {
   workload_policy: WorkloadPolicyLimits | null
   research: ResearchSummary | null
   research_assessment: ResearchAssessment | null
+  teaching_assessment: (ResearchAssessment & { actual: string }) | null
 }
 
 const catalogUrl = '/faculty-designations'
@@ -215,6 +216,18 @@ function FacultyTerm({ termId, userId, canAssign, readOnly, designations }: {
                 <dd>{data.workload_policy.research_limit} {data.workload_policy.research_unit}</dd>
               </dl>
             ) : <p className="text-muted-foreground">{data.workload_policy_status}</p>}
+            {data.workload_policy && data.scheduled_sessions !== null && (
+              data.teaching_assessment ? (
+                <div>
+                  <p>Teaching workload: {data.teaching_assessment.actual} {data.workload_policy.teaching_unit}</p>
+                  {data.teaching_assessment.status === 'exceeded' && (
+                    <p role="status">Teaching limit exceeded by {data.teaching_assessment.excess} {data.workload_policy.teaching_unit}.</p>
+                  )}
+                  {data.teaching_assessment.status === 'at_limit' && <p>Teaching workload is at the limit.</p>}
+                  {data.teaching_assessment.status === 'normal' && <p>Teaching workload is within the limit.</p>}
+                </div>
+              ) : <p className="text-muted-foreground">Teaching credit conversion is not configured.</p>
+            )}
             {data.research && (
               <ResearchActivities key={facultyId} summary={data.research}
                 assessment={data.research_assessment}

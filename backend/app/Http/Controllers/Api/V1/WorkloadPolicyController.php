@@ -35,6 +35,10 @@ final class WorkloadPolicyController
             $designation = FacultyDesignation::query()->lockForUpdate()->findOrFail($facultyDesignation->id);
 
             return DB::table('workload_policy_revisions')->insertGetId([
+                ...($request->only(['teaching_per_scheduled_hour', 'teaching_per_course_unit']) === []
+                    ? (array) WorkloadPolicies::revisions($term->id, $designation->id)
+                        ->first(['teaching_per_scheduled_hour', 'teaching_per_course_unit'])
+                    : []),
                 ...$request->validated(),
                 'academic_term_id' => $term->id,
                 'faculty_designation_id' => $designation->id,

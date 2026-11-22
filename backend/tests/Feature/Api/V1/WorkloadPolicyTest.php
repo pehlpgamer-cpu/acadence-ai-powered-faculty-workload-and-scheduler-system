@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use App\Models\AcademicTerm;
+use App\Models\Course;
+use App\Models\CourseOffering;
 use App\Models\FacultyDesignation;
 use App\Models\User;
+use App\Models\WorkloadSchedule;
 use Database\Seeders\RolePermissionSeeder;
 use Laravel\Sanctum\Sanctum;
 
@@ -48,4 +51,27 @@ test('policy revisions preserve old limits and update the selected term summary'
     $this->putJson($policy, $input)->assertForbidden();
     $this->getJson($policy)->assertForbidden();
     $this->getJson($profile)->assertOk()->assertJsonPath('workload_policy.id', $second);
+});
+
+test('teaching assessment counts scheduled hours and credits each offering once', function (): void {
+    $course = Course::factory()->create(['units' => 3]);
+    $offering = CourseOffering::factory()->create(['course_id' => $course->id]);
+    $faculty = User::factory()->create();
+    WorkloadSchedule::factory()->count(2)->create([
+        'academic_term_id' => $offering->academic_term_id,
+        'faculty_id' => $faculty->id,
+        'course_id' => $course->id,
+        'course_offering_id' => $offering->id,
+        'time_start' => '08:00:00',
+        'time_end' => '09:30:00',
+    ]);
+    $schedules = WorkloadSchedule::query()->where('faculty_id', $faculty->id);
+    $policy = (object) [
+        'teaching_limit' => 7,
+        'teaching_per_scheduled_hour' => 2,
+        'teaching_per_course_unit' => 1,
+    ];
+
+    expect(\App\Services\WorkloadPolicies::assessTeaching($schedules, $policy))
+        ->toMatchArray(['actual' => '9.00', 'excess' => '2.00', 'status' => 'exceeded']);
 });
