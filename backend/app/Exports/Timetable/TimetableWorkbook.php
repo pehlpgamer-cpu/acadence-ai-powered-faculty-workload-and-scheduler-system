@@ -88,10 +88,12 @@ final class TimetableWorkbook
     /**
      * A plain bordered table sheet with a dark-blue header (warnings, workload summaries, indexes).
      *
+     * With $filter the header gets AutoFilter dropdowns and stays frozen while scrolling.
+     *
      * @param  list<string>  $headings
      * @param  list<list<string|int|float|null>>  $rows
      */
-    public function addTable(string $name, string $title, array $headings, array $rows): Worksheet
+    public function addTable(string $name, string $title, array $headings, array $rows, bool $filter = false): Worksheet
     {
         $sheet = $this->newSheet($name);
         $columns = max(1, count($headings));
@@ -115,7 +117,55 @@ final class TimetableWorkbook
         $sheet->getStyle($this->range(1, 4, $columns, max(4, $end)))->getAlignment()
             ->setVertical(Alignment::VERTICAL_TOP)->setWrapText(true);
         $this->grid($sheet, [1, 3, $columns, $end]);
+        if ($filter && $rows !== []) {
+            $sheet->setAutoFilter($this->range(1, 3, $columns, $end));
+            $sheet->freezePane('A4');
+        }
         $this->preparePrint($sheet, 'A1:'.$this->cell($columns, $end));
+
+        return $sheet;
+    }
+
+    /**
+     * A first sheet that names the workbook's scope and links to every other sheet.
+     *
+     * @param  list<string>  $titleLines  Scope lines: what, term, version and state, export time.
+     * @param  list<array{0: string, 1: string, 2: string, 3: string}>  $rows  [type, name, details, target sheet title]
+     */
+    public function addIndex(string $name, array $titleLines, array $rows): Worksheet
+    {
+        $sheet = $this->newSheet($name, position: 0);
+        foreach ($titleLines as $index => $line) {
+            $this->text($sheet, 1, $index + 1, $line);
+            $sheet->getStyle($this->cell(1, $index + 1))->getFont()->setBold($index === 0)->setSize($index === 0 ? 12 : 10);
+        }
+
+        $header = count($titleLines) + 2;
+        foreach (['TYPE', 'NAME', 'DETAILS', 'SHEET'] as $index => $heading) {
+            $this->text($sheet, $index + 1, $header, $heading);
+        }
+        $this->headerStyle($sheet, [1, $header, 4, $header]);
+
+        foreach ($rows as $offset => [$type, $label, $details, $target]) {
+            $row = $header + 1 + $offset;
+            $this->text($sheet, 1, $row, $type);
+            $this->text($sheet, 2, $row, $label);
+            $this->text($sheet, 3, $row, $details);
+            $this->text($sheet, 4, $row, $target);
+            $link = $sheet->getCell($this->cell(4, $row))->getHyperlink();
+            $link->setUrl("sheet://'".str_replace("'", "''", $target)."'!A1");
+            $link->setTooltip("Open {$target}");
+            $sheet->getStyle($this->cell(4, $row))->getFont()->setUnderline(true)->getColor()->setARGB('FF0563C1');
+        }
+
+        $end = $header + count($rows);
+        $this->grid($sheet, [1, $header, 4, $end]);
+        foreach ([1 => 16, 2 => 32, 3 => 42, 4 => 32] as $column => $width) {
+            $sheet->getColumnDimensionByColumn($column)->setWidth($width);
+        }
+        $sheet->getStyle($this->range(1, $header + 1, 4, max($header + 1, $end)))->getAlignment()->setWrapText(true);
+        $this->preparePrint($sheet, 'A1:'.$this->cell(4, $end));
+        $sheet->getPageSetup()->setOrientation(PageSetup::ORIENTATION_PORTRAIT)->setFitToHeight(0);
 
         return $sheet;
     }
@@ -134,9 +184,9 @@ final class TimetableWorkbook
         $this->spreadsheet->disconnectWorksheets();
     }
 
-    private function newSheet(string $name): Worksheet
+    private function newSheet(string $name, ?int $position = null): Worksheet
     {
-        $sheet = $this->empty ? $this->spreadsheet->getActiveSheet() : $this->spreadsheet->createSheet();
+        $sheet = $this->empty ? $this->spreadsheet->getActiveSheet() : $this->spreadsheet->createSheet($position);
         $this->empty = false;
         $sheet->setTitle($this->names->claim($name));
         $sheet->getSheetView()->setZoomScale(90);

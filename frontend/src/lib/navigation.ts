@@ -49,6 +49,7 @@ export const navigation: NavGroup[] = [
           Abilities.SCHEDULE_EXPORTS_FACULTY,
           Abilities.SCHEDULE_EXPORTS_OWNER_FACULTY,
           Abilities.SCHEDULE_EXPORTS_SECTIONS,
+          Abilities.SCHEDULE_EXPORTS_COMPLETE,
         ],
       },
       { title: 'Faculty Designations', to: '/faculty-designations', icon: UsersThree },

@@ -70,6 +70,8 @@ export const scheduleExportApi = {
       { version, section_ids: sectionIds, program_id: programId, college_year: collegeYear },
       'section-timetables.xlsx',
     ),
+  complete: (termId: string, version?: number) =>
+    downloadFile(`/academic-terms/${termId}/exports/complete`, { version }, 'complete-workload-schedule.xlsx'),
 }
 
 /** Export errors are about the request as a whole, so show the server's first message. */

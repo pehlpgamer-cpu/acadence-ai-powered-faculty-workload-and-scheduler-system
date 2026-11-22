@@ -26,3 +26,9 @@ export function useSectionExport(termId: string) {
     mutationFn: (input: SectionExportInput) => scheduleExportApi.sections(termId, input),
   })
 }
+
+export function useCompleteExport(termId: string) {
+  return useMutation({
+    mutationFn: (version?: number) => scheduleExportApi.complete(termId, version),
+  })
+}

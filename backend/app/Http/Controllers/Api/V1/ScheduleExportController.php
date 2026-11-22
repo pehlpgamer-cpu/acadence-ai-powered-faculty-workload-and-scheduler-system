@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exports\CompleteScheduleExport;
 use App\Exports\FacultyScheduleExport;
 use App\Exports\SectionScheduleExport;
 use App\Exports\Timetable\TimetableWorkbook;
+use App\Http\Requests\Api\V1\Export\ExportCompleteScheduleRequest;
 use App\Http\Requests\Api\V1\Export\ExportFacultyScheduleRequest;
 use App\Http\Requests\Api\V1\Export\ExportSectionScheduleRequest;
 use App\Models\AcademicTerm;
@@ -14,6 +16,7 @@ use App\Models\CollegeSection;
 use App\Models\User;
 use App\Services\ScheduleVersions;
 use Dedoc\Scramble\Attributes\QueryParameter;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -53,9 +56,52 @@ final class ScheduleExportController
         $version = $this->version($academicTerm, $request->versionId(), allowDrafts: true);
         ['section_ids' => $ids, 'program_id' => $program, 'college_year' => $year] = $request->selection();
 
-        $sections = CollegeSection::query()
+        $sections = $this->sectionsOf($academicTerm, $ids, $program, $year);
+        if ($sections->isEmpty()) {
+            throw ValidationException::withMessages(['section_ids' => 'No sections of this term match the selection.']);
+        }
+
+        $workbook = $export->build($academicTerm, $version, ScheduleVersions::contents($academicTerm->id, $version), $sections);
+
+        return $this->download($workbook, $export->filename($academicTerm, $version));
+    }
+
+    /**
+     * Complete workload workbook (.xlsx): index, every faculty and section timetable,
+     * consolidated faculty workload and a filterable assignment sheet.
+     */
+    #[QueryParameter('version', description: 'Schedule version ID. Defaults to the latest published version.', type: 'int')]
+    public function complete(ExportCompleteScheduleRequest $request, AcademicTerm $academicTerm, CompleteScheduleExport $export): StreamedResponse
+    {
+        $version = $this->version($academicTerm, $request->versionId(), allowDrafts: true);
+        $contents = ScheduleVersions::contents($academicTerm->id, $version);
+        $ids = collect($contents['entries'])->pluck('faculty_id')
+            ->concat(collect($contents['faculty_workloads'])->pluck('faculty_id'))
+            ->unique()->values();
+
+        $workbook = $export->build(
+            $academicTerm,
+            $version,
+            $contents,
+            $this->sectionsOf($academicTerm),
+            User::query()->whereKey($ids)->pluck('name', 'id')->all(),
+            now(),
+        );
+
+        return $this->download($workbook, $export->filename($academicTerm, $version));
+    }
+
+    /**
+     * Sections of the term ordered program, year, section code; filters narrow together.
+     *
+     * @param  list<string>|null  $ids
+     * @return Collection<int, CollegeSection>
+     */
+    private function sectionsOf(AcademicTerm $term, ?array $ids = null, ?string $program = null, ?int $year = null): Collection
+    {
+        return CollegeSection::query()
             ->with('program')
-            ->where('academic_term_id', $academicTerm->id)
+            ->where('academic_term_id', $term->id)
             ->when($ids !== null, fn ($query) => $query->whereKey($ids))
             ->when($program !== null, fn ($query) => $query->where('program_id', $program))
             ->when($year !== null, fn ($query) => $query->where('college_year', $year))
@@ -66,13 +112,6 @@ final class ScheduleExportController
                 fn (CollegeSection $a, CollegeSection $b): int => strnatcmp((string) ($a->section_code ?? $a->section_number), (string) ($b->section_code ?? $b->section_number)),
             ])
             ->values();
-        if ($sections->isEmpty()) {
-            throw ValidationException::withMessages(['section_ids' => 'No sections of this term match the selection.']);
-        }
-
-        $workbook = $export->build($academicTerm, $version, ScheduleVersions::contents($academicTerm->id, $version), $sections);
-
-        return $this->download($workbook, $export->filename($academicTerm, $version));
     }
 
     private function version(AcademicTerm $term, ?int $versionId, bool $allowDrafts): object

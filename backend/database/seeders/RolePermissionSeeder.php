@@ -57,6 +57,7 @@ class RolePermissionSeeder extends Seeder
                 ...$this->globalReads(),
                 Abilities::SCHEDULE_EXPORTS_FACULTY,
                 Abilities::SCHEDULE_EXPORTS_SECTIONS,
+                Abilities::SCHEDULE_EXPORTS_COMPLETE,
                 ...$ownAccount,
             ],
 

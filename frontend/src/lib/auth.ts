@@ -20,6 +20,7 @@ export const Abilities = {
   SCHEDULE_EXPORTS_FACULTY: 'schedule-exports.faculty',
   SCHEDULE_EXPORTS_OWNER_FACULTY: 'schedule-exports.owner.faculty',
   SCHEDULE_EXPORTS_SECTIONS: 'schedule-exports.sections',
+  SCHEDULE_EXPORTS_COMPLETE: 'schedule-exports.complete',
   WORKLOAD_SCHEDULES_INDEX: 'workload-schedules.index',
   WORKLOAD_SCHEDULES_CREATE: 'workload-schedules.create',
   WORKLOAD_SCHEDULES_UPDATE: 'workload-schedules.update',

@@ -29,28 +29,47 @@ final class SectionScheduleExport
      */
     public function build(AcademicTerm $term, object $version, array $contents, Collection $sections): TimetableWorkbook
     {
+        $workbook = new TimetableWorkbook;
+        $this->addTimetables($workbook, $term, $version, $contents, $sections);
+
+        return $workbook;
+    }
+
+    /**
+     * One timetable sheet per section, in the given order.
+     *
+     * @param  array{entries: list<array<string, mixed>>, faculty_workloads: list<array<string, mixed>>}  $contents
+     * @param  Collection<int, CollegeSection>  $sections
+     * @return list<array{section: CollegeSection, sheet: string}>
+     */
+    public function addTimetables(TimetableWorkbook $workbook, AcademicTerm $term, object $version, array $contents, Collection $sections): array
+    {
         $teaching = collect($contents['entries'] ?? [])
             ->filter(fn (array $entry): bool => ($entry['course_offering'] ?? null) !== null)
             ->groupBy(fn (array $entry): string => (string) $entry['course_offering']['college_section_id']);
         $caption = $this->caption($term, $version);
 
-        $workbook = new TimetableWorkbook;
-        foreach ($sections as $section) {
+        return $sections->map(function (CollegeSection $section) use ($workbook, $teaching, $caption): array {
             $own = $teaching->get($section->id, collect());
-            $workbook->addTimetable(new TimetableSheet(
+            $sheet = $workbook->addTimetable(new TimetableSheet(
                 $section->label,
                 [
                     'CLASS SCHEDULE',
                     $section->label,
-                    implode(' · ', array_filter([$section->program?->name, "{$section->student_quantity} students"])),
+                    $this->sectionDetails($section),
                     $caption,
                 ],
                 $this->sessions($own),
                 $this->courses($own),
             ));
-        }
 
-        return $workbook;
+            return ['section' => $section, 'sheet' => $sheet->getTitle()];
+        })->values()->all();
+    }
+
+    public function sectionDetails(CollegeSection $section): string
+    {
+        return implode(' · ', array_filter([$section->program?->name, "{$section->student_quantity} students"]));
     }
 
     public function filename(AcademicTerm $term, object $version): string

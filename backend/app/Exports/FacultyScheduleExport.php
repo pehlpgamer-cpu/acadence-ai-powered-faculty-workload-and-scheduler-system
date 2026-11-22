@@ -34,38 +34,67 @@ final class FacultyScheduleExport
      */
     public function build(AcademicTerm $term, object $version, array $contents, array $facultyIds, array $names): TimetableWorkbook
     {
+        $workbook = new TimetableWorkbook;
+        $faculty = $this->addTimetables($workbook, $term, $version, $contents, $facultyIds, $names);
+        $workbook->addTable(
+            'Workload summary',
+            'Faculty workload summary · '.$this->caption($term, $version),
+            self::SUMMARY_HEADINGS,
+            $this->summary($faculty),
+        );
+
+        return $workbook;
+    }
+
+    /**
+     * One timetable sheet per faculty member, sorted by name.
+     *
+     * @param  array{entries: list<array<string, mixed>>, faculty_workloads: list<array<string, mixed>>}  $contents
+     * @param  list<int>  $facultyIds
+     * @param  array<int, string>  $names
+     * @return list<array{id: int, name: string, designation: string|null, workload: array<string, mixed>|null, sheet: string}>
+     */
+    public function addTimetables(TimetableWorkbook $workbook, AcademicTerm $term, object $version, array $contents, array $facultyIds, array $names): array
+    {
         $workloads = collect($contents['faculty_workloads'] ?? [])->keyBy('faculty_id');
         $entries = collect($contents['entries'] ?? [])->groupBy('faculty_id');
         $caption = $this->caption($term, $version);
 
-        $faculty = collect($facultyIds)
+        return collect($facultyIds)
             ->map(fn (int $id): array => [
                 'id' => $id,
                 'name' => (string) ($workloads->get($id)['faculty_name'] ?? $names[$id] ?? "Faculty #{$id}"),
                 'workload' => $workloads->get($id),
             ])
             ->sortBy(fn (array $row): string => mb_strtolower($row['name']))
-            ->values();
+            ->map(function (array $row) use ($workbook, $entries, $caption): array {
+                $designation = $row['workload']['designation']['designation_name'] ?? null;
+                $own = $entries->get($row['id'], collect());
+                $sheet = $workbook->addTimetable(new TimetableSheet(
+                    $row['name'],
+                    ['FACULTY SCHEDULE', mb_strtoupper($row['name']), 'Designation: '.($designation ?? 'not assigned for this term'), $caption],
+                    [...$this->sessions($own), ...$this->researchBlocks($row['workload'])],
+                    $this->courses($own),
+                    'SECTION',
+                ));
 
-        $workbook = new TimetableWorkbook;
-        $summary = [];
-        foreach ($faculty as ['id' => $id, 'name' => $name, 'workload' => $workload]) {
-            $designation = $workload['designation']['designation_name'] ?? null;
-            $own = $entries->get($id, collect());
+                return [...$row, 'designation' => $designation, 'sheet' => $sheet->getTitle()];
+            })
+            ->values()->all();
+    }
 
-            $workbook->addTimetable(new TimetableSheet(
-                $name,
-                ['FACULTY SCHEDULE', mb_strtoupper($name), 'Designation: '.($designation ?? 'not assigned for this term'), $caption],
-                [...$this->sessions($own), ...$this->researchBlocks($workload)],
-                $this->courses($own),
-                'SECTION',
-            ));
-            array_push($summary, ...$this->summaryRows($name, $designation, $workload));
-        }
-
-        $workbook->addTable('Workload summary', "Faculty workload summary · {$caption}", self::SUMMARY_HEADINGS, $summary);
-
-        return $workbook;
+    /**
+     * Teaching and research rows for every faculty member addTimetables() returned.
+     *
+     * @param  list<array{name: string, designation: string|null, workload: array<string, mixed>|null}>  $faculty
+     * @return list<list<string|float|null>>
+     */
+    public function summary(array $faculty): array
+    {
+        return array_merge([], ...array_map(
+            fn (array $row): array => $this->summaryRows($row['name'], $row['designation'], $row['workload']),
+            $faculty,
+        ));
     }
 
     public function filename(AcademicTerm $term, object $version): string
