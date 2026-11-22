@@ -17,6 +17,18 @@ function foreignKeyColumns(string $table): array
         ->all();
 }
 
+/**
+ * Rollback steps needed to undo $migration and everything after it,
+ * so these tests keep working when new migrations are added.
+ */
+function stepsSince(string $migration): int
+{
+    return collect(glob(database_path('migrations/*.php')))
+        ->map(fn (string $path): string => basename($path, '.php'))
+        ->filter(fn (string $name): bool => strcmp($name, $migration) >= 0)
+        ->count();
+}
+
 beforeEach(function (): void {
     $this->artisan('migrate:fresh')->assertSuccessful();
 });
@@ -66,8 +78,8 @@ test('re-applying the deferred keys keeps existing data', function (): void {
     DB::table('room_types')->insert(['id' => $roomTypeId, 'type' => 'Lecture']);
     DB::table('rooms')->insert(['id' => $roomId, 'name' => '101', 'room_type_id' => $roomTypeId, 'building_id' => $buildingId]);
 
-    // Roll back the faculty-key, telescope and deferred-key migrations, then apply them again.
-    $this->artisan('migrate:rollback', ['--step' => 3])->assertSuccessful();
+    // Roll back from the deferred-key migration onward, then apply again.
+    $this->artisan('migrate:rollback', ['--step' => stepsSince('2026_11_23_000000_add_deferred_domain_foreign_keys')])->assertSuccessful();
     expect(foreignKeyColumns('rooms'))->not->toContain('room_type_id->room_types');
 
     $this->artisan('migrate')->assertSuccessful();
@@ -97,11 +109,16 @@ test('the faculty key migration re-runs without changing existing data', functio
         'workload_type_id' => $typeId, 'faculty_id' => $userId,
     ]);
 
-    $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+    $this->artisan('migrate:rollback', ['--step' => stepsSince('2026_11_23_000002_convert_faculty_ids_to_user_keys')])->assertSuccessful();
     expect(foreignKeyColumns('workload_schedules'))->not->toContain('faculty_id->users');
 
     $this->artisan('migrate')->assertSuccessful();
 
     expect(foreignKeyColumns('workload_schedules'))->toContain('faculty_id->users');
     $this->assertDatabaseHas('workload_schedules', ['id' => $scheduleId, 'faculty_id' => $userId]);
+});
+
+test('schedules reference academic terms', function (): void {
+    expect(Schema::hasTable('academic_terms'))->toBeTrue()
+        ->and(foreignKeyColumns('workload_schedules'))->toContain('academic_term_id->academic_terms');
 });

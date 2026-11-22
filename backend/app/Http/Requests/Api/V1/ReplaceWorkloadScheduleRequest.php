@@ -6,7 +6,11 @@ namespace App\Http\Requests\Api\V1;
 
 use App\Models\WorkloadSchedule;
 use App\Http\Concerns\NormalizesScheduleTimes;
+use Illuminate\Auth\Access\Response;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use App\Enums\AcademicTermStatus;
 
 /**
  * PUT: full replacement of the editable representation, so every field is required.
@@ -15,12 +19,14 @@ class ReplaceWorkloadScheduleRequest extends FormRequest
 {
     use NormalizesScheduleTimes;
 
-    public function authorize(): bool
+    public function authorize(): Response|bool
     {
         $workloadSchedule = $this->route('workload_schedule');
 
         return $workloadSchedule instanceof WorkloadSchedule
-            && ($this->user()?->can('replace', $workloadSchedule) ?? false);
+            && $this->user() !== null
+            ? Gate::inspect('replace', $workloadSchedule)
+            : false;
     }
 
     /**
@@ -29,6 +35,8 @@ class ReplaceWorkloadScheduleRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // Only active terms accept entries; archived terms are read-only.
+            'academic_term_id' => ['required', 'uuid', Rule::exists('academic_terms', 'id')->where('status', AcademicTermStatus::Active->value)->whereNull('deleted_at')],
             'is_on_site' => ['required', 'boolean'],
             'time_start' => ['required', 'date_format:H:i:s'],
             'time_end' => ['required', 'date_format:H:i:s', 'after:time_start'],

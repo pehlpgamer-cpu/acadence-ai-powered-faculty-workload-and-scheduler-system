@@ -5,23 +5,31 @@ namespace App\Http\Requests\Api\V1;
 
 use App\Models\WorkloadSchedule;
 use App\Http\Concerns\NormalizesScheduleTimes;
+use Illuminate\Auth\Access\Response;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use App\Enums\AcademicTermStatus;
 use Illuminate\Validation\Validator;
 class UpdateWorkloadScheduleRequest extends FormRequest
 {
     use NormalizesScheduleTimes;
 
-    public function authorize(): bool
+    public function authorize(): Response|bool
     {
         $workloadSchedule = $this->route('workload_schedule');
 
         return $workloadSchedule instanceof WorkloadSchedule
-            && ($this->user()?->can('update', $workloadSchedule) ?? false);
+            && $this->user() !== null
+            ? Gate::inspect('update', $workloadSchedule)
+            : false;
     }
 
     public function rules(): array
     {
         return [
+            // Only active terms accept entries; archived terms are read-only.
+            'academic_term_id' => ['sometimes', 'required', 'uuid', Rule::exists('academic_terms', 'id')->where('status', AcademicTermStatus::Active->value)->whereNull('deleted_at')],
             'is_on_site' => ['sometimes', 'required', 'boolean'],
             'time_start' => ['sometimes', 'required', 'date_format:H:i:s'],
             'time_end' => ['sometimes', 'required', 'date_format:H:i:s'],

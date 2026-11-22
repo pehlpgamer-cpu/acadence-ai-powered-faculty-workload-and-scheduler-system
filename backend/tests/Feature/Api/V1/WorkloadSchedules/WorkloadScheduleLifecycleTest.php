@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Const\RoleRecords;
+use App\Models\AcademicTerm;
 use App\Models\User;
 use App\Models\WorkloadSchedule;
 use App\Models\WorkloadType;
@@ -20,11 +21,13 @@ beforeEach(function (): void {
 
     $this->faculty = User::factory()->create();
     $this->workloadType = WorkloadType::factory()->create();
+    $this->term = AcademicTerm::factory()->create();
 });
 
 function schedulePayload(array $overrides = []): array
 {
     return [
+        'academic_term_id' => test()->term->id,
         'is_on_site' => true,
         'time_start' => '08:00',
         'time_end' => '09:30',
@@ -53,7 +56,7 @@ test('a workload entry completes create, read, patch, put and delete', function 
     $this->putJson("/api/v1/workload-schedules/{$id}", schedulePayload(['day' => 'tue']))->assertOk();
     $this->assertDatabaseHas('workload_schedules', ['id' => $id, 'day' => 'tue']);
 
-    $this->getJson('/api/v1/workload-schedules?filter[faculty_id]='.$this->faculty->id)
+    $this->getJson("/api/v1/workload-schedules?filter[academic_term_id]={$this->term->id}&filter[faculty_id]={$this->faculty->id}")
         ->assertOk()
         ->assertJsonCount(1, 'data');
 
@@ -90,6 +93,7 @@ test('patching only one time still compares against the stored time', function (
     $schedule = WorkloadSchedule::factory()->create([
         'time_start' => '10:00:00',
         'time_end' => '11:00:00',
+        'academic_term_id' => $this->term->id,
         'faculty_id' => $this->faculty->id,
         'workload_type_id' => $this->workloadType->id,
     ]);

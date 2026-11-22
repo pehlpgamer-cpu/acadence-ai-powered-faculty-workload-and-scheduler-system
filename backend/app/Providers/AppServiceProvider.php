@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\AcademicTerm;
 use App\Models\Building;
 use App\Models\CollegeSection;
 use App\Models\Course;
@@ -14,6 +15,7 @@ use App\Models\RoomType;
 use App\Models\User;
 use App\Models\WorkloadSchedule;
 use App\Models\WorkloadType;
+use App\Policies\Api\V1\AcademicTermPolicy;
 use App\Policies\Api\V1\BuildingPolicy;
 use App\Policies\Api\V1\CollegeSectionPolicy;
 use App\Policies\Api\V1\CoursePolicy;
@@ -51,6 +53,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Policies live under App\Policies\Api\V1, so auto-discovery cannot find them.
+        Gate::policy(AcademicTerm::class, AcademicTermPolicy::class);
         Gate::policy(Building::class, BuildingPolicy::class);
         Gate::policy(CollegeSection::class, CollegeSectionPolicy::class);
         Gate::policy(Course::class, CoursePolicy::class);

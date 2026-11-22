@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AcademicTermController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\RoleController;
 use App\Http\Controllers\Api\V1\Auth\UserController;
@@ -30,6 +31,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
         Route::get('me', [AuthController::class, 'me']);
     });
+
+    // academic terms
+    Route::apiResource('academic-terms', AcademicTermController::class)->except('update');
+    Route::patch('academic-terms/{academic_term}', [AcademicTermController::class, 'update']);
+    Route::put('academic-terms/{academic_term}', [AcademicTermController::class, 'replace']);
+    Route::post('academic-terms/{academic_term}/archive', [AcademicTermController::class, 'archive']);
+    Route::post('academic-terms/{academic_term}/reopen', [AcademicTermController::class, 'reopen']);
 
     // buildings
     Route::apiResource('buildings', BuildingController::class)->except('update');

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Const\RoleRecords;
+use App\Models\AcademicTerm;
 use App\Models\Gender;
 use App\Models\User;
 use App\Models\WorkloadSchedule;
@@ -13,7 +14,13 @@ use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\seed;
 
-beforeEach(fn () => seed(RolePermissionSeeder::class));
+const MATRIX_TERM_ID = '01a19e7a-0800-7c43-8a50-000000000001';
+
+beforeEach(function (): void {
+    seed(RolePermissionSeeder::class);
+    // Schedules are listed per term, so the index needs one to exist.
+    AcademicTerm::factory()->create(['id' => MATRIX_TERM_ID]);
+});
 
 function userWithRole(string $role): User
 {
@@ -32,6 +39,7 @@ function actingAsRole(string $role): User
 }
 
 dataset('every index', [
+    '/api/v1/academic-terms',
     '/api/v1/users',
     '/api/v1/buildings',
     '/api/v1/roles',
@@ -41,10 +49,11 @@ dataset('every index', [
     '/api/v1/courses',
     '/api/v1/college-sections',
     '/api/v1/workload-types',
-    '/api/v1/workload-schedules',
+    '/api/v1/workload-schedules?filter[academic_term_id]='.MATRIX_TERM_ID,
 ]);
 
 dataset('catalog index', [
+    '/api/v1/academic-terms',
     '/api/v1/buildings',
     '/api/v1/rooms',
     '/api/v1/room-types',
@@ -57,7 +66,7 @@ dataset('catalog index', [
 dataset('restricted index', [
     '/api/v1/users',
     '/api/v1/roles',
-    '/api/v1/workload-schedules',
+    '/api/v1/workload-schedules?filter[academic_term_id]='.MATRIX_TERM_ID,
 ]);
 
 describe('authentication boundary', function (): void {

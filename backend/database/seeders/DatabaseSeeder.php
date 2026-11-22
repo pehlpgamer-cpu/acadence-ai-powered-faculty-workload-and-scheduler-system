@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             // Roles and permissions first: UserSeeder assigns roles.
             RolePermissionSeeder::class,
+            AcademicTermSeeder::class,
             BuildingSeeder::class,
             // CollegeSectionSeeder::class, //! error???
             CourseRoomSeeder::class,

@@ -25,6 +25,15 @@ final class Abilities
     public const USERS_OWNER_UPDATE = 'users.owner.update';
     public const USERS_OWNER_REPLACE = 'users.owner.replace';
 
+    public const ACADEMIC_TERMS_INDEX = 'academic-terms.index';
+    public const ACADEMIC_TERMS_SHOW = 'academic-terms.show';
+    public const ACADEMIC_TERMS_CREATE = 'academic-terms.create';
+    public const ACADEMIC_TERMS_UPDATE = 'academic-terms.update';
+    public const ACADEMIC_TERMS_REPLACE = 'academic-terms.replace';
+    public const ACADEMIC_TERMS_DELETE = 'academic-terms.delete';
+    public const ACADEMIC_TERMS_ARCHIVE = 'academic-terms.archive';
+    public const ACADEMIC_TERMS_REOPEN = 'academic-terms.reopen';
+
     public const BUILDINGS_INDEX = 'buildings.index';
     public const BUILDINGS_SHOW = 'buildings.show';
     public const BUILDINGS_CREATE = 'buildings.create';

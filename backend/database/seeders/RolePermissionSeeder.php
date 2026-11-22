@@ -60,6 +60,7 @@ class RolePermissionSeeder extends Seeder
 
             // Read shared catalog data, their own account and their own schedule.
             RoleRecords::ROLES['professor']['name'] => [
+                Abilities::ACADEMIC_TERMS_INDEX, Abilities::ACADEMIC_TERMS_SHOW,
                 Abilities::BUILDINGS_INDEX, Abilities::BUILDINGS_SHOW,
                 Abilities::ROOMS_INDEX, Abilities::ROOMS_SHOW,
                 Abilities::ROOM_TYPES_INDEX, Abilities::ROOM_TYPES_SHOW,

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
+    'academic_term_id',
     'is_on_site',
     'time_start',
     'time_end',
@@ -32,6 +33,11 @@ class WorkloadSchedule extends Model
             'is_on_site' => 'boolean',
             'faculty_id' => 'integer',
         ];
+    }
+
+    public function academicTerm(): BelongsTo
+    {
+        return $this->belongsTo(AcademicTerm::class);
     }
 
     public function workloadType(): BelongsTo

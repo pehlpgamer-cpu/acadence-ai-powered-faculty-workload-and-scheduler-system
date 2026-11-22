@@ -7,6 +7,7 @@ namespace App\Policies\Api\V1;
 use App\Models\User;
 use App\Models\WorkloadSchedule;
 use App\Permissions\V1\Abilities;
+use Illuminate\Auth\Access\Response;
 
 final class WorkloadSchedulePolicy
 {
@@ -31,19 +32,19 @@ final class WorkloadSchedulePolicy
         return $user->can(Abilities::WORKLOAD_SCHEDULES_CREATE);
     }
 
-    public function update(User $user, WorkloadSchedule $workloadSchedule): bool
+    public function update(User $user, WorkloadSchedule $workloadSchedule): Response
     {
-        return $user->can(Abilities::WORKLOAD_SCHEDULES_UPDATE);
+        return $this->editable($user, $workloadSchedule, Abilities::WORKLOAD_SCHEDULES_UPDATE);
     }
 
-    public function replace(User $user, WorkloadSchedule $workloadSchedule): bool
+    public function replace(User $user, WorkloadSchedule $workloadSchedule): Response
     {
-        return $user->can(Abilities::WORKLOAD_SCHEDULES_REPLACE);
+        return $this->editable($user, $workloadSchedule, Abilities::WORKLOAD_SCHEDULES_REPLACE);
     }
 
-    public function delete(User $user, WorkloadSchedule $workloadSchedule): bool
+    public function delete(User $user, WorkloadSchedule $workloadSchedule): Response
     {
-        return $user->can(Abilities::WORKLOAD_SCHEDULES_DELETE);
+        return $this->editable($user, $workloadSchedule, Abilities::WORKLOAD_SCHEDULES_DELETE);
     }
 
     public function restore(User $user, WorkloadSchedule $workloadSchedule): bool
@@ -54,5 +55,19 @@ final class WorkloadSchedulePolicy
     public function forceDelete(User $user, WorkloadSchedule $workloadSchedule): bool
     {
         return false;
+    }
+
+    /**
+     * Entries in an archived term are read-only, even with the permission.
+     */
+    private function editable(User $user, WorkloadSchedule $workloadSchedule, string $ability): Response
+    {
+        if (! $user->can($ability)) {
+            return Response::deny();
+        }
+
+        return $workloadSchedule->academicTerm?->isArchived()
+            ? Response::deny('This entry belongs to an archived term and is read-only.')
+            : Response::allow();
     }
 }

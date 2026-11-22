@@ -7,6 +7,7 @@ use Illuminate\Http\Resources\JsonApi\JsonApiResource;
 class WorkloadScheduleResource extends JsonApiResource
 {
     public $attributes = [
+        'academic_term_id',
         'is_on_site',
         'time_start',
         'time_end',

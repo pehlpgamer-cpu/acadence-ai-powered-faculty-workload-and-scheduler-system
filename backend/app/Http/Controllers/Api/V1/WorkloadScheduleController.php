@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Requests\Api\V1\IndexWorkloadScheduleRequest;
 use App\Http\Requests\Api\V1\ReplaceWorkloadScheduleRequest;
 use App\Http\Requests\Api\V1\StoreWorkloadScheduleRequest;
 use App\Http\Requests\Api\V1\UpdateWorkloadScheduleRequest;
@@ -22,17 +23,18 @@ class WorkloadScheduleController
     /**
      * Display a listing of the resource.
      */
+    #[QueryParameter('filter[academic_term_id]', type: 'string', required: true)]
     #[QueryParameter('filter[faculty_id]', type: 'int')]
     #[QueryParameter('filter[workload_type_id]', type: 'string')]
     #[QueryParameter('filter[course_id]', type: 'string')]
     #[QueryParameter('filter[room_id]', type: 'string')]
     #[QueryParameter('sort', type: 'string', example: 'faculty_id,-created_at')]
-    public function index(): JsonResponse
+    public function index(IndexWorkloadScheduleRequest $request): JsonResponse
     {
-        Gate::authorize('viewAny', WorkloadSchedule::class);
-
+        // IndexWorkloadScheduleRequest checks WorkloadSchedulePolicy::viewAny() and requires a term.
         $response = QueryBuilder::for(WorkloadSchedule::class)
             ->allowedFilters(
+                AllowedFilter::exact('academic_term_id'),
                 AllowedFilter::exact('faculty_id'),
                 AllowedFilter::exact('workload_type_id'),
                 AllowedFilter::exact('course_id'),
