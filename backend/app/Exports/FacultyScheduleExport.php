@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Exports;
 
 use App\Enums\Weekday;
+use App\Exports\Concerns\DescribesScheduleVersion;
 use App\Exports\Timetable\TimetableActivity;
 use App\Exports\Timetable\TimetableCourseRow;
 use App\Exports\Timetable\TimetableSheet;
 use App\Exports\Timetable\TimetableWorkbook;
 use App\Models\AcademicTerm;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 
 /**
  * Faculty-only workbook: one timetable sheet per selected faculty member (teaching sessions
@@ -21,6 +21,8 @@ use Illuminate\Support\Str;
  */
 final class FacultyScheduleExport
 {
+    use DescribesScheduleVersion;
+
     public const array SUMMARY_HEADINGS = [
         'FACULTY', 'DESIGNATION', 'AREA', 'ACTUAL', 'LIMIT', 'EXCESS', 'UNIT', 'STATUS', 'NOTES',
     ];
@@ -34,7 +36,7 @@ final class FacultyScheduleExport
     {
         $workloads = collect($contents['faculty_workloads'] ?? [])->keyBy('faculty_id');
         $entries = collect($contents['entries'] ?? [])->groupBy('faculty_id');
-        $caption = $term->displayName()." · Schedule version {$version->version} ({$version->status})";
+        $caption = $this->caption($term, $version);
 
         $faculty = collect($facultyIds)
             ->map(fn (int $id): array => [
@@ -68,7 +70,7 @@ final class FacultyScheduleExport
 
     public function filename(AcademicTerm $term, object $version): string
     {
-        return Str::slug("faculty timetables {$term->academic_year} semester {$term->semester} v{$version->version}").'.xlsx';
+        return $this->versionFilename('faculty timetables', $term, $version);
     }
 
     /**

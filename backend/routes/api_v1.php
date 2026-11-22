@@ -51,6 +51,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('academic-terms/{academic_term}/schedule-versions/{version}/publish', [ScheduleVersionController::class, 'publish'])->whereNumber('version');
     Route::post('academic-terms/{academic_term}/schedule-versions/{version}/archive', [ScheduleVersionController::class, 'archive'])->whereNumber('version');
     Route::get('academic-terms/{academic_term}/exports/faculty', [ScheduleExportController::class, 'faculty']);
+    Route::get('academic-terms/{academic_term}/exports/sections', [ScheduleExportController::class, 'sections']);
     Route::get('academic-terms/{academic_term}/generation-runs', [ScheduleGenerationController::class, 'index']);
     Route::get('academic-terms/{academic_term}/generation-preflight', [ScheduleGenerationController::class, 'preflight']);
     Route::post('academic-terms/{academic_term}/generation-runs', [ScheduleGenerationController::class, 'store']);

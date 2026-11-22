@@ -4,6 +4,7 @@ import {
   scheduleExportApi,
   termFacultyQueryOptions,
   type FacultyExportInput,
+  type SectionExportInput,
 } from '#/lib/schedule-exports'
 
 export function useExportVersions(termId: string) {
@@ -17,5 +18,11 @@ export function useTermFaculty(termId: string, page: number) {
 export function useFacultyExport(termId: string) {
   return useMutation({
     mutationFn: (input: FacultyExportInput) => scheduleExportApi.faculty(termId, input),
+  })
+}
+
+export function useSectionExport(termId: string) {
+  return useMutation({
+    mutationFn: (input: SectionExportInput) => scheduleExportApi.sections(termId, input),
   })
 }

@@ -45,7 +45,11 @@ export const navigation: NavGroup[] = [
         title: 'Timetable Exports',
         to: '/exports',
         icon: FileXls,
-        ability: [Abilities.SCHEDULE_EXPORTS_FACULTY, Abilities.SCHEDULE_EXPORTS_OWNER_FACULTY],
+        ability: [
+          Abilities.SCHEDULE_EXPORTS_FACULTY,
+          Abilities.SCHEDULE_EXPORTS_OWNER_FACULTY,
+          Abilities.SCHEDULE_EXPORTS_SECTIONS,
+        ],
       },
       { title: 'Faculty Designations', to: '/faculty-designations', icon: UsersThree },
       {

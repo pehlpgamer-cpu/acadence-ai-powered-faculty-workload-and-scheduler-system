@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { TermScope } from '#/components/academic-terms/TermScope'
 import { FacultyExportCard } from '#/components/exports/FacultyExportCard'
 import { MyTimetableCard } from '#/components/exports/MyTimetableCard'
+import { SectionExportCard } from '#/components/exports/SectionExportCard'
 import { FormAlert } from '#/components/common/FormAlert'
 import { PageHeader } from '#/components/common/PageHeader'
 import { useCan } from '#/hooks/use-auth'
@@ -13,9 +14,10 @@ export const Route = createFileRoute('/_app/exports')({
 })
 
 function ExportsPage() {
-  const canExportAll = useCan(Abilities.SCHEDULE_EXPORTS_FACULTY)
+  const canExportFaculty = useCan(Abilities.SCHEDULE_EXPORTS_FACULTY)
   const canExportOwn = useCan(Abilities.SCHEDULE_EXPORTS_OWNER_FACULTY)
-  if (!canExportAll && !canExportOwn) {
+  const canExportSections = useCan(Abilities.SCHEDULE_EXPORTS_SECTIONS)
+  if (!canExportFaculty && !canExportOwn && !canExportSections) {
     return <FormAlert message="You do not have permission to export timetables." />
   }
 
@@ -26,9 +28,12 @@ function ExportsPage() {
         description="Download timetables as Excel workbooks for the term picked in the header."
       />
       <TermScope>
-        {(term) =>
-          canExportAll ? <FacultyExportCard key={term.id} termId={term.id} /> : <MyTimetableCard key={term.id} termId={term.id} />
-        }
+        {(term) => (
+          <div key={term.id} className="grid gap-6 xl:grid-cols-2">
+            {canExportFaculty ? <FacultyExportCard termId={term.id} /> : canExportOwn && <MyTimetableCard termId={term.id} />}
+            {canExportSections && <SectionExportCard termId={term.id} />}
+          </div>
+        )}
       </TermScope>
     </div>
   )

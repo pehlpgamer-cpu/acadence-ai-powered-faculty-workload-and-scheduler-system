@@ -3,17 +3,20 @@ import { useExportVersions } from '#/hooks/use-schedule-exports'
 import { versionLabel } from '#/lib/schedule-exports'
 
 type Props = {
+  /** Unique per page: several export cards can sit side by side. */
+  id: string
   termId: string
   value: string
   onValueChange: (value: string) => void
 }
 
 /** Schedule version to export; empty means the latest published version. */
-export function VersionSelect({ termId, value, onValueChange }: Props) {
+export function VersionSelect({ id, termId, value, onValueChange }: Props) {
   const versions = useExportVersions(termId)
 
   return (
     <SelectField
+      id={id}
       name="version"
       label="Schedule version"
       placeholder="Latest published"

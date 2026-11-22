@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Exports\FacultyScheduleExport;
+use App\Exports\SectionScheduleExport;
+use App\Exports\Timetable\TimetableWorkbook;
 use App\Http\Requests\Api\V1\Export\ExportFacultyScheduleRequest;
+use App\Http\Requests\Api\V1\Export\ExportSectionScheduleRequest;
 use App\Models\AcademicTerm;
+use App\Models\CollegeSection;
 use App\Models\User;
 use App\Services\ScheduleVersions;
 use Dedoc\Scramble\Attributes\QueryParameter;
@@ -24,13 +28,7 @@ final class ScheduleExportController
     #[QueryParameter('version', description: 'Schedule version ID. Defaults to the latest published version.', type: 'int')]
     public function faculty(ExportFacultyScheduleRequest $request, AcademicTerm $academicTerm, FacultyScheduleExport $export): StreamedResponse
     {
-        $version = ScheduleVersions::forExport($academicTerm->id, $request->versionId(), $request->canExportAnyFaculty());
-        if ($version === null) {
-            throw ValidationException::withMessages(['version' => $request->versionId() === null
-                ? 'This term has no published schedule yet.'
-                : 'Pick a schedule version of this term.']);
-        }
-
+        $version = $this->version($academicTerm, $request->versionId(), $request->canExportAnyFaculty());
         $ids = $request->facultyIds();
         $workbook = $export->build(
             $academicTerm,
@@ -40,9 +38,56 @@ final class ScheduleExportController
             User::query()->whereKey($ids)->pluck('name', 'id')->all(),
         );
 
+        return $this->download($workbook, $export->filename($academicTerm, $version));
+    }
+
+    /**
+     * Year-and-section timetable workbook (.xlsx): one sheet per matching section.
+     */
+    #[QueryParameter('section_ids[]', description: 'Section IDs of this term.', type: 'array<string>')]
+    #[QueryParameter('program_id', description: 'Only sections of this program.', type: 'string')]
+    #[QueryParameter('college_year', description: 'Only sections of this year level (1-4).', type: 'int')]
+    #[QueryParameter('version', description: 'Schedule version ID. Defaults to the latest published version.', type: 'int')]
+    public function sections(ExportSectionScheduleRequest $request, AcademicTerm $academicTerm, SectionScheduleExport $export): StreamedResponse
+    {
+        $version = $this->version($academicTerm, $request->versionId(), allowDrafts: true);
+        ['section_ids' => $ids, 'program_id' => $program, 'college_year' => $year] = $request->selection();
+
+        $sections = CollegeSection::query()
+            ->with('program')
+            ->where('academic_term_id', $academicTerm->id)
+            ->when($ids !== null, fn ($query) => $query->whereKey($ids))
+            ->when($program !== null, fn ($query) => $query->where('program_id', $program))
+            ->when($year !== null, fn ($query) => $query->where('college_year', $year))
+            ->get()
+            ->sortBy([
+                fn (CollegeSection $a, CollegeSection $b): int => ($a->program?->code ?? '') <=> ($b->program?->code ?? ''),
+                fn (CollegeSection $a, CollegeSection $b): int => $a->college_year <=> $b->college_year,
+                fn (CollegeSection $a, CollegeSection $b): int => strnatcmp((string) ($a->section_code ?? $a->section_number), (string) ($b->section_code ?? $b->section_number)),
+            ])
+            ->values();
+        if ($sections->isEmpty()) {
+            throw ValidationException::withMessages(['section_ids' => 'No sections of this term match the selection.']);
+        }
+
+        $workbook = $export->build($academicTerm, $version, ScheduleVersions::contents($academicTerm->id, $version), $sections);
+
+        return $this->download($workbook, $export->filename($academicTerm, $version));
+    }
+
+    private function version(AcademicTerm $term, ?int $versionId, bool $allowDrafts): object
+    {
+        return ScheduleVersions::forExport($term->id, $versionId, $allowDrafts)
+            ?? throw ValidationException::withMessages(['version' => $versionId === null
+                ? 'This term has no published schedule yet.'
+                : 'Pick a schedule version of this term.']);
+    }
+
+    private function download(TimetableWorkbook $workbook, string $filename): StreamedResponse
+    {
         return response()->streamDownload(function () use ($workbook): void {
             $workbook->save('php://output');
             $workbook->close();
-        }, $export->filename($academicTerm, $version), ['Content-Type' => self::XLSX]);
+        }, $filename, ['Content-Type' => self::XLSX]);
     }
 }

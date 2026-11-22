@@ -56,6 +56,7 @@ class RolePermissionSeeder extends Seeder
             RoleRecords::ROLES['dean']['name'] => [
                 ...$this->globalReads(),
                 Abilities::SCHEDULE_EXPORTS_FACULTY,
+                Abilities::SCHEDULE_EXPORTS_SECTIONS,
                 ...$ownAccount,
             ],
 

@@ -26,6 +26,14 @@ export type FacultyExportInput = {
   facultyIds?: number[]
 }
 
+export type SectionExportInput = {
+  version?: number
+  /** When set, only these sections; program and year still narrow the result. */
+  sectionIds?: string[]
+  programId?: string
+  collegeYear?: number
+}
+
 export const versionLabel = (v: ScheduleVersionSummary) => `Version ${v.version} (${v.status})`
 
 export const scheduleExportKeys = {
@@ -55,6 +63,12 @@ export const scheduleExportApi = {
       `/academic-terms/${termId}/exports/faculty`,
       { version, faculty_ids: facultyIds },
       'faculty-timetables.xlsx',
+    ),
+  sections: (termId: string, { version, sectionIds, programId, collegeYear }: SectionExportInput) =>
+    downloadFile(
+      `/academic-terms/${termId}/exports/sections`,
+      { version, section_ids: sectionIds, program_id: programId, college_year: collegeYear },
+      'section-timetables.xlsx',
     ),
 }
 
