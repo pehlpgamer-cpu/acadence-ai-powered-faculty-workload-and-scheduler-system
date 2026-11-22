@@ -36,8 +36,9 @@ final class GenerateSchedule implements ShouldQueue
         $settings = json_decode($run->settings, true, flags: JSON_THROW_ON_ERROR);
         try {
             $input = $generation->inputs($run->academic_term_id, $settings['section_ids'] ?? null);
-            if ($input['offerings'] === [] && (! $input['move_research_blocks'] || $input['research_blocks'] === [])) {
-                throw new GenerationFailed('Add course offerings or scheduled research blocks before generating.');
+            $issues = $generation->inputIssues($input);
+            if ($issues !== []) {
+                throw new GenerationFailed(implode(' ', $issues));
             }
 
             $errors = [];

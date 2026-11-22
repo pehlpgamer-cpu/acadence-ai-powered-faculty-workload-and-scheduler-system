@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Requests\Api\V1\StartScheduleGenerationRequest;
+use App\Http\Requests\Api\V1\CheckScheduleGenerationRequest;
 use App\Jobs\GenerateSchedule;
 use App\Models\AcademicTerm;
 use App\Permissions\V1\Abilities;
 use App\Services\ScheduleVersions;
+use App\Services\Scheduling\ScheduleGeneration;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +29,18 @@ final class ScheduleGenerationController
             ->orderByDesc('created_at')->orderByDesc('id')->paginate(15, [
                 'id', 'status', 'schedule_version_id', 'error', 'created_at', 'updated_at',
             ]));
+    }
+
+    public function preflight(CheckScheduleGenerationRequest $request, AcademicTerm $academicTerm, ScheduleGeneration $generation): JsonResponse
+    {
+        $input = $generation->inputs($academicTerm->id, $request->validated('section_ids'));
+
+        return response()->json([
+            'issues' => $generation->inputIssues($input),
+            'offerings' => count($input['offerings']),
+            'faculty' => count($input['faculty']),
+            'rooms' => count($input['rooms']),
+        ]);
     }
 
     public function store(StartScheduleGenerationRequest $request, AcademicTerm $academicTerm): JsonResponse

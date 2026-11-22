@@ -39,6 +39,7 @@ export const navigation: NavGroup[] = [
       { title: 'Scheduling Inputs', to: '/scheduling-inputs', icon: ChalkboardTeacher, ability: Abilities.SCHEDULING_INPUTS_VIEW },
       { title: 'Schedule Versions', to: '/schedule-versions', icon: ChalkboardTeacher, ability: Abilities.SCHEDULE_VERSIONS_INDEX },
       { title: 'Manual Schedule', to: '/manual-schedule', icon: ChalkboardTeacher, ability: Abilities.WORKLOAD_SCHEDULES_INDEX },
+      { title: 'Generate Schedule', to: '/generate-schedule', icon: ChalkboardTeacher, ability: Abilities.SCHEDULE_GENERATION_RUN },
       { title: 'Faculty Designations', to: '/faculty-designations', icon: UsersThree },
       {
         title: 'Sections',

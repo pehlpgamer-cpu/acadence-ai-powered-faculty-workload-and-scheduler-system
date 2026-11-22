@@ -42,6 +42,8 @@ test('queued generation retries invalid candidates and preserves locked entries 
     ]);
 
     $settings = ['request_key' => (string) Str::uuid(), 'workload_type_id' => $workloadType->id];
+    $this->getJson("$term/generation-preflight?section_ids[]={$offering->college_section_id}")
+        ->assertOk()->assertJsonPath('offerings', 1)->assertJsonPath('issues', []);
     $url = "$term/generation-runs";
     $id = $this->postJson($url, $settings)->assertAccepted()->json('id');
     $this->postJson($url, $settings)->assertAccepted()->assertJsonPath('id', $id);

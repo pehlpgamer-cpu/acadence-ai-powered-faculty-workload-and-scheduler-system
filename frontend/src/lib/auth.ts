@@ -16,6 +16,7 @@ export const Abilities = {
   SCHEDULE_VERSIONS_INDEX: 'schedule-versions.index',
   SCHEDULE_VERSIONS_MANAGE: 'schedule-versions.manage',
   SCHEDULE_VERSIONS_PUBLISH: 'schedule-versions.publish',
+  SCHEDULE_GENERATION_RUN: 'schedule-generation.run',
   WORKLOAD_SCHEDULES_INDEX: 'workload-schedules.index',
   WORKLOAD_SCHEDULES_CREATE: 'workload-schedules.create',
   WORKLOAD_SCHEDULES_UPDATE: 'workload-schedules.update',

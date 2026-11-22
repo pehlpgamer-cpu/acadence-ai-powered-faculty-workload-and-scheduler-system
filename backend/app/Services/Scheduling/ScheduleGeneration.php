@@ -99,4 +99,36 @@ final class ScheduleGeneration
                 ])->all(),
         ];
     }
+
+    public function inputIssues(array $input): array
+    {
+        $issues = [];
+        if ($input['offerings'] === [] && (! $input['move_research_blocks'] || $input['research_blocks'] === [])) {
+            $issues[] = 'Add a course offering or scheduled research block in this scope.';
+        }
+        $faculty = array_column($input['faculty'], 'id');
+        $facultyEligibility = collect($input['faculty_eligibility'])->groupBy('course_id');
+        $roomEligibility = collect($input['room_eligibility'])->groupBy('course_id');
+        foreach ($input['offerings'] as $offering) {
+            $eligible = $facultyEligibility->get($offering['course_id']);
+            if ($offering['course_units'] === null || $offering['student_count'] === null) {
+                $issues[] = "Offering {$offering['id']} is missing its course or section.";
+            }
+            if ($faculty === [] || ($eligible !== null &&
+                $eligible->whereNull('deleted_at')->whereIn('faculty_id', $faculty)->isEmpty())) {
+                $issues[] = "Offering {$offering['id']} has no eligible faculty.";
+            }
+            if ($offering['required_room_type_id'] !== null) {
+                $roomIds = $roomEligibility->get($offering['course_id'])?->whereNull('deleted_at')->pluck('room_id');
+                $suitable = collect($input['rooms'])->where('room_type_id', $offering['required_room_type_id'])
+                    ->contains(fn (array $room) => ($roomIds === null || $roomIds->contains($room['id']))
+                        && ($room['capacity'] === null || $room['capacity'] >= $offering['student_count']));
+                if (! $suitable) {
+                    $issues[] = "Offering {$offering['id']} has no suitable room.";
+                }
+            }
+        }
+
+        return $issues;
+    }
 }
