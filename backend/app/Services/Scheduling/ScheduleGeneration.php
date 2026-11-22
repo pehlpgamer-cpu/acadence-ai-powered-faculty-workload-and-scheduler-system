@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Scheduling;
+
+use App\Const\RoleRecords;
+use App\Models\CourseOffering;
+use App\Models\Room;
+use App\Models\User;
+use App\Models\WorkloadSchedule;
+use App\Services\WorkloadPolicies;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+
+final class ScheduleGeneration
+{
+    public function __construct(private ScheduleProvider $provider) {}
+
+    public function propose(array $input): array
+    {
+        $candidate = $this->provider->propose($input);
+        $formats = [
+            'day' => ['required', 'in:mon,tue,wed,thu,fri,sat,sun'],
+            'time_start' => ['required', 'date_format:H:i'],
+            'time_end' => ['required', 'date_format:H:i'],
+        ];
+        $rules = [
+            'teaching' => ['present', 'array', 'list', 'max:3000'],
+            'teaching.*' => ['required', 'array:course_offering_id,faculty_id,room_id,day,time_start,time_end'],
+            'teaching.*.course_offering_id' => ['required', 'uuid'],
+            'teaching.*.faculty_id' => ['required', 'integer'],
+            'teaching.*.room_id' => ['present', 'nullable', 'uuid'],
+            'research' => ['present', 'array', 'list', 'max:3000'],
+            'research.*' => ['required', 'array:research_block_id,day,time_start,time_end'],
+            'research.*.research_block_id' => ['required', 'integer', 'distinct'],
+            'unresolved' => ['present', 'array', 'list', 'max:100'],
+            'unresolved.*' => ['required', 'string', 'max:1000'],
+        ];
+        foreach (['teaching', 'research'] as $kind) {
+            foreach ($formats as $field => $rule) {
+                $rules["$kind.*.$field"] = $rule;
+            }
+            $rules["$kind.*.time_end"][] = "after:$kind.*.time_start";
+        }
+
+        $validator = Validator::make($candidate, $rules);
+        if ($validator->fails()) {
+            throw new GenerationFailed('Invalid schedule candidate. '.$validator->errors()->first());
+        }
+
+        return $validator->validated();
+    }
+
+    public function inputs(string $termId, ?array $sectionIds = null): array
+    {
+        $offerings = CourseOffering::query()->where('academic_term_id', $termId)
+            ->when($sectionIds !== null, fn ($query) => $query->whereIn('college_section_id', $sectionIds))
+            ->with(['course', 'collegeSection'])->orderBy('id')->get();
+        $faculty = User::role(RoleRecords::ROLES['professor']['name'])->orderBy('id')->pluck('id');
+        $assignments = DB::table('faculty_designation_assignments')->where('academic_term_id', $termId)
+            ->whereIn('faculty_id', $faculty)->pluck('faculty_designation_id', 'faculty_id');
+        $rooms = Room::query()->orderBy('id')->get(['id', 'room_type_id', 'capacity']);
+        $courseIds = $offerings->pluck('course_id')->unique();
+        $schedules = WorkloadSchedule::query()->where('academic_term_id', $termId)->orderBy('id')->get([
+            'id', 'day', 'time_start', 'time_end', 'is_on_site', 'is_locked', 'faculty_id', 'room_id', 'course_offering_id',
+        ]);
+        $sectionByOffering = CourseOffering::query()->where('academic_term_id', $termId)->pluck('college_section_id', 'id');
+        $fixedSchedules = $schedules->filter(fn ($entry) => $entry->is_locked || ! $offerings->contains('id', $entry->course_offering_id));
+
+        return [
+            'term_id' => $termId,
+            'offerings' => $offerings->map(fn ($entry) => [
+                'id' => $entry->id, 'course_id' => $entry->course_id, 'section_id' => $entry->college_section_id,
+                'student_count' => $entry->collegeSection?->student_quantity, 'required_minutes' => $entry->required_minutes,
+                'required_room_type_id' => $entry->required_room_type_id, 'course_units' => $entry->course?->units,
+            ])->all(),
+            'faculty' => $faculty->map(fn (int $id) => [
+                'id' => $id, 'workload_targets' => WorkloadPolicies::limits($termId, $assignments->get($id)),
+            ])->all(),
+            'rooms' => $rooms->toArray(),
+            'faculty_eligibility' => DB::table('faculty_courses')->whereIn('course_id', $courseIds)
+                ->orderBy('course_id')->orderBy('faculty_id')->get(['course_id', 'faculty_id', 'deleted_at'])->all(),
+            'room_eligibility' => DB::table('course_rooms')->whereIn('course_id', $courseIds)
+                ->orderBy('course_id')->orderBy('room_id')->get(['course_id', 'room_id', 'priority', 'deleted_at'])->all(),
+            'windows' => DB::table('scheduling_windows')->where('academic_term_id', $termId)->orderBy('id')->get([
+                'kind', 'faculty_id', 'room_id', 'day', 'time_start', 'time_end',
+            ])->all(),
+            'fixed_entries' => $fixedSchedules->map(fn ($entry) => [
+                ...$entry->toArray(), 'section_id' => $sectionByOffering->get($entry->course_offering_id),
+            ])->values()->all(),
+            'research_activities' => DB::table('research_activities')->where('academic_term_id', $termId)->orderBy('id')
+                ->get(['id', 'faculty_id', 'credited_workload'])->all(),
+            'research_blocks' => DB::table('research_blocks')->join('research_activities', 'research_activities.id', '=', 'research_blocks.research_activity_id')
+                ->where('academic_term_id', $termId)->orderBy('research_blocks.id')->get([
+                    'research_blocks.id', 'research_activity_id', 'day', 'time_start', 'time_end',
+                ])->all(),
+        ];
+    }
+}

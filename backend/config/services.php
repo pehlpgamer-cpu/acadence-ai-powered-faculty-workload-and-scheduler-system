@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'schedule_generation' => [
+        'key' => env('SCHEDULE_GENERATION_API_KEY'),
+        'model' => env('SCHEDULE_GENERATION_MODEL'),
+    ],
+
 ];

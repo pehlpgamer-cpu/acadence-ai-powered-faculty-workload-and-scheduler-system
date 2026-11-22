@@ -33,6 +33,8 @@ use App\Policies\Api\V1\UserPolicy;
 use App\Policies\Api\V1\WorkloadSchedulePolicy;
 use App\Policies\Api\V1\WorkloadTypePolicy;
 use Dedoc\Scramble\Scramble;
+use App\Services\Scheduling\OpenAiScheduleProvider;
+use App\Services\Scheduling\ScheduleProvider;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -43,6 +45,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(ScheduleProvider::class, OpenAiScheduleProvider::class);
         // if ($this->app->environment('local') && class_exists(\Laravel\Telescope\TelescopeServiceProvider::class)) {
         //     $this->app->register(\Laravel\Telescope\TelescopeServiceProvider::class);
         //     $this->app->register(TelescopeServiceProvider::class);
