@@ -22,7 +22,14 @@ export default function SalesChart() {
                 left: 60,
             }}
             padding={0.3}
-            colors={{ scheme: 'nivo' }}
+            colors={['var(--c5)', 'var(--c4)', 'var(--c3)', 'var(--c2)', 'var(--c1)']}
+            colorBy="indexValue"
+            theme={{
+                text: { fill: 'var(--foreground)' },
+                axis: { ticks: { text: { fill: 'var(--muted-foreground)' } }, legend: { text: { fill: 'var(--foreground)' } } },
+                grid: { line: { stroke: 'var(--border)' } },
+                tooltip: { container: { background: 'var(--popover)', color: 'var(--popover-foreground)' } },
+            }}
             axisBottom={{
                 legend: 'Month',
                 legendPosition: 'middle',
