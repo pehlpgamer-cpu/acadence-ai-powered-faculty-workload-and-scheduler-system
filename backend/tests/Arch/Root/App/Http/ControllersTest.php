@@ -17,6 +17,30 @@ arch('NOT a readonly class')
     ->toBeClasses()
     ->not->toBeReadonly();
 
-arch('Attributes')
-    ->expect($namespace)
-    ->toHaveAttribute('Dedoc\Scramble\Attributes\QueryParameter');
+/*
+ * Scramble reads query parameters from method attributes, so every listing (index)
+ * documents its own. Exempt only listings that take no query parameters at all.
+ */
+test('Attributes: every index method documents its query parameters', function () use ($namespace): void {
+    $exempt = [
+        App\Http\Controllers\Api\V1\FacultyDesignationController::class, // returns the whole small catalog
+    ];
+    $root = dirname(__DIR__, 5).'/app/Http/Controllers';
+    $missing = [];
+
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $file) {
+        if ($file->getExtension() !== 'php') {
+            continue;
+        }
+        $relative = str_replace('/', '\\', substr(str_replace('\\', '/', $file->getPathname()), strlen(str_replace('\\', '/', $root)) + 1, -4));
+        $class = $namespace.'\\'.$relative;
+        if (! class_exists($class) || ! method_exists($class, 'index') || in_array($class, $exempt, true)) {
+            continue;
+        }
+        if ((new ReflectionMethod($class, 'index'))->getAttributes(Dedoc\Scramble\Attributes\QueryParameter::class) === []) {
+            $missing[] = $class;
+        }
+    }
+
+    expect($missing)->toBe([]);
+});

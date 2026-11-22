@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use Dedoc\Scramble\Attributes\QueryParameter;
 use App\Http\Requests\Api\V1\StartScheduleGenerationRequest;
 use App\Http\Requests\Api\V1\CheckScheduleGenerationRequest;
 use App\Jobs\GenerateSchedule;
@@ -22,6 +23,7 @@ use Throwable;
 
 final class ScheduleGenerationController
 {
+    #[QueryParameter('page', type: 'int')]
     public function index(AcademicTerm $academicTerm): JsonResponse
     {
         Gate::authorize(Abilities::SCHEDULE_GENERATION_RUN);

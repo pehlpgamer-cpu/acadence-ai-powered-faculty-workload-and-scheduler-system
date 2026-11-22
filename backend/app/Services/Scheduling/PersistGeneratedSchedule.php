@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Scheduling;
 
+use App\Exceptions\GenerationFailed;
 use App\Models\AcademicTerm;
 use App\Models\WorkloadSchedule;
 use App\Models\WorkloadType;

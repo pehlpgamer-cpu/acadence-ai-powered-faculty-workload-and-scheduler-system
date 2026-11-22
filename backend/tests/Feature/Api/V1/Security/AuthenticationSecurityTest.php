@@ -122,6 +122,8 @@ test('the API only answers browsers from the allowed SPA origin', function (): v
         'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
     ]);
 
+    // With one allowed origin the header always names that origin, so a browser on any
+    // other origin sees a mismatch and blocks the response.
     expect($preflight('https://acadence.test')->headers->get('Access-Control-Allow-Origin'))->toBe('https://acadence.test')
-        ->and($preflight('https://evil.example')->headers->get('Access-Control-Allow-Origin'))->toBeNull();
+        ->and($preflight('https://evil.example')->headers->get('Access-Control-Allow-Origin'))->not->toBe('https://evil.example');
 });

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Models\CourseOffering;
 use App\Models\User;
-use App\Services\Scheduling\GenerationFailed;
+use App\Exceptions\GenerationFailed;
 use App\Services\Scheduling\OpenAiScheduleProvider;
 use App\Services\Scheduling\ScheduleGeneration;
 use App\Services\Scheduling\ScheduleProvider;

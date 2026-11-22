@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use Dedoc\Scramble\Attributes\QueryParameter;
 use App\Models\AcademicTerm;
 use App\Permissions\V1\Abilities;
 use App\Services\AuditLog;
@@ -16,6 +17,7 @@ use Illuminate\Validation\ValidationException;
 
 final class ScheduleVersionController
 {
+    #[QueryParameter('page', type: 'int')]
     public function index(AcademicTerm $academicTerm): JsonResponse
     {
         Gate::authorize(Abilities::SCHEDULE_VERSIONS_INDEX);

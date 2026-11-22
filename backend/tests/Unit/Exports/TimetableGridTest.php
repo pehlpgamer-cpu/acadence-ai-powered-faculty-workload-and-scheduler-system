@@ -28,7 +28,7 @@ it('widens days and hours only for activities outside the default', function ():
         activity(Weekday::Wednesday, '18:00', '19:15', 'IT 302'),
     ]);
 
-    expect(end($grid->days))->toBe(Weekday::Saturday)
+    expect($grid->days[array_key_last($grid->days)])->toBe(Weekday::Saturday)
         ->and($grid->start)->toBe(6 * 60 + 30)
         ->and($grid->end)->toBe(19 * 60 + 30);
 });

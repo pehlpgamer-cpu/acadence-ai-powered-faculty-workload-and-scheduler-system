@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Scheduling;
 
+use App\Exceptions\GenerationFailed;
 use App\Const\RoleRecords;
 use App\Models\CourseOffering;
 use App\Models\Room;

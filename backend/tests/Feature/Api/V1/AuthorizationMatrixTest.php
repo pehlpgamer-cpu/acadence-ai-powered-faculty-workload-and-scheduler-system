@@ -70,7 +70,8 @@ dataset('catalog index', [
 dataset('restricted index', [
     '/api/v1/users',
     '/api/v1/roles',
-    '/api/v1/workload-schedules?filter[academic_term_id]='.MATRIX_TERM_ID,
+    // Not workload-schedules: professors may list it, scoped to their own entries
+    // (see Security\AccessScopeTest).
 ]);
 
 describe('authentication boundary', function (): void {

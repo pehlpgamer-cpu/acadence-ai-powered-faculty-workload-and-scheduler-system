@@ -19,8 +19,8 @@ class BuildingFactory extends Factory
     {
         return [
             'name' => fake()->name(),
-            'floors' => rand(1, 5),
-            'rooms' => rand(2, 20),
+            'floors' => fake()->numberBetween(1, 5),
+            'rooms' => fake()->numberBetween(2, 20),
             'google_map_link' => null
         ];
     }

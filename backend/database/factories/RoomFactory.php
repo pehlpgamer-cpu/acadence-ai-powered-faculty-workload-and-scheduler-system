@@ -2,7 +2,9 @@
 
 namespace Database\Factories;
 
+use App\Models\Building;
 use App\Models\Room;
+use App\Models\RoomType;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -18,7 +20,10 @@ class RoomFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'name' => 'RM '.fake()->unique()->numberBetween(100, 999),
+            'capacity' => fake()->numberBetween(20, 60),
+            'room_type_id' => RoomType::factory(),
+            'building_id' => Building::factory(),
         ];
     }
 }

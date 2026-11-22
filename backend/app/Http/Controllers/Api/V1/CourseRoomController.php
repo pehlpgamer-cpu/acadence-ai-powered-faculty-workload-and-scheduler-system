@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use Dedoc\Scramble\Attributes\QueryParameter;
 use App\Http\Requests\Api\V1\StoreCourseRoomRequest;
 use App\Http\Requests\Api\V1\UpdateCourseRoomRequest;
 use App\Models\Course;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Gate;
 
 final class CourseRoomController
 {
+    #[QueryParameter('page', type: 'int')]
     public function index(): JsonResponse
     {
         Gate::authorize('viewAny', CourseRoom::class);

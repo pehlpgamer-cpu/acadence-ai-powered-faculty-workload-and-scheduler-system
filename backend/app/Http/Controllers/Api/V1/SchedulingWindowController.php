@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use Dedoc\Scramble\Attributes\QueryParameter;
 use App\Const\RoleRecords;
 use App\Http\Requests\Api\V1\SaveSchedulingWindowRequest;
 use App\Models\AcademicTerm;
@@ -17,6 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 final class SchedulingWindowController
 {
+    #[QueryParameter('page', type: 'int')]
     public function index(AcademicTerm $academicTerm): JsonResponse
     {
         Gate::authorize(Abilities::SCHEDULING_WINDOWS_MANAGE);
