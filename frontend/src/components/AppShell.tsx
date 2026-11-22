@@ -1,40 +1,25 @@
-import type { ReactNode } from 'react'
-import { SignOut } from '@phosphor-icons/react'
-import { Brand } from '#/components/common/Brand'
-import { Badge } from '#/components/ui/badge'
-import { Button } from '#/components/ui/button'
-import { useCurrentUser, useLogout } from '#/hooks/use-auth'
+import { Outlet } from '@tanstack/react-router'
+import { readSidebarOpen } from '#/lib/sidebar-state'
+import { AppSidebar } from '#/components/AppSidebar'
+import { AppHeader } from '#/components/layout/AppHeader'
+import { SidebarInset, SidebarProvider } from '#/components/ui/sidebar'
+import { TooltipProvider } from '#/components/ui/tooltip'
 
-export function AppShell({ children }: { children: ReactNode }) {
-  const { data: user } = useCurrentUser()
-  const logout = useLogout()
+/** Layout for signed-in pages: side nav + header + page outlet. */
+export function AppShell() {
   return (
-    <div className="min-h-screen bg-muted/40">
-      <header className="border-b bg-background">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <Brand className="text-lg" />
-          <div className="flex items-center gap-3">
-            {user && (
-              <div className="hidden items-center gap-2 text-sm sm:flex">
-                <span className="font-medium">{user.name}</span>
-                {user.roles.map((role) => (
-                  <Badge key={role} variant="secondary" className="capitalize">
-                    {role}
-                  </Badge>
-                ))}
-              </div>
-            )}
-            <Button
-              variant="ghost"
-              disabled={logout.isPending}
-              onClick={() => logout.mutate()}
-            >
-              <SignOut /> Sign out
-            </Button>
+    <TooltipProvider>
+      <SidebarProvider defaultOpen={readSidebarOpen()}>
+        <AppSidebar />
+        <SidebarInset>
+          <AppHeader />
+          <div className="flex-1 p-4 md:p-8">
+            <div className="mx-auto w-full max-w-6xl space-y-6">
+              <Outlet />
+            </div>
           </div>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6">{children}</main>
-    </div>
+        </SidebarInset>
+      </SidebarProvider>
+    </TooltipProvider>
   )
 }

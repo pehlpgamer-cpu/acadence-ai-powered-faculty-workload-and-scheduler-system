@@ -2,9 +2,8 @@ import { useDeferredValue, useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { Plus } from '@phosphor-icons/react'
 import { z } from 'zod'
-import { Abilities, requireAuth } from '#/lib/auth'
+import { Abilities } from '#/lib/auth'
 import { buildingsQueryOptions, type Building } from '#/lib/buildings'
-import { AppShell } from '#/components/AppShell'
 import { Can } from '#/components/common/Can'
 import { PageHeader } from '#/components/common/PageHeader'
 import { BuildingList } from '#/components/buildings/BuildingList'
@@ -18,9 +17,9 @@ const searchSchema = z.object({
   q: z.string().default('').catch(''),
 })
 
-export const Route = createFileRoute('/buildings')({
+export const Route = createFileRoute('/_app/buildings')({
+  staticData: { title: 'Buildings' },
   validateSearch: searchSchema,
-  beforeLoad: ({ context }) => requireAuth(context.queryClient),
   loaderDeps: ({ search }) => search,
   // Prefetch only; errors (e.g. 403) are shown by the list, not the router.
   loader: ({ context, deps }) =>
@@ -54,7 +53,7 @@ function BuildingsPage() {
   }
 
   return (
-    <AppShell>
+    <>
       <PageHeader
         eyebrow="Campus management"
         title="Buildings"
@@ -84,6 +83,6 @@ function BuildingsPage() {
           goToPage(1)
         }}
       />
-    </AppShell>
+    </>
   )
 }

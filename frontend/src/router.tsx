@@ -17,4 +17,8 @@ declare module '@tanstack/react-router' {
   interface Register {
     router: ReturnType<typeof getRouter>
   }
+  /** Per-route metadata; `title` feeds the breadcrumbs. */
+  interface StaticDataRouteOption {
+    title?: string
+  }
 }

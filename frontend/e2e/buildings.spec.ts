@@ -179,3 +179,25 @@ test('server validation errors show under the matching field', async ({
   await page.getByRole('button', { name: 'Save building' }).click()
   await expect(page.getByText('The name has already been taken.')).toBeVisible()
 })
+
+test('side nav shows allowed links, marks active page and signs out', async ({
+  page,
+}) => {
+  await mockMe(page)
+  await page.addInitScript(() => sessionStorage.setItem('token', 'test-token'))
+  await page.route('**/api/v1/buildings**', (route) =>
+    route.fulfill({ json: { data: [], current_page: 1, last_page: 1, total: 0 } }),
+  )
+  await page.route('**/api/v1/auth/logout', (route) =>
+    route.fulfill({ json: { message: 'Successfully logged out' } }),
+  )
+  await page.goto('/buildings')
+  const nav = page.getByRole('link', { name: 'Buildings', exact: true })
+  await expect(nav).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('link', { name: 'About', exact: true }).click()
+  await expect(page).toHaveURL(/about/)
+  await expect(page.getByRole('heading', { name: 'About Acadence' })).toBeVisible()
+  await page.getByRole('button', { name: 'Account menu' }).click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
+  await expect(page).toHaveURL(/login/)
+})
