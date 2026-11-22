@@ -14,6 +14,7 @@ use App\Http\Requests\Api\V1\Export\ExportSectionScheduleRequest;
 use App\Models\AcademicTerm;
 use App\Models\CollegeSection;
 use App\Models\User;
+use App\Services\AuditLog;
 use App\Services\ScheduleVersions;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Support\Collection;
@@ -41,6 +42,8 @@ final class ScheduleExportController
             User::query()->whereKey($ids)->pluck('name', 'id')->all(),
         );
 
+        $this->audit('export.faculty', $academicTerm, $version, ['faculty_ids' => $ids]);
+
         return $this->download($workbook, $export->filename($academicTerm, $version));
     }
 
@@ -62,6 +65,7 @@ final class ScheduleExportController
         }
 
         $workbook = $export->build($academicTerm, $version, ScheduleVersions::contents($academicTerm->id, $version), $sections);
+        $this->audit('export.sections', $academicTerm, $version, ['section_ids' => $sections->modelKeys()]);
 
         return $this->download($workbook, $export->filename($academicTerm, $version));
     }
@@ -87,6 +91,7 @@ final class ScheduleExportController
             User::query()->whereKey($ids)->pluck('name', 'id')->all(),
             now(),
         );
+        $this->audit('export.complete', $academicTerm, $version, ['faculty' => $ids->count()]);
 
         return $this->download($workbook, $export->filename($academicTerm, $version));
     }
@@ -120,6 +125,16 @@ final class ScheduleExportController
             ?? throw ValidationException::withMessages(['version' => $versionId === null
                 ? 'This term has no published schedule yet.'
                 : 'Pick a schedule version of this term.']);
+    }
+
+    /** @param  array<string, mixed>  $scope */
+    private function audit(string $action, AcademicTerm $term, object $version, array $scope): void
+    {
+        AuditLog::record($action, 'schedule_version', $version->id, context: [
+            'version' => $version->version,
+            'status' => $version->status,
+            ...$scope,
+        ], termId: $term->id);
     }
 
     private function download(TimetableWorkbook $workbook, string $filename): StreamedResponse

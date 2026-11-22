@@ -9,13 +9,22 @@ use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * Schedules are always listed for one explicit term, so terms never mix.
+ * Faculty with only the owner grant get their own entries; the server adds that filter.
  * Authorizes here (not in the controller) so a 403 comes before any 422.
  */
 class IndexWorkloadScheduleRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('viewAny', WorkloadSchedule::class) ?? false;
+        $user = $this->user();
+
+        return $user !== null && ($user->can('viewAny', WorkloadSchedule::class) || $user->can('viewOwn', WorkloadSchedule::class));
+    }
+
+    /** True when the list must be narrowed to the signed-in faculty member's own entries. */
+    public function ownEntriesOnly(): bool
+    {
+        return ! $this->user()->can('viewAny', WorkloadSchedule::class);
     }
 
     /**

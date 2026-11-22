@@ -68,6 +68,11 @@ return [
     'timezone' => 'UTC',
 
     /*
+    | Where the SPA lives: password-reset emails link here.
+    */
+    'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------

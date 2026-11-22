@@ -8,6 +8,7 @@ use App\Const\RoleRecords;
 use App\Http\Requests\Api\V1\Auth\LoginUserRequest;
 use App\Http\Requests\Api\V1\Auth\RegisterUserRequest;
 use App\Models\User;
+use App\Services\AuditLog;
 use App\Traits\ApiResponses;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,6 +33,7 @@ final class AuthController
 
             return $user;
         });
+        AuditLog::record('auth.registered', 'user', $user->getKey(), actorId: $user->getKey());
 
         return $this->ok(
             'Registered successfully',
@@ -39,13 +41,24 @@ final class AuthController
         );
     }
 
+    /**
+     * Throttled per email and IP (see AppServiceProvider). Failures are audited with the
+     * attempted email only; the password never leaves this method.
+     */
     public function login(LoginUserRequest $request): JsonResponse
     {
         $user = User::query()->where('email', $request->validated('email'))->first();
 
         if (! $user || ! Hash::check($request->validated('password'), $user->password)) {
+            AuditLog::record('auth.login_failed', context: ['email' => $request->validated('email')]);
+
             return $this->error('Invalid credentials', 401);
         }
+
+        if (Hash::needsRehash($user->password)) {
+            $user->forceFill(['password' => $request->validated('password')])->save();
+        }
+        AuditLog::record('auth.login', 'user', $user->getKey(), actorId: $user->getKey());
 
         return $this->ok(
             'Login successful',
@@ -71,18 +84,25 @@ final class AuthController
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()->delete();
+        AuditLog::record('auth.logout', 'user', $request->user()->getKey());
 
         return $this->ok('Successfully logged out');
     }
 
     /**
-     * @return array{access_token: string, token_type: string}
+     * Tokens expire after sanctum.expiration minutes; the SPA signs in again on 401.
+     *
+     * @return array{access_token: string, token_type: string, expires_at: string|null}
      */
     private function tokenData(User $user, string $deviceName): array
     {
+        $minutes = config('sanctum.expiration');
+        $expiresAt = $minutes === null ? null : now()->addMinutes((int) $minutes);
+
         return [
-            'access_token' => $user->createToken($deviceName)->plainTextToken,
+            'access_token' => $user->createToken($deviceName, ['*'], $expiresAt)->plainTextToken,
             'token_type' => 'Bearer',
+            'expires_at' => $expiresAt?->toIso8601String(),
         ];
     }
 }

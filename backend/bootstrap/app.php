@@ -27,6 +27,8 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Never echo secrets back in validation redirects or exception context.
+        $exceptions->dontFlash(['password', 'password_confirmation', 'current_password', 'token', 'api_key']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

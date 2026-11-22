@@ -38,8 +38,11 @@ class WorkloadScheduleController
     #[QueryParameter('sort', type: 'string', example: 'faculty_id,-created_at')]
     public function index(IndexWorkloadScheduleRequest $request): JsonResponse
     {
-        // IndexWorkloadScheduleRequest checks WorkloadSchedulePolicy::viewAny() and requires a term.
-        $response = QueryBuilder::for(WorkloadSchedule::class)
+        // IndexWorkloadScheduleRequest checks viewAny()/viewOwn() and requires a term.
+        $response = QueryBuilder::for(WorkloadSchedule::query()->when(
+            $request->ownEntriesOnly(),
+            fn ($query) => $query->where('faculty_id', $request->user()->getKey()),
+        ))
             ->with(['faculty:id,name', 'room:id,name', 'course:id,course_code', 'courseOffering.collegeSection.program'])
             ->allowedFilters(
                 AllowedFilter::exact('academic_term_id'),

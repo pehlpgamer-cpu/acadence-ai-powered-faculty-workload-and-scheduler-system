@@ -1,5 +1,6 @@
 import {
   Books,
+  ShieldCheck,
   FileXls,
   Buildings,
   ChalkboardTeacher,
@@ -65,6 +66,12 @@ export const navigation: NavGroup[] = [
         icon: ChalkboardTeacher,
         ability: Abilities.COURSE_OFFERINGS_INDEX,
       },
+    ],
+  },
+  {
+    label: 'Administration',
+    items: [
+      { title: 'Audit Log', to: '/audit-log', icon: ShieldCheck, ability: Abilities.AUDIT_LOGS_INDEX },
     ],
   },
   {

@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Models\AcademicTerm;
 use App\Permissions\V1\Abilities;
+use App\Services\AuditLog;
 use App\Services\ScheduleVersions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,6 +44,8 @@ final class ScheduleVersionController
             startRevision: true,
         ), 2);
 
+        AuditLog::record('schedule_version.drafted', 'schedule_version', $id, termId: $academicTerm->id);
+
         return response()->json(['id' => $id], 201);
     }
 
@@ -65,6 +68,10 @@ final class ScheduleVersionController
                 'updated_at' => now(),
                 'snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR),
             ]);
+            AuditLog::record('schedule_version.published', 'schedule_version', $version, context: [
+                'version' => $current->version,
+                'entries' => count($snapshot['entries']),
+            ], termId: $term->id);
         }, 2);
 
         return response()->json(null, 204);
@@ -79,6 +86,7 @@ final class ScheduleVersionController
         if (! $archived) {
             throw ValidationException::withMessages(['schedule_version' => 'Only a published schedule can be archived.']);
         }
+        AuditLog::record('schedule_version.archived', 'schedule_version', $version, termId: $academicTerm->id);
 
         return response()->json(null, 204);
     }

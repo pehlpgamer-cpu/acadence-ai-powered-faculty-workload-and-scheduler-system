@@ -21,6 +21,8 @@ export const Abilities = {
   SCHEDULE_EXPORTS_OWNER_FACULTY: 'schedule-exports.owner.faculty',
   SCHEDULE_EXPORTS_SECTIONS: 'schedule-exports.sections',
   SCHEDULE_EXPORTS_COMPLETE: 'schedule-exports.complete',
+  AUDIT_LOGS_INDEX: 'audit-logs.index',
+  WORKLOAD_SCHEDULES_OWNER_INDEX: 'workload-schedules.owner.index',
   WORKLOAD_SCHEDULES_INDEX: 'workload-schedules.index',
   WORKLOAD_SCHEDULES_CREATE: 'workload-schedules.create',
   WORKLOAD_SCHEDULES_UPDATE: 'workload-schedules.update',
@@ -54,32 +56,66 @@ export type CurrentUser = {
   permissions: string[]
 }
 
-export type AuthToken = { access_token: string; token_type: 'Bearer' }
+/** expires_at is null only when the server disables token expiry. */
+export type AuthToken = { access_token: string; token_type: 'Bearer'; expires_at: string | null }
 
 export const loginSchema = z.object({
   email: z.email('Enter a valid email'),
   password: z.string().min(1, 'Password is required'),
 })
 
+// Mirrors App\Http\Concerns\ValidatesNewPassword (register and reset).
+const newPassword = z
+  .string()
+  .min(15, 'Password must be 15–64 characters')
+  .max(64, 'Password must be 15–64 characters')
+  .regex(/[a-z]/, 'Password needs a lowercase letter')
+  .regex(/[A-Z]/, 'Password needs an uppercase letter')
+  .regex(/[0-9]/, 'Password needs a number')
+  .regex(/[^a-zA-Z0-9]/, 'Password needs a symbol')
+
+export const newPasswordHint = '15–64 characters, with uppercase, lowercase, a number and a symbol.'
+
+const passwordsMatch = (v: { password: string; password_confirmation: string }) =>
+  v.password === v.password_confirmation
+const mismatch = { message: 'Passwords do not match', path: ['password_confirmation'] }
+
 // Mirrors RegisterUserRequest rules.
 export const registerSchema = z
   .object({
     name: z.string().trim().min(1, 'Name is required').max(255),
     email: z.email('Enter a valid email').max(255),
-    password: z
-      .string()
-      .min(15, 'Password must be 15–64 characters')
-      .max(64, 'Password must be 15–64 characters')
-      .regex(/[a-z]/, 'Password needs a lowercase letter')
-      .regex(/[A-Z]/, 'Password needs an uppercase letter')
-      .regex(/[0-9]/, 'Password needs a number')
-      .regex(/[^a-zA-Z0-9]/, 'Password needs a symbol'),
+    password: newPassword,
     password_confirmation: z.string(),
   })
-  .refine((v) => v.password === v.password_confirmation, {
-    message: 'Passwords do not match',
-    path: ['password_confirmation'],
+  .refine(passwordsMatch, mismatch)
+
+// Mirrors ForgotPasswordRequest / ResetPasswordRequest.
+export const forgotPasswordSchema = z.object({ email: z.email('Enter a valid email').max(255) })
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().min(1, 'This reset link is incomplete. Request a new one.'),
+    email: z.email('Enter a valid email').max(255),
+    password: newPassword,
+    password_confirmation: z.string(),
   })
+  .refine(passwordsMatch, mismatch)
+
+export type ResetPasswordInput = z.output<typeof resetPasswordSchema>
+
+/** Query string of the emailed reset link: /reset-password?token=…&email=… */
+export const resetPasswordSearchSchema = z.object({
+  token: z.string().catch(''),
+  email: z.string().catch(''),
+})
+
+export const passwordResetApi = {
+  forgot: async (email: string) =>
+    (await api.post<ApiEnvelope<null>>('/auth/forgot-password', { email })).data.message,
+  reset: async (input: ResetPasswordInput) =>
+    (await api.post<ApiEnvelope<null>>('/auth/reset-password', input)).data.message,
+}
 
 export const meQueryOptions = () =>
   queryOptions({

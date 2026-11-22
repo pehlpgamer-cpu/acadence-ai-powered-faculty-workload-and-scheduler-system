@@ -35,7 +35,13 @@ use App\Policies\Api\V1\WorkloadTypePolicy;
 use Dedoc\Scramble\Scramble;
 use App\Services\Scheduling\OpenAiScheduleProvider;
 use App\Services\Scheduling\ScheduleProvider;
+use App\Services\AuditLog;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -75,5 +81,37 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(WorkloadSchedule::class, WorkloadSchedulePolicy::class);
         Gate::policy(WorkloadType::class, WorkloadTypePolicy::class);
+
+        $this->configureRateLimiting();
+
+        // Reset links open the SPA, which posts the token back to /api/v1/auth/reset-password.
+        ResetPassword::createUrlUsing(fn (User $user, string $token): string => rtrim((string) config('app.frontend_url'), '/')
+            .'/reset-password?'.http_build_query(['token' => $token, 'email' => $user->getEmailForPasswordReset()]));
+    }
+
+    /**
+     * Named limiters used by routes/api_v1.php. Sign-in is limited per email and per IP,
+     * and every lockout is audited.
+     */
+    private function configureRateLimiting(): void
+    {
+        $byUser = fn (Request $request): string => (string) ($request->user()?->getKey() ?? $request->ip());
+        $lockout = fn (string $action) => function (Request $request, array $headers) use ($action) {
+            AuditLog::record($action, context: ['email' => Str::lower((string) $request->input('email'))]);
+
+            return response()->json(['message' => 'Too many attempts. Try again in a minute.'], 429, $headers);
+        };
+
+        RateLimiter::for('login', fn (Request $request): array => [
+            Limit::perMinute(5)->by('login:'.Str::lower((string) $request->input('email')).'|'.$request->ip())->response($lockout('auth.login_throttled')),
+            Limit::perMinute(20)->by('login-ip:'.$request->ip())->response($lockout('auth.login_throttled')),
+        ]);
+        RateLimiter::for('password', fn (Request $request): Limit => Limit::perMinute(3)
+            ->by('password:'.Str::lower((string) $request->input('email')).'|'.$request->ip())
+            ->response($lockout('auth.password_throttled')));
+        RateLimiter::for('register', fn (Request $request): Limit => Limit::perMinute(10)->by('register:'.$request->ip()));
+        RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute(240)->by('api:'.$byUser($request)));
+        RateLimiter::for('exports', fn (Request $request): Limit => Limit::perMinute(10)->by('exports:'.$byUser($request)));
+        RateLimiter::for('generation', fn (Request $request): Limit => Limit::perMinute(6)->by('generation:'.$byUser($request)));
     }
 }

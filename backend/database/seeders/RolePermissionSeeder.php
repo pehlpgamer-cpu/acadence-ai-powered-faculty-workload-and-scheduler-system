@@ -73,6 +73,7 @@ class RolePermissionSeeder extends Seeder
                 Abilities::COLLEGE_SECTIONS_INDEX, Abilities::COLLEGE_SECTIONS_SHOW,
                 Abilities::PROGRAMS_INDEX, Abilities::PROGRAMS_SHOW,
                 Abilities::WORKLOAD_TYPES_INDEX, Abilities::WORKLOAD_TYPES_SHOW,
+                Abilities::WORKLOAD_SCHEDULES_OWNER_INDEX,
                 Abilities::WORKLOAD_SCHEDULES_OWNER_SHOW,
                 Abilities::SCHEDULE_EXPORTS_OWNER_FACULTY,
                 ...$ownAccount,

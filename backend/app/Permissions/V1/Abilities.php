@@ -30,6 +30,7 @@ final class Abilities
     public const SCHEDULE_EXPORTS_OWNER_FACULTY = 'schedule-exports.owner.faculty';
     public const SCHEDULE_EXPORTS_SECTIONS = 'schedule-exports.sections';
     public const SCHEDULE_EXPORTS_COMPLETE = 'schedule-exports.complete';
+    public const AUDIT_LOGS_INDEX = 'audit-logs.index';
     public const USERS_SHOW = 'users.show';
     public const USERS_CREATE = 'users.create';
     public const USERS_UPDATE = 'users.update';
@@ -126,6 +127,7 @@ final class Abilities
     public const WORKLOAD_SCHEDULES_DELETE = 'workload-schedules.delete';
     public const WORKLOAD_SCHEDULES_RESTORE = 'workload-schedules.restore';
     public const WORKLOAD_SCHEDULES_OWNER_SHOW = 'workload-schedules.owner.show';
+    public const WORKLOAD_SCHEDULES_OWNER_INDEX = 'workload-schedules.owner.index';
 
     public const COURSE_ROOMS_INDEX = 'course-rooms.index';
     public const COURSE_ROOMS_SHOW = 'course-rooms.show';

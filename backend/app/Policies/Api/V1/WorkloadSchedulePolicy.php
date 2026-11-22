@@ -16,6 +16,12 @@ final class WorkloadSchedulePolicy
         return $user->can(Abilities::WORKLOAD_SCHEDULES_INDEX);
     }
 
+    /** Scoped grant: list only the entries the user teaches (the controller adds the filter). */
+    public function viewOwn(User $user): bool
+    {
+        return $user->can(Abilities::WORKLOAD_SCHEDULES_OWNER_INDEX);
+    }
+
     public function view(User $user, WorkloadSchedule $workloadSchedule): bool
     {
         if ($user->can(Abilities::WORKLOAD_SCHEDULES_SHOW)) {

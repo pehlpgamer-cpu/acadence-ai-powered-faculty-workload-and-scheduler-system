@@ -9,6 +9,7 @@ use App\Http\Requests\Api\V1\CheckScheduleGenerationRequest;
 use App\Jobs\GenerateSchedule;
 use App\Models\AcademicTerm;
 use App\Permissions\V1\Abilities;
+use App\Services\AuditLog;
 use App\Services\ScheduleVersions;
 use App\Services\Scheduling\ScheduleGeneration;
 use Illuminate\Http\JsonResponse;
@@ -75,6 +76,9 @@ final class ScheduleGenerationController
                 'settings' => json_encode($request->safe()->except('request_key'), JSON_THROW_ON_ERROR),
                 'created_at' => now(), 'updated_at' => now(),
             ]);
+            AuditLog::record('schedule_generation.requested', 'schedule_generation_run', $id, new: $request->safe()->except('request_key'), context: [
+                'schedule_version_id' => $version,
+            ], termId: $term->id);
             DB::afterCommit(function () use ($id): void {
                 try {
                     Bus::dispatch(new GenerateSchedule($id));

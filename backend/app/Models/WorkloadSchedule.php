@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Observers\WorkloadScheduleObserver;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -25,6 +27,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'room_id'
 ])]
 #[Table(keyType: 'string', incrementing: false)]
+#[ObservedBy(WorkloadScheduleObserver::class)]
 class WorkloadSchedule extends Model
 {
     /** @use HasFactory<\Database\Factories\WorkloadScheduleFactory> */

@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AcademicTermController;
+use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
 use App\Http\Controllers\Api\V1\Auth\RoleController;
 use App\Http\Controllers\Api\V1\Auth\UserController;
 use App\Http\Controllers\Api\V1\BuildingController;
@@ -31,13 +33,15 @@ Route::get('/up', function () {
 
 // Public routes: no token needed
 Route::prefix('auth')->group(function () {
-    Route::post('register', [AuthController::class, 'register']);
-    Route::post('login', [AuthController::class, 'login']);
+    Route::post('register', [AuthController::class, 'register'])->middleware('throttle:register');
+    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
+    Route::post('forgot-password', [PasswordResetController::class, 'forgot'])->middleware('throttle:password');
+    Route::post('reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:password');
 });
 
-// Protected routes: auth:sanctum only authenticates (401). Policies authorize (403)
+// Protected routes: auth:sanctum only authenticates (401), throttle:api limits each user. Policies authorize (403)
 // through Form Requests for POST/PATCH/PUT and Gate::authorize() for GET/DELETE.
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::apiResource('faculty-designations', FacultyDesignationController::class)->except('show');
     Route::apiResource('faculty-courses', FacultyCourseController::class)->only(['index', 'store', 'destroy'])->parameters(['faculty-courses' => 'entry']);
     Route::apiResource('course-rooms', CourseRoomController::class)->only(['index', 'store', 'destroy'])->parameters(['course-rooms' => 'entry']);
@@ -50,12 +54,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('academic-terms/{academic_term}/schedule-versions/{version}', [ScheduleVersionController::class, 'show'])->whereNumber('version');
     Route::post('academic-terms/{academic_term}/schedule-versions/{version}/publish', [ScheduleVersionController::class, 'publish'])->whereNumber('version');
     Route::post('academic-terms/{academic_term}/schedule-versions/{version}/archive', [ScheduleVersionController::class, 'archive'])->whereNumber('version');
-    Route::get('academic-terms/{academic_term}/exports/faculty', [ScheduleExportController::class, 'faculty']);
-    Route::get('academic-terms/{academic_term}/exports/sections', [ScheduleExportController::class, 'sections']);
-    Route::get('academic-terms/{academic_term}/exports/complete', [ScheduleExportController::class, 'complete']);
+    Route::get('audit-logs', [AuditLogController::class, 'index']);
+    Route::get('academic-terms/{academic_term}/exports/faculty', [ScheduleExportController::class, 'faculty'])->middleware('throttle:exports');
+    Route::get('academic-terms/{academic_term}/exports/sections', [ScheduleExportController::class, 'sections'])->middleware('throttle:exports');
+    Route::get('academic-terms/{academic_term}/exports/complete', [ScheduleExportController::class, 'complete'])->middleware('throttle:exports');
     Route::get('academic-terms/{academic_term}/generation-runs', [ScheduleGenerationController::class, 'index']);
     Route::get('academic-terms/{academic_term}/generation-preflight', [ScheduleGenerationController::class, 'preflight']);
-    Route::post('academic-terms/{academic_term}/generation-runs', [ScheduleGenerationController::class, 'store']);
+    Route::post('academic-terms/{academic_term}/generation-runs', [ScheduleGenerationController::class, 'store'])->middleware('throttle:generation');
     Route::get('academic-terms/{academic_term}/generation-runs/{run}', [ScheduleGenerationController::class, 'show'])->whereUuid('run');
     Route::get('academic-terms/{academic_term}/faculty', [FacultyDesignationController::class, 'faculty']);
     Route::get('academic-terms/{academic_term}/faculty/{user}', [FacultyDesignationController::class, 'show']);
