@@ -81,6 +81,21 @@ services:
     networks:
       - laravel-development
 
+  # Integration-test database only. Data lives in tmpfs and is lost on stop;
+  # never point it at real data.
+  postgres-testing:
+    image: postgres:18
+    ports:
+      - "${POSTGRES_TEST_PORT:-5433}:5432"
+    environment:
+      - POSTGRES_DB=app_testing
+      - POSTGRES_USER=laravel
+      - POSTGRES_PASSWORD=secret
+    tmpfs:
+      - /var/lib/postgresql
+    networks:
+      - laravel-development
+
   redis:
     image: redis:alpine
     networks:

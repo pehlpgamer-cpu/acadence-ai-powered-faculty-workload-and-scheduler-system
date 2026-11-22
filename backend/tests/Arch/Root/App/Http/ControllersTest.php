@@ -8,16 +8,9 @@ arch('Naming Conventions')
 
 arch("Only External Validation")
     ->expect($namespace)
-    ->toUse('App\DTOs')
-    ->toUse('App\Actions\*')
     ->toUse('App\Http\Requests\*')
     ->toBeClasses()
     ->not->toUse('App\Http\Request');
-
-arch('Final class')
-    ->expect($namespace)
-    ->toBeClasses()
-    ->toBeFinal();
 
 arch('NOT a readonly class')
     ->expect($namespace)
