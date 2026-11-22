@@ -35,6 +35,10 @@ services:
     env_file:
       # Load the environment variables from the Laravel application
       - .env
+    environment:
+      # Reach the test database by service name inside the compose network.
+      - DB_TEST_HOST=postgres-testing
+      - DB_TEST_PORT=5432
     user: "${UID:-1000}:${GID:-1000}"
     volumes:
       # Mount the application code for live updates
@@ -63,6 +67,10 @@ services:
     stdin_open: true # Keeps standard input open for 'docker exec'
     env_file:
       - .env
+    environment:
+      # Reach the test database by service name inside the compose network.
+      - DB_TEST_HOST=postgres-testing
+      - DB_TEST_PORT=5432
     volumes:
       - ./:/var/www
     networks:

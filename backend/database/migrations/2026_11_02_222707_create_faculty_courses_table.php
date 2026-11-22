@@ -13,8 +13,8 @@ return new class extends Migration
     {
         Schema::create('faculty_courses', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->foreignUuid('faculty_id')->constrained('users')->cascadeOnDelete();
-            $table->foreignUuid('course_id')->constrained('courses')->cascadeOnDelete();
+            $table->foreignUuid('faculty_id'); // FK deferred: column type must match users.id first
+            $table->foreignUuid('course_id'); // FK: 2026_11_23_000000_add_deferred_domain_foreign_keys
             $table->unique(['faculty_id', 'course_id']);
             $table->softDeletesDatetime();
         });

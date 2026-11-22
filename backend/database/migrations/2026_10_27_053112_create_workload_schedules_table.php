@@ -17,10 +17,10 @@ return new class extends Migration
             $table->time('time_start');
             $table->time('time_end');
             $table->string('day', 24);
-            $table->foreignUuid('workload_type_id')->constrained('workload_types')->restrictOnDelete();
-            $table->foreignUuid('faculty_id')->constrained('users')->restrictOnDelete();
-            $table->foreignUuid('course_id')->nullable()->constrained('courses')->nullOnDelete();
-            $table->foreignUuid('room_id')->nullable()->constrained('rooms')->nullOnDelete();
+            $table->foreignUuid('workload_type_id'); // FK: 2026_11_23_000000_add_deferred_domain_foreign_keys
+            $table->foreignUuid('faculty_id'); // FK deferred: column type must match users.id first
+            $table->foreignUuid('course_id')->nullable(); // FK: 2026_11_23_000000_add_deferred_domain_foreign_keys
+            $table->foreignUuid('room_id')->nullable(); // FK: 2026_11_23_000000_add_deferred_domain_foreign_keys
             $table->softDeletesDatetime();
             $table->timestamps();
         });

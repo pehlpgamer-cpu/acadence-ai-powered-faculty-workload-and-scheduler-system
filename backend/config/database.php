@@ -101,10 +101,11 @@ return [
 
         // PostgreSQL integration tests (phpunit.pgsql.xml). Separate DB_TEST_* variables
         // keep this connection away from the development database configured in .env.
+        // Defaults target the host machine; compose.dev.yaml overrides them in containers.
         'pgsql_testing' => [
             'driver' => 'pgsql',
-            'host' => env('DB_TEST_HOST', 'postgres-testing'),
-            'port' => env('DB_TEST_PORT', '5432'),
+            'host' => env('DB_TEST_HOST', '127.0.0.1'),
+            'port' => env('DB_TEST_PORT', '5433'),
             'database' => env('DB_TEST_DATABASE', 'app_testing'),
             'username' => env('DB_TEST_USERNAME', 'laravel'),
             'password' => env('DB_TEST_PASSWORD', 'secret'),

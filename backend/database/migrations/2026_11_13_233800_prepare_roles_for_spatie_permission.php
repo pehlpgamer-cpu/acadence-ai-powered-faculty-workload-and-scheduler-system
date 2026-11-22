@@ -23,18 +23,13 @@ return new class extends Migration
         }
     }
 
+    /**
+     * Intentionally irreversible. up() only normalizes legacy tables, and
+     * create_roles_table already defines name/guard_name. Reverting here would
+     * break the schema create_roles_table expects on fresh installs.
+     */
     public function down(): void
     {
-        if (Schema::hasColumn('roles', 'guard_name')) {
-            Schema::table('roles', function (Blueprint $table): void {
-                $table->dropColumn('guard_name');
-            });
-        }
-
-        if (Schema::hasColumn('roles', 'name') && ! Schema::hasColumn('roles', 'role')) {
-            Schema::table('roles', function (Blueprint $table): void {
-                $table->renameColumn('name', 'role');
-            });
-        }
+        //
     }
 };

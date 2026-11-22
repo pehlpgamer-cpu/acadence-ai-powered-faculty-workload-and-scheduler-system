@@ -23,6 +23,9 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
 
+// Migration tests manage the schema themselves, so no RefreshDatabase.
+pest()->extend(TestCase::class)->in('Migrations');
+
 /*
 |--------------------------------------------------------------------------
 | Expectations
