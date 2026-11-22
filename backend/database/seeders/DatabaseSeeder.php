@@ -23,6 +23,7 @@ class DatabaseSeeder extends Seeder
             BuildingSeeder::class,
             CourseRoomSeeder::class,
             CourseSeeder::class,
+            CourseOfferingSeeder::class,
             FacultyCourseSeeder::class,
             GenderSeeder::class,
             RoomSeeder::class,

@@ -66,6 +66,7 @@ class RolePermissionSeeder extends Seeder
                 Abilities::ROOM_TYPES_INDEX, Abilities::ROOM_TYPES_SHOW,
                 Abilities::GENDERS_INDEX, Abilities::GENDERS_SHOW,
                 Abilities::COURSES_INDEX, Abilities::COURSES_SHOW,
+                Abilities::COURSE_OFFERINGS_INDEX, Abilities::COURSE_OFFERINGS_SHOW,
                 Abilities::COLLEGE_SECTIONS_INDEX, Abilities::COLLEGE_SECTIONS_SHOW,
                 Abilities::PROGRAMS_INDEX, Abilities::PROGRAMS_SHOW,
                 Abilities::WORKLOAD_TYPES_INDEX, Abilities::WORKLOAD_TYPES_SHOW,

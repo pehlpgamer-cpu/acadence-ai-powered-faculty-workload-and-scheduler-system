@@ -9,3 +9,13 @@ export function zodFieldErrors(error: z.ZodError): Record<string, string> {
   }
   return out
 }
+
+/** Trimmed text from a form field ('' when missing). */
+export const formText = (form: FormData, key: string) => String(form.get(key) ?? '').trim()
+
+/** Number from a form field; NaN when empty so zod reports a type error. */
+export function formNumber(form: FormData, key: string) {
+  const raw = formText(form, key)
+  return raw === '' ? Number.NaN : Number(raw)
+}
+

@@ -4,6 +4,18 @@ import { clearToken, getToken } from '#/lib/token'
 /** Laravel JSON envelope from App\Traits\ApiResponses. */
 export type ApiEnvelope<T> = { data: T; message: string; status: number }
 
+/** Laravel LengthAwarePaginator JSON, returned by every list endpoint. */
+export type Page<T> = {
+  data: T[]
+  current_page: number
+  last_page: number
+  per_page: number
+  total: number
+}
+
+/** Pickers load a whole catalog in one request; the API caps per_page at 100. */
+export const PICKER_PAGE_SIZE = 100
+
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api/v1',
   headers: { Accept: 'application/json' },

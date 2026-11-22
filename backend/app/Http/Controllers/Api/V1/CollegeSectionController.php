@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Concerns\ResolvesPerPage;
 use App\Http\Requests\Api\V1\IndexCollegeSectionRequest;
 use App\Http\Requests\Api\V1\ReplaceCollegeSectionRequest;
 use App\Http\Requests\Api\V1\StoreCollegeSectionRequest;
@@ -19,6 +20,8 @@ use Spatie\QueryBuilder\QueryBuilder;
 
 final class CollegeSectionController
 {
+    use ResolvesPerPage;
+
     /**
      * List sections of one term. Select one or several with filter[id]=a,b,
      * or every section of a year with filter[college_year]=3.
@@ -30,6 +33,7 @@ final class CollegeSectionController
     #[QueryParameter('filter[section_number]', type: 'int')]
     #[QueryParameter('filter[section_code]', type: 'string', example: 'F3')]
     #[QueryParameter('filter[search]', type: 'string', example: 'BSIT 3-F3', description: 'A full label, or part of a program or section code')]
+    #[QueryParameter('per_page', type: 'int', example: 15, description: 'Rows per page, at most 100')]
     #[QueryParameter('sort', type: 'string', example: 'college_year,section_code')]
     public function index(IndexCollegeSectionRequest $request): JsonResponse
     {
@@ -47,7 +51,7 @@ final class CollegeSectionController
             )
             ->defaultSort('college_year', 'section_number')
             ->allowedSorts('college_year', 'section_number', 'section_code', 'student_quantity')
-            ->paginate()
+            ->paginate($this->perPage())
             ->appends(request()->query());
 
         return response()->json($response);

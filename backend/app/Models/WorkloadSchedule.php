@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'workload_type_id',
     'faculty_id',
     'course_id',
+    'course_offering_id',
     'room_id'
 ])]
 #[Table(keyType: 'string', incrementing: false)]
@@ -58,5 +60,35 @@ class WorkloadSchedule extends Model
     public function room(): BelongsTo
     {
         return $this->belongsTo(Room::class);
+    }
+
+    /**
+     * The offering a teaching entry teaches; null for non-teaching entries.
+     */
+    public function courseOffering(): BelongsTo
+    {
+        return $this->belongsTo(CourseOffering::class);
+    }
+
+    /**
+     * Length of the weekly session in whole minutes.
+     */
+    protected function durationMinutes(): Attribute
+    {
+        return Attribute::get(fn (): int => intdiv(
+            max(0, self::secondsOf($this->time_end) - self::secondsOf($this->time_start)),
+            60,
+        ));
+    }
+
+    private static function secondsOf(?string $time): int
+    {
+        if ($time === null || $time === '') {
+            return 0;
+        }
+
+        [$hours, $minutes, $seconds] = array_map('intval', explode(':', $time) + [0, 0, 0]);
+
+        return $hours * 3600 + $minutes * 60 + $seconds;
     }
 }

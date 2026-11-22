@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\Auth\UserController;
 use App\Http\Controllers\Api\V1\BuildingController;
 use App\Http\Controllers\Api\V1\CollegeSectionController;
 use App\Http\Controllers\Api\V1\CourseController;
+use App\Http\Controllers\Api\V1\CourseOfferingController;
 use App\Http\Controllers\Api\V1\GenderController;
 use App\Http\Controllers\Api\V1\ProgramController;
 use App\Http\Controllers\Api\V1\RoomController;
@@ -60,6 +61,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('courses', CourseController::class)->except('update');
     Route::patch('courses/{course}', [CourseController::class, 'update']);
     Route::put('courses/{course}', [CourseController::class, 'replace']);
+    Route::apiResource('course-offerings', CourseOfferingController::class)->except('update');
+    Route::patch('course-offerings/{course_offering}', [CourseOfferingController::class, 'update']);
+    Route::put('course-offerings/{course_offering}', [CourseOfferingController::class, 'replace']);
     Route::apiResource('programs', ProgramController::class)->except('update');
     Route::patch('programs/{program}', [ProgramController::class, 'update']);
     Route::put('programs/{program}', [ProgramController::class, 'replace']);

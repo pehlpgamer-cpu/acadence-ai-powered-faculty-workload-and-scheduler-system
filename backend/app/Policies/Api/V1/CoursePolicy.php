@@ -7,6 +7,7 @@ namespace App\Policies\Api\V1;
 use App\Models\Course;
 use App\Models\User;
 use App\Permissions\V1\Abilities;
+use Illuminate\Auth\Access\Response;
 
 final class CoursePolicy
 {
@@ -35,9 +36,15 @@ final class CoursePolicy
         return $user->can(Abilities::COURSES_REPLACE);
     }
 
-    public function delete(User $user, Course $course): bool
+    public function delete(User $user, Course $course): Response
     {
-        return $user->can(Abilities::COURSES_DELETE);
+        if (! $user->can(Abilities::COURSES_DELETE)) {
+            return Response::deny();
+        }
+
+        return $course->offerings()->exists()
+            ? Response::deny('This course has term offerings. Remove them first.')
+            : Response::allow();
     }
 
     public function restore(User $user, Course $course): bool

@@ -15,6 +15,9 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as AppAboutRouteImport } from './routes/_app/about'
 import { Route as AppBuildingsRouteImport } from './routes/_app/buildings'
+import { Route as AppCoursesRouteImport } from './routes/_app/courses'
+import { Route as AppOfferingsRouteImport } from './routes/_app/offerings'
+import { Route as AppSectionsRouteImport } from './routes/_app/sections'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -45,6 +48,21 @@ const AppBuildingsRoute = AppBuildingsRouteImport.update({
   path: '/buildings',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCoursesRoute = AppCoursesRouteImport.update({
+  id: '/courses',
+  path: '/courses',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppOfferingsRoute = AppOfferingsRouteImport.update({
+  id: '/offerings',
+  path: '/offerings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSectionsRoute = AppSectionsRouteImport.update({
+  id: '/sections',
+  path: '/sections',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -52,6 +70,9 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/about': typeof AppAboutRoute
   '/buildings': typeof AppBuildingsRoute
+  '/courses': typeof AppCoursesRoute
+  '/offerings': typeof AppOfferingsRoute
+  '/sections': typeof AppSectionsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -59,6 +80,9 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/about': typeof AppAboutRoute
   '/buildings': typeof AppBuildingsRoute
+  '/courses': typeof AppCoursesRoute
+  '/offerings': typeof AppOfferingsRoute
+  '/sections': typeof AppSectionsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -68,12 +92,31 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/_app/about': typeof AppAboutRoute
   '/_app/buildings': typeof AppBuildingsRoute
+  '/_app/courses': typeof AppCoursesRoute
+  '/_app/offerings': typeof AppOfferingsRoute
+  '/_app/sections': typeof AppSectionsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/register' | '/about' | '/buildings'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/register'
+    | '/about'
+    | '/buildings'
+    | '/courses'
+    | '/offerings'
+    | '/sections'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/register' | '/about' | '/buildings'
+  to:
+    | '/'
+    | '/login'
+    | '/register'
+    | '/about'
+    | '/buildings'
+    | '/courses'
+    | '/offerings'
+    | '/sections'
   id:
     | '__root__'
     | '/'
@@ -82,6 +125,9 @@ export interface FileRouteTypes {
     | '/register'
     | '/_app/about'
     | '/_app/buildings'
+    | '/_app/courses'
+    | '/_app/offerings'
+    | '/_app/sections'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -135,17 +181,44 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppBuildingsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/courses': {
+      id: '/_app/courses'
+      path: '/courses'
+      fullPath: '/courses'
+      preLoaderRoute: typeof AppCoursesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/offerings': {
+      id: '/_app/offerings'
+      path: '/offerings'
+      fullPath: '/offerings'
+      preLoaderRoute: typeof AppOfferingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/sections': {
+      id: '/_app/sections'
+      path: '/sections'
+      fullPath: '/sections'
+      preLoaderRoute: typeof AppSectionsRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
   AppAboutRoute: typeof AppAboutRoute
   AppBuildingsRoute: typeof AppBuildingsRoute
+  AppCoursesRoute: typeof AppCoursesRoute
+  AppOfferingsRoute: typeof AppOfferingsRoute
+  AppSectionsRoute: typeof AppSectionsRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppAboutRoute: AppAboutRoute,
   AppBuildingsRoute: AppBuildingsRoute,
+  AppCoursesRoute: AppCoursesRoute,
+  AppOfferingsRoute: AppOfferingsRoute,
+  AppSectionsRoute: AppSectionsRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

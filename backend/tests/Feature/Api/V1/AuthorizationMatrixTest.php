@@ -48,6 +48,7 @@ dataset('every index', [
     '/api/v1/room-types',
     '/api/v1/genders',
     '/api/v1/courses',
+    '/api/v1/course-offerings?filter[academic_term_id]='.MATRIX_TERM_ID,
     '/api/v1/college-sections?filter[academic_term_id]='.MATRIX_TERM_ID,
     '/api/v1/workload-types',
     '/api/v1/workload-schedules?filter[academic_term_id]='.MATRIX_TERM_ID,
@@ -61,6 +62,7 @@ dataset('catalog index', [
     '/api/v1/room-types',
     '/api/v1/genders',
     '/api/v1/courses',
+    '/api/v1/course-offerings?filter[academic_term_id]='.MATRIX_TERM_ID,
     '/api/v1/college-sections?filter[academic_term_id]='.MATRIX_TERM_ID,
     '/api/v1/workload-types',
 ]);

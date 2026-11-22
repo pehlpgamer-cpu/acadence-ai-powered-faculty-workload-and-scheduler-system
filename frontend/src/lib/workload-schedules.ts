@@ -8,6 +8,7 @@ export type ScheduleDay = (typeof scheduleDays)[number]
 /** Mirrors WorkloadScheduleResource attributes. */
 export type WorkloadSchedule = {
   id: string
+  academic_term_id: string
   is_on_site: boolean
   /** "HH:MM:SS" */
   time_start: string
@@ -17,7 +18,10 @@ export type WorkloadSchedule = {
   workload_type_id: string
   /** Integer users.id, same type as CurrentUser.id. */
   faculty_id: number
+  /** Derived from the offering by the API. */
   course_id: string | null
+  /** Teaching entries point at the offering they teach. */
+  course_offering_id: string | null
   room_id: string | null
 }
 
@@ -45,7 +49,7 @@ export const workloadScheduleSchema = z
     day: z.enum(scheduleDays, 'Pick a day'),
     workload_type_id: z.uuid('Pick a workload type'),
     faculty_id: z.number('Pick a faculty member').int().positive(),
-    course_id: z.uuid().nullable(),
+    course_offering_id: z.uuid().nullable(),
     room_id: z.uuid().nullable(),
   })
   .refine((v) => withSeconds(v.time_end) > withSeconds(v.time_start), {
@@ -54,11 +58,13 @@ export const workloadScheduleSchema = z
   })
 export type WorkloadScheduleInput = z.output<typeof workloadScheduleSchema>
 
+/** Schedules are always listed for one term. */
 export type WorkloadScheduleFilters = {
+  termId: string
   page: number
   facultyId?: number
   workloadTypeId?: string
-  courseId?: string
+  courseOfferingId?: string
   roomId?: string
 }
 
@@ -78,9 +84,10 @@ export const workloadSchedulesQueryOptions = (filters: WorkloadScheduleFilters) 
           signal,
           params: {
             page: filters.page,
+            'filter[academic_term_id]': filters.termId,
             'filter[faculty_id]': filters.facultyId,
             'filter[workload_type_id]': filters.workloadTypeId,
-            'filter[course_id]': filters.courseId,
+            'filter[course_offering_id]': filters.courseOfferingId,
             'filter[room_id]': filters.roomId,
           },
         })
@@ -89,10 +96,11 @@ export const workloadSchedulesQueryOptions = (filters: WorkloadScheduleFilters) 
   })
 
 export const workloadScheduleApi = {
-  create: (input: WorkloadScheduleInput) => api.post('/workload-schedules', input),
+  create: (termId: string, input: WorkloadScheduleInput) =>
+    api.post('/workload-schedules', { academic_term_id: termId, ...input }),
   update: (id: string, input: Partial<WorkloadScheduleInput>) =>
     api.patch(`/workload-schedules/${id}`, input),
-  replace: (id: string, input: WorkloadScheduleInput) =>
-    api.put(`/workload-schedules/${id}`, input),
+  replace: (id: string, termId: string, input: WorkloadScheduleInput) =>
+    api.put(`/workload-schedules/${id}`, { academic_term_id: termId, ...input }),
   remove: (id: string) => api.delete(`/workload-schedules/${id}`),
 }

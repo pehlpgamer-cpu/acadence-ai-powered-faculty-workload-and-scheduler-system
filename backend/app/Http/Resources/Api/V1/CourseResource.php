@@ -9,8 +9,10 @@ class CourseResource extends JsonApiResource
     public $attributes = [
         'course_code',
         'course_description',
-        'total_hours',
-        'weekly_hours',
+        'lecture_minutes',
+        'laboratory_minutes',
+        'weekly_minutes',
+        'total_minutes',
         'units',
         'semester',
         'college_year',

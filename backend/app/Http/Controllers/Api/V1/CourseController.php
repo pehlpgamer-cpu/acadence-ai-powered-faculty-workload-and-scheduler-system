@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Concerns\ResolvesPerPage;
 use App\Http\Requests\Api\V1\ReplaceCourseRequest;
 use App\Http\Requests\Api\V1\StoreCourseRequest;
 use App\Http\Requests\Api\V1\UpdateCourseRequest;
@@ -9,22 +10,25 @@ use App\Http\Resources\Api\V1\CourseResource;
 use App\Models\Course;
 use Dedoc\Scramble\Attributes\PathParameter;
 use Dedoc\Scramble\Attributes\QueryParameter;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Spatie\QueryBuilder\AllowedFilter;
-use Spatie\QueryBuilder\Enums\FilterOperator;
 use Spatie\QueryBuilder\QueryBuilder;
 
-class CourseController
+final class CourseController
 {
+    use ResolvesPerPage;
+
     /**
      * Display a listing of the resource.
      */
+    #[QueryParameter('filter[search]', type: 'string', example: 'IT 301', description: 'Part of the course code or description')]
     #[QueryParameter('filter[course_code]', type: 'string')]
-    #[QueryParameter('filter[course_description]', type: 'string')]
     #[QueryParameter('filter[semester]', type: 'int')]
     #[QueryParameter('filter[college_year]', type: 'int')]
+    #[QueryParameter('per_page', type: 'int', example: 15, description: 'Rows per page, at most 100')]
     #[QueryParameter('sort', type: 'string', example: 'course_code,-created_at')]
     public function index(): JsonResponse
     {
@@ -32,14 +36,20 @@ class CourseController
 
         $response = QueryBuilder::for(Course::class)
             ->allowedFilters(
-                'course_code',
-                'course_description',
-                AllowedFilter::operator('semester', FilterOperator::DYNAMIC),
-                AllowedFilter::operator('college_year', FilterOperator::DYNAMIC)
+                AllowedFilter::partial('course_code'),
+                AllowedFilter::exact('semester'),
+                AllowedFilter::exact('college_year'),
+                AllowedFilter::callback('search', function (Builder $query, mixed $value): void {
+                    // Spatie splits filter values on commas; rejoin them. whereLike ignores case on every driver.
+                    $like = '%'.trim(is_array($value) ? implode(',', $value) : (string) $value).'%';
+                    $query->where(fn (Builder $inner) => $inner
+                        ->whereLike('course_code', $like)
+                        ->orWhereLike('course_description', $like));
+                }),
             )
             ->defaultSort('course_code')
-            ->allowedSorts('course_code', 'course_description', 'total_hours', 'weekly_hours', 'units', 'semester', 'college_year')
-            ->paginate()
+            ->allowedSorts('course_code', 'course_description', 'lecture_minutes', 'laboratory_minutes', 'total_minutes', 'units', 'semester', 'college_year')
+            ->paginate($this->perPage())
             ->appends(request()->query());
 
         return response()->json($response);

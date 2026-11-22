@@ -18,10 +18,11 @@ class CourseFactory extends Factory
     public function definition(): array
     {
         return [
-            'course_code' => fake()->unique()->bothify('IT ###??'),
+            'course_code' => strtoupper(fake()->unique()->bothify('IT ###??')),
             'course_description' => fake()->words(3, true),
-            'total_hours' => 54,
-            'weekly_hours' => 3,
+            'lecture_minutes' => 180,
+            'laboratory_minutes' => 0,
+            'total_minutes' => 3240,
             'units' => 3,
             'semester' => fake()->randomElement([1, 2]),
             'college_year' => fake()->numberBetween(1, 4),

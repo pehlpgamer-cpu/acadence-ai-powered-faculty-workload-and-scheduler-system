@@ -41,6 +41,13 @@ final class Abilities
     public const PROGRAMS_REPLACE = 'programs.replace';
     public const PROGRAMS_DELETE = 'programs.delete';
 
+    public const COURSE_OFFERINGS_INDEX = 'course-offerings.index';
+    public const COURSE_OFFERINGS_SHOW = 'course-offerings.show';
+    public const COURSE_OFFERINGS_CREATE = 'course-offerings.create';
+    public const COURSE_OFFERINGS_UPDATE = 'course-offerings.update';
+    public const COURSE_OFFERINGS_REPLACE = 'course-offerings.replace';
+    public const COURSE_OFFERINGS_DELETE = 'course-offerings.delete';
+
     public const BUILDINGS_INDEX = 'buildings.index';
     public const BUILDINGS_SHOW = 'buildings.show';
     public const BUILDINGS_CREATE = 'buildings.create';

@@ -17,7 +17,8 @@ export type AcademicTerm = {
 
 type AcademicTermPage = { data: AcademicTerm[] }
 
-const semesterLabels: Record<Semester, string> = {
+/** Shared by terms and the course catalog (3 = summer). */
+export const semesterLabels: Record<Semester, string> = {
   1: '1st Semester',
   2: '2nd Semester',
   3: 'Summer',

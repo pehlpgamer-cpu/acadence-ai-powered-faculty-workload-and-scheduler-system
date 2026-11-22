@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Concerns\ResolvesPerPage;
 use App\Http\Requests\Api\V1\Program\ReplaceProgramRequest;
 use App\Http\Requests\Api\V1\Program\StoreProgramRequest;
 use App\Http\Requests\Api\V1\Program\UpdateProgramRequest;
@@ -19,8 +20,11 @@ use Spatie\QueryBuilder\QueryBuilder;
 
 final class ProgramController
 {
+    use ResolvesPerPage;
+
     #[QueryParameter('filter[code]', type: 'string', example: 'BSIT')]
     #[QueryParameter('filter[name]', type: 'string')]
+    #[QueryParameter('per_page', type: 'int', example: 15, description: 'Rows per page, at most 100')]
     #[QueryParameter('sort', type: 'string', example: 'code')]
     public function index(): JsonResponse
     {
@@ -30,7 +34,7 @@ final class ProgramController
             ->allowedFilters(AllowedFilter::exact('code'), 'name')
             ->defaultSort('code')
             ->allowedSorts('code', 'name')
-            ->paginate()
+            ->paginate($this->perPage())
             ->appends(request()->query());
 
         return response()->json($programs);

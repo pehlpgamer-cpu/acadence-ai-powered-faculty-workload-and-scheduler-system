@@ -123,3 +123,28 @@ test('schedules reference academic terms', function (): void {
         ->and(foreignKeyColumns('workload_schedules'))->toContain('academic_term_id->academic_terms')
         ->and(foreignKeyColumns('college_sections'))->toContain('academic_term_id->academic_terms', 'program_id->programs');
 });
+
+test('courses keep contact time in minutes and offerings link term, course and section', function (): void {
+    expect(Schema::hasColumns('courses', ['lecture_minutes', 'laboratory_minutes', 'total_minutes']))->toBeTrue()
+        ->and(Schema::hasColumn('courses', 'weekly_hours'))->toBeFalse()
+        ->and(foreignKeyColumns('course_offerings'))->toContain(
+            'academic_term_id->academic_terms',
+            'course_id->courses',
+            'college_section_id->college_sections',
+        )
+        ->and(foreignKeyColumns('workload_schedules'))->toContain('course_offering_id->course_offerings');
+});
+
+test('hour-based course data converts to minutes and back', function (): void {
+    $this->artisan('migrate:rollback', ['--step' => stepsSince('2026_11_23_000008_store_course_contact_time_in_minutes')])->assertSuccessful();
+
+    $id = (string) Str::uuid();
+    DB::table('courses')->insert([
+        'id' => $id, 'course_code' => 'IT 101', 'course_description' => 'Intro',
+        'total_hours' => 54, 'weekly_hours' => 3.5, 'units' => 3, 'semester' => 1, 'college_year' => 1,
+    ]);
+
+    $this->artisan('migrate')->assertSuccessful();
+
+    $this->assertDatabaseHas('courses', ['id' => $id, 'lecture_minutes' => 210, 'laboratory_minutes' => 0, 'total_minutes' => 3240]);
+});

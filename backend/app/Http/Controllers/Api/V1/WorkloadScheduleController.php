@@ -27,6 +27,7 @@ class WorkloadScheduleController
     #[QueryParameter('filter[faculty_id]', type: 'int')]
     #[QueryParameter('filter[workload_type_id]', type: 'string')]
     #[QueryParameter('filter[course_id]', type: 'string')]
+    #[QueryParameter('filter[course_offering_id]', type: 'string')]
     #[QueryParameter('filter[room_id]', type: 'string')]
     #[QueryParameter('sort', type: 'string', example: 'faculty_id,-created_at')]
     public function index(IndexWorkloadScheduleRequest $request): JsonResponse
@@ -38,6 +39,7 @@ class WorkloadScheduleController
                 AllowedFilter::exact('faculty_id'),
                 AllowedFilter::exact('workload_type_id'),
                 AllowedFilter::exact('course_id'),
+                AllowedFilter::exact('course_offering_id'),
                 AllowedFilter::exact('room_id'),
             )
             ->defaultSort('faculty_id')
@@ -54,7 +56,7 @@ class WorkloadScheduleController
     public function store(StoreWorkloadScheduleRequest $request): JsonResponse
     {
         $workloadSchedule = DB::transaction(
-            callback: fn () => WorkloadSchedule::query()->create($request->validated()),
+            callback: fn () => WorkloadSchedule::query()->create($request->scheduleAttributes()),
             attempts: 2
         );
 
@@ -79,7 +81,7 @@ class WorkloadScheduleController
     public function update(UpdateWorkloadScheduleRequest $request, WorkloadSchedule $workloadSchedule): JsonResponse
     {
         DB::transaction(
-            callback: fn () => $workloadSchedule->update($request->validated()),
+            callback: fn () => $workloadSchedule->update($request->scheduleAttributes()),
             attempts: 2
         );
 
@@ -94,7 +96,7 @@ class WorkloadScheduleController
     {
         // ReplaceWorkloadScheduleRequest already checks WorkloadSchedulePolicy::replace().
         DB::transaction(
-            callback: fn () => $workloadSchedule->update($request->validated()),
+            callback: fn () => $workloadSchedule->update($request->scheduleAttributes()),
             attempts: 2
         );
 

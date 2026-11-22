@@ -15,6 +15,7 @@ class WorkloadScheduleResource extends JsonApiResource
         'workload_type_id',
         'faculty_id',
         'course_id',
+        'course_offering_id',
         'room_id',
     ];
 

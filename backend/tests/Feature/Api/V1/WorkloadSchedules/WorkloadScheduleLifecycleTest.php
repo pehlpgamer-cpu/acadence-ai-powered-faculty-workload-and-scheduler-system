@@ -34,7 +34,7 @@ function schedulePayload(array $overrides = []): array
         'day' => 'mon',
         'workload_type_id' => test()->workloadType->id,
         'faculty_id' => test()->faculty->id,
-        'course_id' => null,
+        'course_offering_id' => null,
         'room_id' => null,
         ...$overrides,
     ];

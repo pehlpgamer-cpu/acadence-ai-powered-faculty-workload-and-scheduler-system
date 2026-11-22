@@ -1,4 +1,11 @@
-import { Buildings, Info, type Icon } from '@phosphor-icons/react'
+import {
+  Books,
+  Buildings,
+  ChalkboardTeacher,
+  Info,
+  UsersThree,
+  type Icon,
+} from '@phosphor-icons/react'
 import type { LinkProps } from '@tanstack/react-router'
 import { Abilities, type Ability } from '#/lib/auth'
 
@@ -22,6 +29,24 @@ export const navigation: NavGroup[] = [
         to: '/buildings',
         icon: Buildings,
         ability: Abilities.BUILDINGS_INDEX,
+      },
+    ],
+  },
+  {
+    label: 'Academics',
+    items: [
+      { title: 'Courses', to: '/courses', icon: Books, ability: Abilities.COURSES_INDEX },
+      {
+        title: 'Sections',
+        to: '/sections',
+        icon: UsersThree,
+        ability: Abilities.COLLEGE_SECTIONS_INDEX,
+      },
+      {
+        title: 'Offerings',
+        to: '/offerings',
+        icon: ChalkboardTeacher,
+        ability: Abilities.COURSE_OFFERINGS_INDEX,
       },
     ],
   },

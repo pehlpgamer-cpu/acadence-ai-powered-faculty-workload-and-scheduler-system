@@ -3,14 +3,16 @@
 namespace App\Http\Requests\Api\V1;
 
 use App\Models\WorkloadSchedule;
+use App\Http\Concerns\LinksScheduleToOffering;
 use App\Http\Concerns\NormalizesScheduleTimes;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 use Illuminate\Validation\Rule;
 use App\Enums\AcademicTermStatus;
 
 class StoreWorkloadScheduleRequest extends FormRequest
 {
-    use NormalizesScheduleTimes;
+    use LinksScheduleToOffering, NormalizesScheduleTimes;
 
     public function authorize(): bool
     {
@@ -20,6 +22,7 @@ class StoreWorkloadScheduleRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...$this->offeringLinkRules([]),
             // Only active terms accept entries; archived terms are read-only.
             'academic_term_id' => ['required', 'uuid', Rule::exists('academic_terms', 'id')->where('status', AcademicTermStatus::Active->value)->whereNull('deleted_at')],
             'is_on_site' => ['required', 'boolean'],
@@ -28,10 +31,15 @@ class StoreWorkloadScheduleRequest extends FormRequest
             'day' => ['required', 'string', 'in:mon,tue,wed,thu,fri,sat,sun'],
             'workload_type_id' => ['required', 'uuid', 'exists:workload_types,id'],
             'faculty_id' => ['required', 'integer', 'exists:users,id'],
-            'course_id' => ['nullable', 'uuid', 'exists:courses,id'],
             'room_id' => ['nullable', 'uuid', 'exists:rooms,id'],
         ];
     }
+
+    /**
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [$this->offeringMatchesTerm()];
+    }
 }
-
-

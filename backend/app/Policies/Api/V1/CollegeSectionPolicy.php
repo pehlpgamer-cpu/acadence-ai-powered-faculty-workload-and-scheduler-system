@@ -38,7 +38,15 @@ final class CollegeSectionPolicy
 
     public function delete(User $user, CollegeSection $collegeSection): Response
     {
-        return $this->editable($user, $collegeSection, Abilities::COLLEGE_SECTIONS_DELETE);
+        $editable = $this->editable($user, $collegeSection, Abilities::COLLEGE_SECTIONS_DELETE);
+
+        if ($editable->denied()) {
+            return $editable;
+        }
+
+        return $collegeSection->offerings()->exists()
+            ? Response::deny('This section has course offerings. Remove them first.')
+            : Response::allow();
     }
 
     public function restore(User $user, CollegeSection $collegeSection): bool

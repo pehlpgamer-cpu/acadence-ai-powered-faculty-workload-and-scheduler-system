@@ -4,6 +4,7 @@ namespace App\Http\Requests\Api\V1;
 
 
 use App\Models\WorkloadSchedule;
+use App\Http\Concerns\LinksScheduleToOffering;
 use App\Http\Concerns\NormalizesScheduleTimes;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Support\Facades\Gate;
@@ -13,7 +14,7 @@ use App\Enums\AcademicTermStatus;
 use Illuminate\Validation\Validator;
 class UpdateWorkloadScheduleRequest extends FormRequest
 {
-    use NormalizesScheduleTimes;
+    use LinksScheduleToOffering, NormalizesScheduleTimes;
 
     public function authorize(): Response|bool
     {
@@ -28,6 +29,7 @@ class UpdateWorkloadScheduleRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...$this->offeringLinkRules(['sometimes']),
             // Only active terms accept entries; archived terms are read-only.
             'academic_term_id' => ['sometimes', 'required', 'uuid', Rule::exists('academic_terms', 'id')->where('status', AcademicTermStatus::Active->value)->whereNull('deleted_at')],
             'is_on_site' => ['sometimes', 'required', 'boolean'],
@@ -36,7 +38,6 @@ class UpdateWorkloadScheduleRequest extends FormRequest
             'day' => ['sometimes', 'required', 'string', 'in:mon,tue,wed,thu,fri,sat,sun'],
             'workload_type_id' => ['sometimes', 'required', 'uuid', 'exists:workload_types,id'],
             'faculty_id' => ['sometimes', 'required', 'integer', 'exists:users,id'],
-            'course_id' => ['sometimes', 'nullable', 'uuid', 'exists:courses,id'],
             'room_id' => ['sometimes', 'nullable', 'uuid', 'exists:rooms,id'],
         ];
     }
@@ -49,6 +50,7 @@ class UpdateWorkloadScheduleRequest extends FormRequest
     public function after(): array
     {
         return [
+            $this->offeringMatchesTerm(),
             function (Validator $validator): void {
                 if ($validator->errors()->hasAny(['time_start', 'time_end'])) {
                     return;
