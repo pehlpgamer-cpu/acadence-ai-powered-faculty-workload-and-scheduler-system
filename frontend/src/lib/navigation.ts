@@ -36,6 +36,7 @@ export const navigation: NavGroup[] = [
     label: 'Academics',
     items: [
       { title: 'Courses', to: '/courses', icon: Books, ability: Abilities.COURSES_INDEX },
+      { title: 'Faculty Designations', to: '/faculty-designations', icon: UsersThree },
       {
         title: 'Sections',
         to: '/sections',

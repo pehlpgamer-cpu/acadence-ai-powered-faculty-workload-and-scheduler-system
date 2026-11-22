@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Const\RoleRecords;
+use App\Http\Requests\Api\V1\AssignFacultyDesignationRequest;
+use App\Http\Requests\Api\V1\SaveFacultyDesignationRequest;
+use App\Models\AcademicTerm;
+use App\Models\FacultyDesignation;
+use App\Models\User;
+use App\Models\WorkloadSchedule;
+use App\Permissions\V1\Abilities;
+use Dedoc\Scramble\Attributes\QueryParameter;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+
+final class FacultyDesignationController
+{
+    public function index(): JsonResponse
+    {
+        abort_unless(Gate::any([
+            Abilities::FACULTY_DESIGNATIONS_INDEX,
+            Abilities::FACULTY_DESIGNATIONS_MANAGE,
+            Abilities::FACULTY_DESIGNATIONS_ASSIGN,
+        ]), 403);
+
+        return response()->json(FacultyDesignation::query()->orderBy('name')->get(['id', 'name']));
+    }
+
+    public function store(SaveFacultyDesignationRequest $request): JsonResponse
+    {
+        return response()->json(FacultyDesignation::query()->create($request->validated()), 201);
+    }
+
+    public function update(SaveFacultyDesignationRequest $request, FacultyDesignation $facultyDesignation): JsonResponse
+    {
+        $facultyDesignation->update($request->validated());
+
+        return response()->json($facultyDesignation);
+    }
+
+    public function destroy(FacultyDesignation $facultyDesignation): JsonResponse
+    {
+        Gate::authorize(Abilities::FACULTY_DESIGNATIONS_MANAGE);
+        $facultyDesignation->delete();
+
+        return response()->json(null, 204);
+    }
+
+    #[QueryParameter('page', type: 'int')]
+    public function faculty(AcademicTerm $academicTerm): JsonResponse
+    {
+        Gate::authorize(Abilities::FACULTY_DESIGNATIONS_ASSIGN);
+
+        return response()->json(User::role(RoleRecords::ROLES['professor']['name'])
+            ->leftJoin('faculty_designation_assignments as assignment', function ($join) use ($academicTerm) {
+                $join->on('assignment.faculty_id', '=', 'users.id')
+                    ->where('assignment.academic_term_id', $academicTerm->id);
+            })
+            ->orderBy('users.name')->orderBy('users.id')
+            ->paginate(20, ['users.id', 'users.name', 'assignment.faculty_designation_id', 'assignment.designation_name']));
+    }
+
+    public function show(AcademicTerm $academicTerm, User $user): JsonResponse
+    {
+        abort_unless(Gate::allows('view', $user)
+            || (Gate::allows(Abilities::FACULTY_DESIGNATIONS_ASSIGN)
+                && $user->hasRole(RoleRecords::ROLES['professor']['name'])), 403);
+
+        $assignment = DB::table('faculty_designation_assignments')
+            ->where('academic_term_id', $academicTerm->id)->where('faculty_id', $user->id)
+            ->first(['faculty_designation_id', 'designation_name']);
+
+        $schedules = WorkloadSchedule::query()->where('academic_term_id', $academicTerm->id)
+            ->where('faculty_id', $user->id);
+
+        return response()->json([
+            'id' => $user->id,
+            'name' => $user->name,
+            'designation' => $assignment,
+            'workload_policy_status' => 'workload policy not configured',
+            'scheduled_sessions' => Gate::allows('viewAny', WorkloadSchedule::class)
+                || (request()->user()->is($user) && request()->user()->can(Abilities::WORKLOAD_SCHEDULES_OWNER_SHOW))
+                ? $schedules->count() : null,
+        ]);
+    }
+
+    public function assign(AssignFacultyDesignationRequest $request, AcademicTerm $academicTerm, User $user): JsonResponse
+    {
+        abort_unless($user->hasRole(RoleRecords::ROLES['professor']['name']), 404);
+
+        DB::transaction(function () use ($request, $academicTerm, $user): void {
+            $term = AcademicTerm::query()->lockForUpdate()->findOrFail($academicTerm->id);
+            if ($term->isArchived()) {
+                throw ValidationException::withMessages(['academic_term_id' => 'This academic term is archived.']);
+            }
+
+            $designation = FacultyDesignation::query()->lockForUpdate()->findOrFail($request->validated('faculty_designation_id'));
+            DB::table('faculty_designation_assignments')->upsert([[
+                'faculty_id' => $user->id,
+                'academic_term_id' => $term->id,
+                'faculty_designation_id' => $designation->id,
+                'designation_name' => $designation->name,
+            ]], ['faculty_id', 'academic_term_id'], ['faculty_designation_id', 'designation_name']);
+        }, 2);
+
+        return response()->json(null, 204);
+    }
+}

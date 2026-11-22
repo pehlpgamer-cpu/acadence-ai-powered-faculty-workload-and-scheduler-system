@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\CollegeSectionController;
 use App\Http\Controllers\Api\V1\CourseController;
 use App\Http\Controllers\Api\V1\CourseOfferingController;
 use App\Http\Controllers\Api\V1\GenderController;
+use App\Http\Controllers\Api\V1\FacultyDesignationController;
 use App\Http\Controllers\Api\V1\ProgramController;
 use App\Http\Controllers\Api\V1\RoomController;
 use App\Http\Controllers\Api\V1\RoomTypeController;
@@ -29,6 +30,11 @@ Route::prefix('auth')->group(function () {
 // Protected routes: auth:sanctum only authenticates (401). Policies authorize (403)
 // through Form Requests for POST/PATCH/PUT and Gate::authorize() for GET/DELETE.
 Route::middleware('auth:sanctum')->group(function () {
+    Route::apiResource('faculty-designations', FacultyDesignationController::class)->except('show');
+    Route::get('academic-terms/{academic_term}/faculty', [FacultyDesignationController::class, 'faculty']);
+    Route::get('academic-terms/{academic_term}/faculty/{user}', [FacultyDesignationController::class, 'show']);
+    Route::put('academic-terms/{academic_term}/faculty/{user}/designation', [FacultyDesignationController::class, 'assign']);
+
     Route::prefix('auth')->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
         Route::get('me', [AuthController::class, 'me']);

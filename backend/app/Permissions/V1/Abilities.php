@@ -16,6 +16,9 @@ use ReflectionClass;
 final class Abilities
 {
     public const USERS_INDEX = 'users.index';
+    public const FACULTY_DESIGNATIONS_INDEX = 'faculty-designations.index';
+    public const FACULTY_DESIGNATIONS_MANAGE = 'faculty-designations.manage';
+    public const FACULTY_DESIGNATIONS_ASSIGN = 'faculty-designations.assign';
     public const USERS_SHOW = 'users.show';
     public const USERS_CREATE = 'users.create';
     public const USERS_UPDATE = 'users.update';

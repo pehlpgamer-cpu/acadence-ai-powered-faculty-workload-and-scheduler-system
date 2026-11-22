@@ -16,6 +16,7 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as AppAboutRouteImport } from './routes/_app/about'
 import { Route as AppBuildingsRouteImport } from './routes/_app/buildings'
 import { Route as AppCoursesRouteImport } from './routes/_app/courses'
+import { Route as AppFacultyDesignationsRouteImport } from './routes/_app/faculty-designations'
 import { Route as AppOfferingsRouteImport } from './routes/_app/offerings'
 import { Route as AppSectionsRouteImport } from './routes/_app/sections'
 
@@ -53,6 +54,11 @@ const AppCoursesRoute = AppCoursesRouteImport.update({
   path: '/courses',
   getParentRoute: () => AppRoute,
 } as any)
+const AppFacultyDesignationsRoute = AppFacultyDesignationsRouteImport.update({
+  id: '/faculty-designations',
+  path: '/faculty-designations',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppOfferingsRoute = AppOfferingsRouteImport.update({
   id: '/offerings',
   path: '/offerings',
@@ -71,6 +77,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AppAboutRoute
   '/buildings': typeof AppBuildingsRoute
   '/courses': typeof AppCoursesRoute
+  '/faculty-designations': typeof AppFacultyDesignationsRoute
   '/offerings': typeof AppOfferingsRoute
   '/sections': typeof AppSectionsRoute
 }
@@ -81,6 +88,7 @@ export interface FileRoutesByTo {
   '/about': typeof AppAboutRoute
   '/buildings': typeof AppBuildingsRoute
   '/courses': typeof AppCoursesRoute
+  '/faculty-designations': typeof AppFacultyDesignationsRoute
   '/offerings': typeof AppOfferingsRoute
   '/sections': typeof AppSectionsRoute
 }
@@ -93,6 +101,7 @@ export interface FileRoutesById {
   '/_app/about': typeof AppAboutRoute
   '/_app/buildings': typeof AppBuildingsRoute
   '/_app/courses': typeof AppCoursesRoute
+  '/_app/faculty-designations': typeof AppFacultyDesignationsRoute
   '/_app/offerings': typeof AppOfferingsRoute
   '/_app/sections': typeof AppSectionsRoute
 }
@@ -105,6 +114,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/buildings'
     | '/courses'
+    | '/faculty-designations'
     | '/offerings'
     | '/sections'
   fileRoutesByTo: FileRoutesByTo
@@ -115,6 +125,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/buildings'
     | '/courses'
+    | '/faculty-designations'
     | '/offerings'
     | '/sections'
   id:
@@ -126,6 +137,7 @@ export interface FileRouteTypes {
     | '/_app/about'
     | '/_app/buildings'
     | '/_app/courses'
+    | '/_app/faculty-designations'
     | '/_app/offerings'
     | '/_app/sections'
   fileRoutesById: FileRoutesById
@@ -188,6 +200,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCoursesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/faculty-designations': {
+      id: '/_app/faculty-designations'
+      path: '/faculty-designations'
+      fullPath: '/faculty-designations'
+      preLoaderRoute: typeof AppFacultyDesignationsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/offerings': {
       id: '/_app/offerings'
       path: '/offerings'
@@ -209,6 +228,7 @@ interface AppRouteChildren {
   AppAboutRoute: typeof AppAboutRoute
   AppBuildingsRoute: typeof AppBuildingsRoute
   AppCoursesRoute: typeof AppCoursesRoute
+  AppFacultyDesignationsRoute: typeof AppFacultyDesignationsRoute
   AppOfferingsRoute: typeof AppOfferingsRoute
   AppSectionsRoute: typeof AppSectionsRoute
 }
@@ -217,6 +237,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAboutRoute: AppAboutRoute,
   AppBuildingsRoute: AppBuildingsRoute,
   AppCoursesRoute: AppCoursesRoute,
+  AppFacultyDesignationsRoute: AppFacultyDesignationsRoute,
   AppOfferingsRoute: AppOfferingsRoute,
   AppSectionsRoute: AppSectionsRoute,
 }
