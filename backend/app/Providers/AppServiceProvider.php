@@ -39,7 +39,16 @@ use App\Services\AuditLog;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Events\DiagnosingHealth;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Queue\Events\QueueBusy;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Support\ServiceProvider;
@@ -83,10 +92,56 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(WorkloadType::class, WorkloadTypePolicy::class);
 
         $this->configureRateLimiting();
+        $this->configureRuntimeSafety();
+        $this->monitorBackgroundJobs();
 
         // Reset links open the SPA, which posts the token back to /api/v1/auth/reset-password.
         ResetPassword::createUrlUsing(fn (User $user, string $token): string => rtrim((string) config('app.frontend_url'), '/')
             .'/reset-password?'.http_build_query(['token' => $token, 'email' => $user->getEmailForPasswordReset()]));
+    }
+
+    /**
+     * Outside production, report N+1 queries (lazy loading) in the log instead of hiding them;
+     * in production, generate https URLs. /up also checks the database, not just PHP.
+     */
+    private function configureRuntimeSafety(): void
+    {
+        Model::preventLazyLoading(! $this->app->isProduction());
+        Model::handleLazyLoadingViolationUsing(function (Model $model, string $relation): void {
+            Log::warning('Lazy loading detected (possible N+1 query).', ['model' => $model::class, 'relation' => $relation]);
+        });
+
+        URL::forceHttps($this->app->isProduction());
+
+        Event::listen(DiagnosingHealth::class, function (): void {
+            DB::connection()->getPdo();
+        });
+    }
+
+    /**
+     * Failed jobs are logged and audited (the job row itself stays in failed_jobs for retry);
+     * a long queue is logged so a stuck or missing worker is noticed.
+     */
+    private function monitorBackgroundJobs(): void
+    {
+        Queue::failing(function (JobFailed $event): void {
+            $details = [
+                'job' => $event->job->resolveName(),
+                'connection' => $event->connectionName,
+                'queue' => $event->job->getQueue(),
+                'error' => mb_substr($event->exception->getMessage(), 0, 500),
+            ];
+            Log::error('Queue job failed.', $details);
+            AuditLog::record('queue.job_failed', 'job', $event->job->getJobId(), context: $details);
+        });
+
+        Event::listen(QueueBusy::class, function (QueueBusy $event): void {
+            Log::warning('Queue is backing up; check the queue worker.', [
+                'connection' => $event->connection,
+                'queue' => $event->queue,
+                'size' => $event->size,
+            ]);
+        });
     }
 
     /**

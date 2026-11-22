@@ -10,6 +10,8 @@ use App\Exports\Timetable\TimetableActivity;
 use App\Exports\Timetable\TimetableWorkbook;
 use App\Models\AcademicTerm;
 use App\Models\CollegeSection;
+use App\Models\User;
+use App\Services\ScheduleVersions;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
@@ -68,6 +70,25 @@ final class CompleteScheduleExport
         ]);
 
         return $workbook;
+    }
+
+    /**
+     * Loads everything for one term and version, then builds the workbook. Used by the
+     * download endpoint and by the queued export job alike.
+     */
+    public function fromVersion(AcademicTerm $term, object $version, CarbonInterface $exportedAt): TimetableWorkbook
+    {
+        $contents = ScheduleVersions::contents($term->id, $version);
+        $ids = $this->facultyIds($contents);
+
+        return $this->build(
+            $term,
+            $version,
+            $contents,
+            $this->sections->sectionsOf($term),
+            User::query()->whereKey($ids)->pluck('name', 'id')->all(),
+            $exportedAt,
+        );
     }
 
     public function filename(AcademicTerm $term, object $version): string

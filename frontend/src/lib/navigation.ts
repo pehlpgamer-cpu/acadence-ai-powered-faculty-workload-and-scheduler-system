@@ -1,5 +1,6 @@
 import {
   Books,
+  SquaresFour,
   ShieldCheck,
   FileXls,
   Buildings,
@@ -23,6 +24,10 @@ export type NavGroup = { label: string; items: NavItem[] }
 
 /** Single source for the side nav. Add new pages here. */
 export const navigation: NavGroup[] = [
+  {
+    label: 'Overview',
+    items: [{ title: 'Dashboard', to: '/dashboard', icon: SquaresFour }],
+  },
   {
     label: 'Campus',
     items: [

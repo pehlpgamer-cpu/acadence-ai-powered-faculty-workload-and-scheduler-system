@@ -65,6 +65,17 @@ final class ScheduleVersions
     }
 
     /**
+     * forExport() or a 422 that says what to pick.
+     */
+    public static function forExportOrFail(string $termId, ?int $versionId, bool $allowDrafts): object
+    {
+        return self::forExport($termId, $versionId, $allowDrafts)
+            ?? throw ValidationException::withMessages(['version' => $versionId === null
+                ? 'This term has no published schedule yet.'
+                : 'Pick a schedule version of this term.']);
+    }
+
+    /**
      * A version's entries and faculty workloads as plain arrays: the frozen snapshot of a
      * published or archived version, or the live (unvalidated) data of a draft.
      *

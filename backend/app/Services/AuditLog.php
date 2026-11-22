@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\AcademicTerm;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -49,6 +50,20 @@ final class AuditLog
             'ip_address' => $request?->ip(),
             'created_at' => now(),
         ]);
+    }
+
+    /**
+     * Who exported which version of which term, and what scope.
+     *
+     * @param  array<string, mixed>  $scope
+     */
+    public static function export(string $action, AcademicTerm $term, object $version, array $scope = []): void
+    {
+        self::record($action, 'schedule_version', $version->id, context: [
+            'version' => $version->version,
+            'status' => $version->status,
+            ...$scope,
+        ], termId: $term->id);
     }
 
     /**

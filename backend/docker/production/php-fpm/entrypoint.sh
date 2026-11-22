@@ -1,27 +1,31 @@
 #!/bin/sh
-
+# One image, three roles (CONTAINER_ROLE): app (php-fpm), worker (queue), scheduler.
+# Only the app container migrates, so workers never race the schema.
 set -e
 
-echo "Initializing Laravel container..."
+ROLE="${CONTAINER_ROLE:-app}"
+echo "Initializing Laravel container (${ROLE})..."
 
-# Initialize storage if the persistent volume is empty.
-if [ ! "$(ls -A /var/www/storage)" ]; then
-    echo "Initializing storage directory..."
-
-    cp -R /var/www/storage-init/. /var/www/storage
-    chown -R www-data:www-data /var/www/storage
+if [ "${APP_DEBUG:-false}" = "true" ] && [ "${APP_ENV:-production}" = "production" ]; then
+    echo "Refusing to start: APP_DEBUG must be false in production." >&2
+    exit 1
 fi
 
-rm -rf /var/www/storage-init
+# Initialize storage if the persistent volume is empty.
+if [ -d /var/www/storage-init ] && [ ! "$(ls -A /var/www/storage)" ]; then
+    echo "Initializing storage directory..."
+    cp -R /var/www/storage-init/. /var/www/storage
+fi
 
-echo "Running database migrations..."
-php artisan migrate --force
+if [ "${ROLE}" = "app" ]; then
+    echo "Running database migrations..."
+    php artisan migrate --force
+fi
 
-echo "Caching Laravel configuration..."
+echo "Caching configuration, routes and events..."
 php artisan config:cache
-
-echo "Caching Laravel routes..."
 php artisan route:cache
+php artisan event:cache
 
-echo "Starting PHP-FPM..."
+echo "Starting: $*"
 exec "$@"

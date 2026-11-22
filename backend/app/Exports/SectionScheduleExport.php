@@ -72,6 +72,29 @@ final class SectionScheduleExport
         return implode(' · ', array_filter([$section->program?->name, "{$section->student_quantity} students"]));
     }
 
+    /**
+     * Sections of the term ordered program, year, section code; the filters narrow together.
+     *
+     * @param  list<string>|null  $ids
+     * @return Collection<int, CollegeSection>
+     */
+    public function sectionsOf(AcademicTerm $term, ?array $ids = null, ?string $program = null, ?int $year = null): Collection
+    {
+        return CollegeSection::query()
+            ->with('program')
+            ->where('academic_term_id', $term->id)
+            ->when($ids !== null, fn ($query) => $query->whereKey($ids))
+            ->when($program !== null, fn ($query) => $query->where('program_id', $program))
+            ->when($year !== null, fn ($query) => $query->where('college_year', $year))
+            ->get()
+            ->sortBy([
+                fn (CollegeSection $a, CollegeSection $b): int => ($a->program?->code ?? '') <=> ($b->program?->code ?? ''),
+                fn (CollegeSection $a, CollegeSection $b): int => $a->college_year <=> $b->college_year,
+                fn (CollegeSection $a, CollegeSection $b): int => strnatcmp((string) ($a->section_code ?? $a->section_number), (string) ($b->section_code ?? $b->section_number)),
+            ])
+            ->values();
+    }
+
     public function filename(AcademicTerm $term, object $version): string
     {
         return $this->versionFilename('section timetables', $term, $version);

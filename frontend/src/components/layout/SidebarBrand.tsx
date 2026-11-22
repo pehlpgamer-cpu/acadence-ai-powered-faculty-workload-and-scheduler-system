@@ -10,7 +10,7 @@ export function SidebarBrand() {
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <SidebarMenuButton size="lg" tooltip="Acadence" render={<Link to="/buildings" />}>
+        <SidebarMenuButton size="lg" tooltip="Acadence" render={<Link to="/dashboard" />}>
           <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
             <Buildings weight="duotone" className="size-4" />
           </div>

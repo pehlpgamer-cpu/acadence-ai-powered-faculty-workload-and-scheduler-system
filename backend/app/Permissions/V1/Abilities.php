@@ -31,6 +31,7 @@ final class Abilities
     public const SCHEDULE_EXPORTS_SECTIONS = 'schedule-exports.sections';
     public const SCHEDULE_EXPORTS_COMPLETE = 'schedule-exports.complete';
     public const AUDIT_LOGS_INDEX = 'audit-logs.index';
+    public const DASHBOARD_SHOW = 'dashboard.show';
     public const USERS_SHOW = 'users.show';
     public const USERS_CREATE = 'users.create';
     public const USERS_UPDATE = 'users.update';

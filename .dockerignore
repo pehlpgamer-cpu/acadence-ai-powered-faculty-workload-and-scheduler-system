@@ -1,0 +1,11 @@
+# Build context for the production web image (repo root): only the SPA source and nginx config are needed.
+**/node_modules
+**/.env
+**/.env.*
+.git
+.fallow
+docs
+frontend/dist
+backend/vendor
+backend/storage
+backend/docker/production/certs

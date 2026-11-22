@@ -1,42 +1,21 @@
-# docker/nginx/Dockerfile
-# Stage 1: Build assets
-FROM debian AS builder
+# Production web image: builds the React SPA and serves it, proxying /api to php-fpm.
+# Build context is the repository root (see compose.prod.yaml), so frontend/ is reachable.
 
-# Install Node.js and build tools
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
-    nodejs \
-    npm \
-    && apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+# Stage 1: build the SPA
+FROM node:24-alpine AS frontend
+WORKDIR /app
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+# Same-origin API by default; override with --build-arg for a separate API host.
+ARG VITE_API_URL=/api/v1
+ENV VITE_API_URL=${VITE_API_URL}
+RUN npm run build
 
-# Set working directory
-WORKDIR /var/www
-
-# Copy Laravel application code
-COPY . /var/www
-
-# Install Node.js dependencies and build assets
-RUN npm install && npm run build
-
-# Stage 2: Nginx production image
-FROM nginx:alpine
-
-# Copy custom Nginx configuration
-# -----------------------------------------------------------
-# Replace the default Nginx configuration with our custom one
-# that is optimized for serving a Laravel application.
-# -----------------------------------------------------------
-COPY ./docker/production/nginx/nginx.conf /etc/nginx/nginx.conf
-
-# Copy Laravel's public assets from the builder stage
-# -----------------------------------------------------------
-# We only need the 'public' directory from our Laravel app.
-# -----------------------------------------------------------
-COPY --from=builder /var/www/public /var/www/public
-
-# Set the working directory to the public folder
-WORKDIR /var/www/public
-
-# Expose port 80 and start Nginx
-EXPOSE 80
+# Stage 2: nginx
+FROM nginx:1.29-alpine
+COPY backend/docker/production/nginx/nginx.conf /etc/nginx/nginx.conf
+COPY --from=frontend /app/dist /var/www/frontend
+RUN mkdir -p /var/www/certbot /etc/nginx/certs
+EXPOSE 80 443
 CMD ["nginx", "-g", "daemon off;"]

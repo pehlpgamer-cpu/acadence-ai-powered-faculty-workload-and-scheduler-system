@@ -14,7 +14,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libcurl4-openssl-dev \
     libicu-dev \
     libzip-dev \
+    libpng-dev \
+    libjpeg62-turbo-dev \
+    libfreetype-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j$(nproc) \
+    gd \
     pdo_mysql \
     pdo_pgsql \
     pgsql \
@@ -58,6 +63,9 @@ FROM php:8.5-fpm AS production
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     libicu-dev \
+    libpng-dev \
+    libjpeg62-turbo-dev \
+    libfreetype-dev \
     libzip-dev \
     libfcgi-bin \
     procps \

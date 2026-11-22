@@ -57,6 +57,27 @@ export const termFacultyQueryOptions = (termId: string, page: number) =>
     placeholderData: keepPreviousData,
   })
 
+export type ExportRunStatus = 'queued' | 'running' | 'completed' | 'failed'
+
+/** Row from ExportRunController@show. */
+export type ExportRun = {
+  id: string
+  scope: 'complete'
+  status: ExportRunStatus
+  filename: string | null
+  error: string | null
+}
+
+const finished = (status?: ExportRunStatus) => status === 'completed' || status === 'failed'
+
+/** Polls every 2 s until the run completes or fails. */
+export const exportRunQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: ['export-runs', id],
+    queryFn: async () => (await api.get<ExportRun>(`/export-runs/${id}`)).data,
+    refetchInterval: (query) => (finished(query.state.data?.status) ? false : 2000),
+  })
+
 export const scheduleExportApi = {
   faculty: (termId: string, { version, facultyIds }: FacultyExportInput) =>
     downloadFile(
@@ -70,8 +91,11 @@ export const scheduleExportApi = {
       { version, section_ids: sectionIds, program_id: programId, college_year: collegeYear },
       'section-timetables.xlsx',
     ),
-  complete: (termId: string, version?: number) =>
-    downloadFile(`/academic-terms/${termId}/exports/complete`, { version }, 'complete-workload-schedule.xlsx'),
+  /** The complete workbook is built by the queue; this returns the run to poll. */
+  queueComplete: async (termId: string, version?: number) =>
+    (await api.post<{ id: string; status: ExportRunStatus }>(`/academic-terms/${termId}/export-runs`, { scope: 'complete', version })).data,
+  downloadRun: (run: ExportRun) =>
+    downloadFile(`/export-runs/${run.id}/download`, {}, run.filename ?? 'export.xlsx'),
 }
 
 /** Export errors are about the request as a whole, so show the server's first message. */

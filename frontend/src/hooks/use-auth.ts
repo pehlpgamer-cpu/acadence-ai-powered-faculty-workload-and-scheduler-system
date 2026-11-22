@@ -24,7 +24,7 @@ export function useAuthenticate(mode: 'login' | 'register') {
     onSuccess: async ({ access_token }) => {
       setToken(access_token)
       client.removeQueries({ queryKey: meQueryOptions().queryKey })
-      await navigate({ to: '/buildings' })
+      await navigate({ to: '/dashboard' })
     },
   })
 }

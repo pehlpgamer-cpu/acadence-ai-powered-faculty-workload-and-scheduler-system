@@ -22,6 +22,7 @@ export const Abilities = {
   SCHEDULE_EXPORTS_SECTIONS: 'schedule-exports.sections',
   SCHEDULE_EXPORTS_COMPLETE: 'schedule-exports.complete',
   AUDIT_LOGS_INDEX: 'audit-logs.index',
+  DASHBOARD_SHOW: 'dashboard.show',
   WORKLOAD_SCHEDULES_OWNER_INDEX: 'workload-schedules.owner.index',
   WORKLOAD_SCHEDULES_INDEX: 'workload-schedules.index',
   WORKLOAD_SCHEDULES_CREATE: 'workload-schedules.create',
@@ -144,5 +145,5 @@ export async function requireAuth(queryClient: QueryClient) {
 
 /** Route guard for login/register pages. */
 export function requireGuest() {
-  if (getToken()) throw redirect({ to: '/buildings' })
+  if (getToken()) throw redirect({ to: '/dashboard' })
 }

@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
+  exportRunQueryOptions,
   exportVersionsQueryOptions,
   scheduleExportApi,
   termFacultyQueryOptions,
+  type ExportRun,
   type FacultyExportInput,
   type SectionExportInput,
 } from '#/lib/schedule-exports'
@@ -27,8 +30,15 @@ export function useSectionExport(termId: string) {
   })
 }
 
+/** Queue the complete workbook, then follow the run until it can be downloaded. */
 export function useCompleteExport(termId: string) {
-  return useMutation({
-    mutationFn: (version?: number) => scheduleExportApi.complete(termId, version),
+  const [runId, setRunId] = useState<string>()
+  const queue = useMutation({
+    mutationFn: (version?: number) => scheduleExportApi.queueComplete(termId, version),
+    onSuccess: ({ id }) => setRunId(id),
   })
+  const run = useQuery({ ...exportRunQueryOptions(runId ?? ''), enabled: runId !== undefined })
+  const download = useMutation({ mutationFn: (current: ExportRun) => scheduleExportApi.downloadRun(current) })
+
+  return { queue, run, download }
 }
