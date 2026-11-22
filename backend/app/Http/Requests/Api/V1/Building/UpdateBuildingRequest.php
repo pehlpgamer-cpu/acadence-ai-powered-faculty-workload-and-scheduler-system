@@ -13,7 +13,10 @@ class UpdateBuildingRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->can('update', $this->route('building')) ?? false;
+        $building = $this->route('building');
+
+        return $building instanceof Building
+            && ($this->user()?->can('update', $building) ?? false);
     }
 
     /**

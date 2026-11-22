@@ -6,12 +6,12 @@ use App\Enums\ApiVersion;
 use App\Enums\Endpoint;
 use App\Models\User;
 use App\Utils\Api;
-use Database\Seeders\RoleSeeder;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Support\Facades\Auth;
 
 use function Pest\Laravel\seed;
 
-beforeEach(fn () => seed(RoleSeeder::class));
+beforeEach(fn () => seed(RolePermissionSeeder::class));
 
 test('logout requires authentication', function () {
     $this->postJson(Api::uriPath(ApiVersion::V1, Endpoint::Auth, '/logout'))

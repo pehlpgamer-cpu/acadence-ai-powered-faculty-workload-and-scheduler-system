@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api\V1;
 
 use Illuminate\Contracts\Validation\ValidationRule;
+use App\Models\CourseRoom;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreCourseRoomRequest extends FormRequest
@@ -12,7 +13,7 @@ class StoreCourseRoomRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return false;
+        return $this->user()?->can('create', CourseRoom::class) ?? false;
     }
 
     /**

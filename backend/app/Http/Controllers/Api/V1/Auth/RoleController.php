@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Auth;
 
+use App\Http\Requests\Api\V1\ReplaceRoleRequest;
 use App\Http\Requests\Api\V1\StoreRoleRequest;
 use App\Http\Requests\Api\V1\UpdateRoleRequest;
 use App\Http\Resources\Api\V1\RoleResource;
@@ -10,6 +11,7 @@ use Dedoc\Scramble\Attributes\PathParameter;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Spatie\QueryBuilder\QueryBuilder;
 
 class RoleController
@@ -21,6 +23,8 @@ class RoleController
     #[QueryParameter('sort', type: 'string', example: 'name,-created_at')]
     public function index(): JsonResponse
     {
+        Gate::authorize('viewAny', Role::class);
+
         $response = QueryBuilder::for(Role::class)
             ->allowedFilters(
                 'name'
@@ -57,6 +61,8 @@ class RoleController
     #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
     public function show(Role $role): JsonResponse
     {
+        Gate::authorize('view', $role);
+
         return response()->json(RoleResource::make($role));
     }
 
@@ -77,11 +83,28 @@ class RoleController
     }
 
     /**
+     * Fully replace the specified resource in storage.
+     */
+    #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
+    public function replace(ReplaceRoleRequest $request, Role $role): JsonResponse
+    {
+        // ReplaceRoleRequest already checks RolePolicy::replace().
+        DB::transaction(
+            callback: fn () => $role->update($request->validated()),
+            attempts: 2
+        );
+
+        return response()->json(RoleResource::make($role->refresh()));
+    }
+
+    /**
      * Remove the specified resource from storage.
      */
     #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
     public function destroy(Role $role): JsonResponse
     {
+        Gate::authorize('delete', $role);
+
         $isSuccessful = DB::transaction(
             callback: function () use ($role) {
                 return $role->delete();

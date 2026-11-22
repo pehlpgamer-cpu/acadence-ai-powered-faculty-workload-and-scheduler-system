@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Models\Course;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -9,7 +10,10 @@ class UpdateCourseRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        $course = $this->route('course');
+
+        return $course instanceof Course
+            && ($this->user()?->can('update', $course) ?? false);
     }
 
     public function rules(): array

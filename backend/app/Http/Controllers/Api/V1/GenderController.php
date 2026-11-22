@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Requests\Api\V1\ReplaceGenderRequest;
 use App\Http\Requests\Api\V1\StoreGenderRequest;
 use App\Http\Requests\Api\V1\UpdateGenderRequest;
 use App\Http\Resources\Api\V1\GenderResource;
@@ -10,6 +11,7 @@ use Dedoc\Scramble\Attributes\PathParameter;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\Enums\FilterOperator;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -23,6 +25,8 @@ class GenderController
     #[QueryParameter('sort', type: 'string', example: 'gender,-created_at')]
     public function index(): JsonResponse
     {
+        Gate::authorize('viewAny', Gender::class);
+
         $response = QueryBuilder::for(Gender::class)
             ->allowedFilters(
                 'gender'
@@ -56,6 +60,8 @@ class GenderController
     #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
     public function show(Gender $gender): JsonResponse
     {
+        Gate::authorize('view', $gender);
+
         return response()->json(GenderResource::make($gender));
     }
 
@@ -76,11 +82,28 @@ class GenderController
     }
 
     /**
+     * Fully replace the specified resource in storage.
+     */
+    #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
+    public function replace(ReplaceGenderRequest $request, Gender $gender): JsonResponse
+    {
+        // ReplaceGenderRequest already checks GenderPolicy::replace().
+        DB::transaction(
+            callback: fn () => $gender->update($request->validated()),
+            attempts: 2
+        );
+
+        return response()->json(GenderResource::make($gender->refresh()));
+    }
+
+    /**
      * Remove the specified resource from storage.
      */
     #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
     public function destroy(Gender $gender): JsonResponse
     {
+        Gate::authorize('delete', $gender);
+
         $isSuccessful = DB::transaction(
             callback: function () use ($gender) {
                 return $gender->delete();

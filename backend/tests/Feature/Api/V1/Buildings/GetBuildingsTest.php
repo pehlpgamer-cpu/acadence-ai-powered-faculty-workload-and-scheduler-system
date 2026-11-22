@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\ApiVersion;
 use App\Enums\Endpoint;
-use App\Enums\Permission;
+use App\Permissions\V1\Abilities;
 use App\Models\User;
 use App\Utils\Api;
 use Database\Seeders\BuildingSeeder;
@@ -16,11 +16,11 @@ use function Pest\Laravel\seed;
 
 beforeEach(function (): void {
     $user = User::factory()->create();
-    PermissionModel::findOrCreate(Permission::ViewAnyBuilding->value);
-    PermissionModel::findOrCreate(Permission::ViewBuilding->value);
+    PermissionModel::findOrCreate(Abilities::BUILDINGS_INDEX);
+    PermissionModel::findOrCreate(Abilities::BUILDINGS_SHOW);
     $user->givePermissionTo([
-        Permission::ViewAnyBuilding->value,
-        Permission::ViewBuilding->value,
+        Abilities::BUILDINGS_INDEX,
+        Abilities::BUILDINGS_SHOW,
     ]);
 
     Sanctum::actingAs($user);

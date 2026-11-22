@@ -21,21 +21,14 @@ class User extends Authenticatable
     use HasApiTokens, HasFactory, HasRoles, Notifiable, SoftDeletes;
 
     /**
-     * Custom Spatie permission check registered through Gate::before().
-     *
-     * @param  array<int, mixed>  $arguments
+     * Spatie permission namespace. Every role and permission lives in "web",
+     * even though API routes authenticate with auth:sanctum.
      */
-    public function passesPermissionCheck(string $ability, array $arguments = []): bool
+    protected string $guard_name = 'web';
+
+    protected function getDefaultGuardName(): string
     {
-        $target = $arguments[0] ?? null;
-
-        if (in_array($ability, ['replace', 'update'], true)
-            && $target instanceof self
-            && $this->is($target)) {
-            return true;
-        }
-
-        return $this->checkPermissionTo($ability);
+        return $this->guard_name;
     }
 
     /**

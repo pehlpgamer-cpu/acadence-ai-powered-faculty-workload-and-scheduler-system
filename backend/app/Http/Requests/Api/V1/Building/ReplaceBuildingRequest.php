@@ -12,7 +12,10 @@ class ReplaceBuildingRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('replace', $this->route('building')) ?? false;
+        $building = $this->route('building');
+
+        return $building instanceof Building
+            && ($this->user()?->can('replace', $building) ?? false);
     }
 
     public function rules(): array

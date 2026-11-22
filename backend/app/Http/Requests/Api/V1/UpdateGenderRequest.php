@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Models\Gender;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -9,7 +10,10 @@ class UpdateGenderRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        $gender = $this->route('gender');
+
+        return $gender instanceof Gender
+            && ($this->user()?->can('update', $gender) ?? false);
     }
 
     public function rules(): array

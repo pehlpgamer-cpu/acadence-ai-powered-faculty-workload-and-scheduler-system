@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api\V1;
 
 use Illuminate\Contracts\Validation\ValidationRule;
+use App\Models\CourseRoom;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateCourseRoomRequest extends FormRequest
@@ -12,7 +13,10 @@ class UpdateCourseRoomRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return false;
+        $courseRoom = $this->route('course_room');
+
+        return $courseRoom instanceof CourseRoom
+            && ($this->user()?->can('update', $courseRoom) ?? false);
     }
 
     /**

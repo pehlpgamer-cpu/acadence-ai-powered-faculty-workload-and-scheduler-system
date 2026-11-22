@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Requests\Api\V1\ReplaceCourseRequest;
 use App\Http\Requests\Api\V1\StoreCourseRequest;
 use App\Http\Requests\Api\V1\UpdateCourseRequest;
 use App\Http\Resources\Api\V1\CourseResource;
@@ -10,6 +11,7 @@ use Dedoc\Scramble\Attributes\PathParameter;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\Enums\FilterOperator;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -26,6 +28,8 @@ class CourseController
     #[QueryParameter('sort', type: 'string', example: 'course_code,-created_at')]
     public function index(): JsonResponse
     {
+        Gate::authorize('viewAny', Course::class);
+
         $response = QueryBuilder::for(Course::class)
             ->allowedFilters(
                 'course_code',
@@ -62,6 +66,8 @@ class CourseController
     #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
     public function show(Course $course): JsonResponse
     {
+        Gate::authorize('view', $course);
+
         return response()->json(CourseResource::make($course));
     }
 
@@ -82,11 +88,28 @@ class CourseController
     }
 
     /**
+     * Fully replace the specified resource in storage.
+     */
+    #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
+    public function replace(ReplaceCourseRequest $request, Course $course): JsonResponse
+    {
+        // ReplaceCourseRequest already checks CoursePolicy::replace().
+        DB::transaction(
+            callback: fn () => $course->update($request->validated()),
+            attempts: 2
+        );
+
+        return response()->json(CourseResource::make($course->refresh()));
+    }
+
+    /**
      * Remove the specified resource from storage.
      */
     #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
     public function destroy(Course $course): JsonResponse
     {
+        Gate::authorize('delete', $course);
+
         $isSuccessful = DB::transaction(
             callback: function () use ($course) {
                 return $course->delete();

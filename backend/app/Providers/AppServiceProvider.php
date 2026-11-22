@@ -3,9 +3,29 @@
 namespace App\Providers;
 
 use App\Models\Building;
+use App\Models\CollegeSection;
+use App\Models\Course;
+use App\Models\CourseRoom;
+use App\Models\FacultyCourse;
+use App\Models\Gender;
+use App\Models\Role;
+use App\Models\Room;
+use App\Models\RoomType;
 use App\Models\User;
+use App\Models\WorkloadSchedule;
+use App\Models\WorkloadType;
 use App\Policies\Api\V1\BuildingPolicy;
+use App\Policies\Api\V1\CollegeSectionPolicy;
+use App\Policies\Api\V1\CoursePolicy;
+use App\Policies\Api\V1\CourseRoomPolicy;
+use App\Policies\Api\V1\FacultyCoursePolicy;
+use App\Policies\Api\V1\GenderPolicy;
+use App\Policies\Api\V1\RolePolicy;
+use App\Policies\Api\V1\RoomPolicy;
+use App\Policies\Api\V1\RoomTypePolicy;
 use App\Policies\Api\V1\UserPolicy;
+use App\Policies\Api\V1\WorkloadSchedulePolicy;
+use App\Policies\Api\V1\WorkloadTypePolicy;
 use Dedoc\Scramble\Scramble;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -30,11 +50,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Gate::before(
-            static fn (User $user, string $ability, array $arguments = []): ?bool => $user->passesPermissionCheck($ability, $arguments) ?: null
-        );
-
+        // Policies live under App\Policies\Api\V1, so auto-discovery cannot find them.
         Gate::policy(Building::class, BuildingPolicy::class);
+        Gate::policy(CollegeSection::class, CollegeSectionPolicy::class);
+        Gate::policy(Course::class, CoursePolicy::class);
+        Gate::policy(CourseRoom::class, CourseRoomPolicy::class);
+        Gate::policy(FacultyCourse::class, FacultyCoursePolicy::class);
+        Gate::policy(Gender::class, GenderPolicy::class);
+        Gate::policy(Role::class, RolePolicy::class);
+        Gate::policy(Room::class, RoomPolicy::class);
+        Gate::policy(RoomType::class, RoomTypePolicy::class);
         Gate::policy(User::class, UserPolicy::class);
+        Gate::policy(WorkloadSchedule::class, WorkloadSchedulePolicy::class);
+        Gate::policy(WorkloadType::class, WorkloadTypePolicy::class);
     }
 }

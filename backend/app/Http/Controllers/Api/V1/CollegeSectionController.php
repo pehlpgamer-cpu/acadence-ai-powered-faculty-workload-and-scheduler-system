@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Requests\Api\V1\ReplaceCollegeSectionRequest;
 use App\Http\Requests\Api\V1\StoreCollegeSectionRequest;
 use App\Http\Requests\Api\V1\UpdateCollegeSectionRequest;
 use App\Http\Resources\Api\V1\CollegeSectionResource;
@@ -10,6 +11,7 @@ use Dedoc\Scramble\Attributes\PathParameter;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\Enums\FilterOperator;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -25,6 +27,8 @@ class CollegeSectionController
     #[QueryParameter('sort', type: 'string', example: 'college_year,-created_at')]
     public function index(): JsonResponse
     {
+        Gate::authorize('viewAny', CollegeSection::class);
+
         $response = QueryBuilder::for(CollegeSection::class)
             ->allowedFilters(
                 AllowedFilter::operator('student_quantity', FilterOperator::DYNAMIC),
@@ -60,6 +64,8 @@ class CollegeSectionController
     #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
     public function show(CollegeSection $collegeSection): JsonResponse
     {
+        Gate::authorize('view', $collegeSection);
+
         return response()->json(CollegeSectionResource::make($collegeSection));
     }
 
@@ -80,11 +86,28 @@ class CollegeSectionController
     }
 
     /**
+     * Fully replace the specified resource in storage.
+     */
+    #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
+    public function replace(ReplaceCollegeSectionRequest $request, CollegeSection $collegeSection): JsonResponse
+    {
+        // ReplaceCollegeSectionRequest already checks CollegeSectionPolicy::replace().
+        DB::transaction(
+            callback: fn () => $collegeSection->update($request->validated()),
+            attempts: 2
+        );
+
+        return response()->json(CollegeSectionResource::make($collegeSection->refresh()));
+    }
+
+    /**
      * Remove the specified resource from storage.
      */
     #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
     public function destroy(CollegeSection $collegeSection): JsonResponse
     {
+        Gate::authorize('delete', $collegeSection);
+
         $isSuccessful = DB::transaction(
             callback: function () use ($collegeSection) {
                 return $collegeSection->delete();

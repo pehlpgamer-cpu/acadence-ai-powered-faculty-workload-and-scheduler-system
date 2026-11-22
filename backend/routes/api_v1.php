@@ -23,7 +23,8 @@ Route::prefix('auth')->group(function () {
     Route::post('login', [AuthController::class, 'login']);
 });
 
-// Protected routes: Sanctum accepts a valid personal access token.
+// Protected routes: auth:sanctum only authenticates (401). Policies authorize (403)
+// through Form Requests for POST/PATCH/PUT and Gate::authorize() for GET/DELETE.
 Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('auth')->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);
@@ -35,19 +36,35 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('buildings/{building}', [BuildingController::class, 'update']);
     Route::put('buildings/{building}', [BuildingController::class, 'replace']);
 
-    Route::apiResource('genders', GenderController::class);
-    Route::apiResource('roles', RoleController::class);
-    Route::apiResource('workload-types', WorkloadTypeController::class);
-    Route::apiResource('room-types', RoomTypeController::class);
-    Route::apiResource('courses', CourseController::class);
-    Route::apiResource('college-sections', CollegeSectionController::class);
+    Route::apiResource('genders', GenderController::class)->except('update');
+    Route::patch('genders/{gender}', [GenderController::class, 'update']);
+    Route::put('genders/{gender}', [GenderController::class, 'replace']);
+    Route::apiResource('roles', RoleController::class)->except('update');
+    Route::patch('roles/{role}', [RoleController::class, 'update']);
+    Route::put('roles/{role}', [RoleController::class, 'replace']);
+    Route::apiResource('workload-types', WorkloadTypeController::class)->except('update');
+    Route::patch('workload-types/{workload_type}', [WorkloadTypeController::class, 'update']);
+    Route::put('workload-types/{workload_type}', [WorkloadTypeController::class, 'replace']);
+    Route::apiResource('room-types', RoomTypeController::class)->except('update');
+    Route::patch('room-types/{room_type}', [RoomTypeController::class, 'update']);
+    Route::put('room-types/{room_type}', [RoomTypeController::class, 'replace']);
+    Route::apiResource('courses', CourseController::class)->except('update');
+    Route::patch('courses/{course}', [CourseController::class, 'update']);
+    Route::put('courses/{course}', [CourseController::class, 'replace']);
+    Route::apiResource('college-sections', CollegeSectionController::class)->except('update');
+    Route::patch('college-sections/{college_section}', [CollegeSectionController::class, 'update']);
+    Route::put('college-sections/{college_section}', [CollegeSectionController::class, 'replace']);
 
-    Route::apiResource('rooms', RoomController::class);
+    Route::apiResource('rooms', RoomController::class)->except('update');
+    Route::patch('rooms/{room}', [RoomController::class, 'update']);
+    Route::put('rooms/{room}', [RoomController::class, 'replace']);
 
     // users
     Route::apiResource('users', UserController::class)->except('update');
     Route::patch('users/{user}', [UserController::class, 'update']);
     Route::put('users/{user}', [UserController::class, 'replace']);
     
-    Route::apiResource('workload-schedules', WorkloadScheduleController::class);
+    Route::apiResource('workload-schedules', WorkloadScheduleController::class)->except('update');
+    Route::patch('workload-schedules/{workload_schedule}', [WorkloadScheduleController::class, 'update']);
+    Route::put('workload-schedules/{workload_schedule}', [WorkloadScheduleController::class, 'replace']);
 });

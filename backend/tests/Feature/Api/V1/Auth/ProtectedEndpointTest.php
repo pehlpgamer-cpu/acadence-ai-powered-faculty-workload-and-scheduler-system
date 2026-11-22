@@ -6,11 +6,11 @@ use App\Enums\ApiVersion;
 use App\Enums\Endpoint;
 use App\Models\User;
 use App\Utils\Api;
-use Database\Seeders\RoleSeeder;
+use Database\Seeders\RolePermissionSeeder;
 
 use function Pest\Laravel\seed;
 
-beforeEach(fn () => seed(RoleSeeder::class));
+beforeEach(fn () => seed(RolePermissionSeeder::class));
 
 test('an unauthenticated request cannot access the current user', function () {
     $this->getJson(Api::uriPath(ApiVersion::V1, Endpoint::Auth, '/me'))

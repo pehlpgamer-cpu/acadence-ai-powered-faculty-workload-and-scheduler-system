@@ -1,60 +1,50 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies\Api\V1;
 
-use App\Enums\Permission;
 use App\Models\Building;
 use App\Models\User;
+use App\Permissions\V1\Abilities;
 
-class BuildingPolicy
+final class BuildingPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->can(Permission::ViewAnyBuilding->value);
+        return $user->can(Abilities::BUILDINGS_INDEX);
     }
 
     public function view(User $user, Building $building): bool
     {
-        return $user->can(Permission::ViewBuilding->value);
+        return $user->can(Abilities::BUILDINGS_SHOW);
     }
 
     public function create(User $user): bool
     {
-        return $user->can(Permission::CreateBuilding->value);
+        return $user->can(Abilities::BUILDINGS_CREATE);
     }
 
-    /**
-     * Determine whether the user can update the model.
-     */
     public function update(User $user, Building $building): bool
     {
-        return $user->can(Permission::UpdateBuilding->value);
+        return $user->can(Abilities::BUILDINGS_UPDATE);
     }
 
     public function replace(User $user, Building $building): bool
     {
-        return $user->can(Permission::ReplaceBuilding->value);
+        return $user->can(Abilities::BUILDINGS_REPLACE);
     }
 
-    /**
-     * Determine whether the user can delete the model.
-     */
     public function delete(User $user, Building $building): bool
     {
-        return $user->can(Permission::DeleteBuilding->value);
+        return $user->can(Abilities::BUILDINGS_DELETE);
     }
 
-    /**
-     * Determine whether the user can restore the model.
-     */
     public function restore(User $user, Building $building): bool
     {
         return false;
     }
 
-    /**
-     * Determine whether the user can permanently delete the model.
-     */
     public function forceDelete(User $user, Building $building): bool
     {
         return false;

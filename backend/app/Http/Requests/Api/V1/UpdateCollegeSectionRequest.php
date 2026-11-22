@@ -2,13 +2,17 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Models\CollegeSection;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateCollegeSectionRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        $collegeSection = $this->route('college_section');
+
+        return $collegeSection instanceof CollegeSection
+            && ($this->user()?->can('update', $collegeSection) ?? false);
     }
 
     public function rules(): array

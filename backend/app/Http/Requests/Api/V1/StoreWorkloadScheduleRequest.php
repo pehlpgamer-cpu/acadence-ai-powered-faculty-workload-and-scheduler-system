@@ -2,13 +2,14 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Models\WorkloadSchedule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreWorkloadScheduleRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return $this->user()?->can('create', WorkloadSchedule::class) ?? false;
     }
 
     public function rules(): array

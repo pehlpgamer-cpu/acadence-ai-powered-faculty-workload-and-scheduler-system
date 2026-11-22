@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Auth;
 
+use App\Const\RoleRecords;
 use App\Http\Requests\Api\V1\User\ReplaceUserRequest;
 use App\Http\Requests\Api\V1\User\StoreUserRequest;
 use App\Http\Requests\Api\V1\User\UpdateUserRequest;
@@ -50,11 +51,12 @@ class UserController
      */
     public function store(StoreUserRequest $request): JsonResponse
     {
-        Gate::authorize('create', User::class);
-
         $user = DB::transaction(
-            callback: function () use ($request) {
-                return User::query()->create($request->validated());
+            callback: function () use ($request): User {
+                $user = User::query()->create($request->safe()->except('role'));
+                $user->assignRole($request->validated('role', RoleRecords::ROLES['professor']['name']));
+
+                return $user;
             },
             attempts: 2
         );
@@ -79,8 +81,6 @@ class UserController
     #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
     public function update(UpdateUserRequest $request, User $user): JsonResponse
     {
-        Gate::authorize('update', $user);
-
         DB::transaction(
             callback: function () use ($request, $user) {
                 $user->update($request->validated());
@@ -93,8 +93,6 @@ class UserController
 
     public function replace(ReplaceUserRequest $request, User $user): JsonResponse
     {
-        Gate::authorize('replace', $user);
-
         DB::transaction(
             callback: fn () => $user->update($request->validated()),
             attempts: 2

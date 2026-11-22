@@ -2,13 +2,17 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Models\Room;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateRoomRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        $room = $this->route('room');
+
+        return $room instanceof Room
+            && ($this->user()?->can('update', $room) ?? false);
     }
 
     public function rules(): array

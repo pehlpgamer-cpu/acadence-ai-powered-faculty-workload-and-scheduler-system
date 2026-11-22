@@ -53,8 +53,6 @@ class BuildingController
      */
     public function store(StoreBuildingRequest $request): JsonResponse
     {
-        Gate::authorize('create', Building::class);
-
         $building = DB::transaction(
             callback: function () use ($request) {
                 return Building::query()->create([
@@ -88,8 +86,6 @@ class BuildingController
     #[PathParameter(name: '', type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')] // TODO: apply to all controllers
     public function update(UpdateBuildingRequest $request, Building $building): JsonResponse
     {
-        Gate::authorize('update', $building);
-
         DB::transaction(
             callback: fn () => $building->update($request->validated()),
             attempts: 2
@@ -100,8 +96,6 @@ class BuildingController
 
     public function replace(ReplaceBuildingRequest $request, Building $building): JsonResponse
     {
-        Gate::authorize('replace', $building);
-
         DB::transaction(
             callback: fn () => $building->update($request->validated()),
             attempts: 2

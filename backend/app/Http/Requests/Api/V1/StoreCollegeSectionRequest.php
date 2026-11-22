@@ -2,13 +2,14 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Models\CollegeSection;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreCollegeSectionRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return $this->user()?->can('create', CollegeSection::class) ?? false;
     }
 
     public function rules(): array

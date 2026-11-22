@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Requests\Api\V1\ReplaceWorkloadScheduleRequest;
 use App\Http\Requests\Api\V1\StoreWorkloadScheduleRequest;
 use App\Http\Requests\Api\V1\UpdateWorkloadScheduleRequest;
 use App\Http\Resources\Api\V1\WorkloadScheduleResource;
@@ -11,6 +12,7 @@ use Dedoc\Scramble\Attributes\PathParameter;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -28,6 +30,8 @@ class WorkloadScheduleController
     #[QueryParameter('sort', type: 'string', example: 'faculty_id,-created_at')]
     public function index(): JsonResponse
     {
+        Gate::authorize('viewAny', WorkloadSchedule::class);
+
         $response = QueryBuilder::for(WorkloadSchedule::class)
             ->allowedFilters(
                 AllowedFilter::exact('faculty_id'),
@@ -50,9 +54,7 @@ class WorkloadScheduleController
     public function store(StoreWorkloadScheduleRequest $request): JsonResponse
     {
         $workloadSchedule = DB::transaction(
-            callback: function () use ($request) {
-                
-            },
+            callback: fn () => WorkloadSchedule::query()->create($request->validated()),
             attempts: 2
         );
 
@@ -65,6 +67,8 @@ class WorkloadScheduleController
     #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
     public function show(WorkloadSchedule $workloadSchedule): JsonResponse
     {
+        Gate::authorize('view', $workloadSchedule);
+
         return response()->json(WorkloadScheduleResource::make($workloadSchedule));
     }
 
@@ -75,9 +79,22 @@ class WorkloadScheduleController
     public function update(UpdateWorkloadScheduleRequest $request, WorkloadSchedule $workloadSchedule): JsonResponse
     {
         DB::transaction(
-            callback: function () use ($request) {
-                
-            },
+            callback: fn () => $workloadSchedule->update($request->validated()),
+            attempts: 2
+        );
+
+        return response()->json(WorkloadScheduleResource::make($workloadSchedule->refresh()));
+    }
+
+    /**
+     * Fully replace the specified resource in storage.
+     */
+    #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
+    public function replace(ReplaceWorkloadScheduleRequest $request, WorkloadSchedule $workloadSchedule): JsonResponse
+    {
+        // ReplaceWorkloadScheduleRequest already checks WorkloadSchedulePolicy::replace().
+        DB::transaction(
+            callback: fn () => $workloadSchedule->update($request->validated()),
             attempts: 2
         );
 
@@ -90,6 +107,8 @@ class WorkloadScheduleController
     #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
     public function destroy(WorkloadSchedule $workloadSchedule): JsonResponse
     {
+        Gate::authorize('delete', $workloadSchedule);
+
         $isSuccessful = DB::transaction(
             callback: function () use ($workloadSchedule) {
                 return $workloadSchedule->delete();

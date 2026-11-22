@@ -3,12 +3,16 @@
 namespace App\Http\Requests\Api\V1;
 
 
+use App\Models\WorkloadSchedule;
 use Illuminate\Foundation\Http\FormRequest;
 class UpdateWorkloadScheduleRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        $workloadSchedule = $this->route('workload_schedule');
+
+        return $workloadSchedule instanceof WorkloadSchedule
+            && ($this->user()?->can('update', $workloadSchedule) ?? false);
     }
 
     public function rules(): array

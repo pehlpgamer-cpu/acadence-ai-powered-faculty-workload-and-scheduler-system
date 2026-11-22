@@ -1,68 +1,62 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies\Api\V1;
 
-use App\Enums\Permission;
 use App\Models\User;
+use App\Permissions\V1\Abilities;
 
-class UserPolicy
+final class UserPolicy
 {
-    /**
-     * Determine whether the user can view any models.
-     */
     public function viewAny(User $user): bool
     {
-        return $user->can(Permission::ViewAnyUser->value);
+        return $user->can(Abilities::USERS_INDEX);
     }
 
-    /**
-     * Determine whether the user can view the model.
-     */
     public function view(User $user, User $model): bool
     {
-        return $user->can(Permission::ViewUser->value);
+        if ($user->can(Abilities::USERS_SHOW)) {
+            return true;
+        }
+
+        // Scoped grant: BOTH the owner permission AND being that user are required.
+        return $user->can(Abilities::USERS_OWNER_SHOW) && $user->is($model);
     }
 
-    /**
-     * Determine whether the user can create models.
-     */
     public function create(User $user): bool
     {
-        return $user->can(Permission::CreateUser->value);
+        return $user->can(Abilities::USERS_CREATE);
     }
 
-    /**
-     * Determine whether the user can update the model.
-     */
     public function update(User $user, User $model): bool
     {
-        return $user->can(Permission::UpdateUser->value);
+        if ($user->can(Abilities::USERS_UPDATE)) {
+            return true;
+        }
+
+        return $user->can(Abilities::USERS_OWNER_UPDATE) && $user->is($model);
     }
 
     public function replace(User $user, User $model): bool
     {
-        return $user->can(Permission::ReplaceUser->value);
+        if ($user->can(Abilities::USERS_REPLACE)) {
+            return true;
+        }
+
+        return $user->can(Abilities::USERS_OWNER_REPLACE) && $user->is($model);
     }
 
-    /**
-     * Determine whether the user can delete the model.
-     */
     public function delete(User $user, User $model): bool
     {
-        return $user->can(Permission::DeleteUser->value);
+        return $user->can(Abilities::USERS_DELETE);
     }
 
-    /**
-     * Determine whether the user can restore the model.
-     */
     public function restore(User $user, User $model): bool
     {
         return false;
     }
 
-    /**
-     * Determine whether the user can permanently delete the model.
-     */
     public function forceDelete(User $user, User $model): bool
     {
         return false;

@@ -1,64 +1,56 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies\Api\V1;
 
 use App\Models\User;
 use App\Models\WorkloadSchedule;
-use Illuminate\Auth\Access\Response;
+use App\Permissions\V1\Abilities;
 
-class WorkloadSchedulePolicy
+final class WorkloadSchedulePolicy
 {
-    /**
-     * Determine whether the user can view any models.
-     */
     public function viewAny(User $user): bool
     {
-        return false;
+        return $user->can(Abilities::WORKLOAD_SCHEDULES_INDEX);
     }
 
-    /**
-     * Determine whether the user can view the model.
-     */
     public function view(User $user, WorkloadSchedule $workloadSchedule): bool
     {
-        return false;
+        if ($user->can(Abilities::WORKLOAD_SCHEDULES_SHOW)) {
+            return true;
+        }
+
+        // Scoped grant: BOTH the owner permission AND being the assigned faculty are required.
+        return $user->can(Abilities::WORKLOAD_SCHEDULES_OWNER_SHOW)
+            && (string) $workloadSchedule->faculty_id === (string) $user->getKey();
     }
 
-    /**
-     * Determine whether the user can create models.
-     */
     public function create(User $user): bool
     {
-        return false;
+        return $user->can(Abilities::WORKLOAD_SCHEDULES_CREATE);
     }
 
-    /**
-     * Determine whether the user can update the model.
-     */
     public function update(User $user, WorkloadSchedule $workloadSchedule): bool
     {
-        return false;
+        return $user->can(Abilities::WORKLOAD_SCHEDULES_UPDATE);
     }
 
-    /**
-     * Determine whether the user can delete the model.
-     */
+    public function replace(User $user, WorkloadSchedule $workloadSchedule): bool
+    {
+        return $user->can(Abilities::WORKLOAD_SCHEDULES_REPLACE);
+    }
+
     public function delete(User $user, WorkloadSchedule $workloadSchedule): bool
     {
-        return false;
+        return $user->can(Abilities::WORKLOAD_SCHEDULES_DELETE);
     }
 
-    /**
-     * Determine whether the user can restore the model.
-     */
     public function restore(User $user, WorkloadSchedule $workloadSchedule): bool
     {
         return false;
     }
 
-    /**
-     * Determine whether the user can permanently delete the model.
-     */
     public function forceDelete(User $user, WorkloadSchedule $workloadSchedule): bool
     {
         return false;

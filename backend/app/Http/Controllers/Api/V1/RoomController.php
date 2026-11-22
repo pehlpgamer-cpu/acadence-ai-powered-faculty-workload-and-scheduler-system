@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Requests\Api\V1\ReplaceRoomRequest;
 use App\Http\Requests\Api\V1\StoreRoomRequest;
 use App\Http\Requests\Api\V1\UpdateRoomRequest;
 use App\Http\Resources\Api\V1\RoomResource;
@@ -10,6 +11,7 @@ use Dedoc\Scramble\Attributes\PathParameter;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\Enums\FilterOperator;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -25,6 +27,8 @@ class RoomController
     #[QueryParameter('sort', type: 'string', example: 'name,-created_at')]
     public function index(): JsonResponse
     {
+        Gate::authorize('viewAny', Room::class);
+
         $response = QueryBuilder::for(Room::class)
             ->allowedFilters(
                 'name',
@@ -60,6 +64,8 @@ class RoomController
     #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
     public function show(Room $room): JsonResponse
     {
+        Gate::authorize('view', $room);
+
         return response()->json(RoomResource::make($room));
     }
 
@@ -80,11 +86,28 @@ class RoomController
     }
 
     /**
+     * Fully replace the specified resource in storage.
+     */
+    #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
+    public function replace(ReplaceRoomRequest $request, Room $room): JsonResponse
+    {
+        // ReplaceRoomRequest already checks RoomPolicy::replace().
+        DB::transaction(
+            callback: fn () => $room->update($request->validated()),
+            attempts: 2
+        );
+
+        return response()->json(RoomResource::make($room->refresh()));
+    }
+
+    /**
      * Remove the specified resource from storage.
      */
     #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
     public function destroy(Room $room): JsonResponse
     {
+        Gate::authorize('delete', $room);
+
         $isSuccessful = DB::transaction(
             callback: function () use ($room) {
                 return $room->delete();

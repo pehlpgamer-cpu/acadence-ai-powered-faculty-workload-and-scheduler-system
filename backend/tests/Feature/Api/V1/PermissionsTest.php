@@ -2,12 +2,11 @@
 
 declare(strict_types=1);
 
-use App\Enums\Permission;
+use App\Permissions\V1\Abilities;
 use App\Models\Building;
 use App\Models\Role;
 use App\Models\User;
-use Database\Seeders\PermissionSeeder;
-use Database\Seeders\RoleSeeder;
+use Database\Seeders\RolePermissionSeeder;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission as PermissionModel;
 
@@ -20,12 +19,20 @@ test('authenticated users cannot list protected resources without permission', f
 })->with([
     '/api/v1/users',
     '/api/v1/buildings',
+    '/api/v1/roles',
+    '/api/v1/rooms',
+    '/api/v1/room-types',
+    '/api/v1/genders',
+    '/api/v1/courses',
+    '/api/v1/college-sections',
+    '/api/v1/workload-types',
+    '/api/v1/workload-schedules',
 ]);
 
 test('users permission allows listing users', function (): void {
     $user = User::factory()->create();
-    PermissionModel::findOrCreate(Permission::ViewAnyUser->value);
-    $user->givePermissionTo(Permission::ViewAnyUser->value);
+    PermissionModel::findOrCreate(Abilities::USERS_INDEX);
+    $user->givePermissionTo(Abilities::USERS_INDEX);
     Sanctum::actingAs($user);
 
     $this->getJson('/api/v1/users')->assertOk();
@@ -34,15 +41,18 @@ test('users permission allows listing users', function (): void {
 test('building permission allows viewing a building', function (): void {
     $user = User::factory()->create();
     $building = Building::factory()->create();
-    PermissionModel::findOrCreate(Permission::ViewBuilding->value);
-    $user->givePermissionTo(Permission::ViewBuilding->value);
+    PermissionModel::findOrCreate(Abilities::BUILDINGS_SHOW);
+    $user->givePermissionTo(Abilities::BUILDINGS_SHOW);
     Sanctum::actingAs($user);
 
     $this->getJson("/api/v1/buildings/{$building->getRouteKey()}")->assertOk();
 });
 
-test('a user can patch and replace their own account without an assigned permission', function (): void {
+test('owner permissions let a user patch and replace their own account', function (): void {
     $user = User::factory()->create();
+    PermissionModel::findOrCreate(Abilities::USERS_OWNER_UPDATE);
+    PermissionModel::findOrCreate(Abilities::USERS_OWNER_REPLACE);
+    $user->givePermissionTo([Abilities::USERS_OWNER_UPDATE, Abilities::USERS_OWNER_REPLACE]);
     Sanctum::actingAs($user);
 
     $this->patchJson("/api/v1/users/{$user->getRouteKey()}", [
@@ -62,6 +72,15 @@ test('a user can patch and replace their own account without an assigned permiss
     ]);
 });
 
+test('a user without owner permissions cannot edit their own account', function (): void {
+    $user = User::factory()->create(['name' => 'Original Name']);
+    Sanctum::actingAs($user);
+
+    $this->patchJson("/api/v1/users/{$user->getRouteKey()}", ['name' => 'Changed'])->assertForbidden();
+
+    $this->assertDatabaseHas('users', ['id' => $user->id, 'name' => 'Original Name']);
+});
+
 test('a user cannot edit another account without permission', function (string $method): void {
     $user = User::factory()->create();
     $otherUser = User::factory()->create();
@@ -74,11 +93,11 @@ test('a user cannot edit another account without permission', function (string $
     ])->assertForbidden();
 })->with(['PUT', 'PATCH']);
 
-test('user permissions allow editing another account', function (Permission $permission, string $method): void {
+test('user permissions allow editing another account', function (string $permission, string $method): void {
     $user = User::factory()->create();
     $otherUser = User::factory()->create();
-    PermissionModel::findOrCreate($permission->value);
-    $user->givePermissionTo($permission->value);
+    PermissionModel::findOrCreate($permission);
+    $user->givePermissionTo($permission);
     Sanctum::actingAs($user);
 
     $payload = $method === 'PUT'
@@ -92,16 +111,16 @@ test('user permissions allow editing another account', function (Permission $per
     $this->json($method, "/api/v1/users/{$otherUser->getRouteKey()}", $payload)
         ->assertOk();
 })->with([
-    'replace' => [Permission::ReplaceUser, 'PUT'],
-    'update' => [Permission::UpdateUser, 'PATCH'],
+    'replace' => [Abilities::USERS_REPLACE, 'PUT'],
+    'update' => [Abilities::USERS_UPDATE, 'PATCH'],
 ]);
 
 test('put replaces a building while patch updates selected fields', function (): void {
     $user = User::factory()->create();
     $building = Building::factory()->create();
-    PermissionModel::findOrCreate(Permission::ReplaceBuilding->value);
-    PermissionModel::findOrCreate(Permission::UpdateBuilding->value);
-    $user->givePermissionTo(Permission::ReplaceBuilding->value);
+    PermissionModel::findOrCreate(Abilities::BUILDINGS_REPLACE);
+    PermissionModel::findOrCreate(Abilities::BUILDINGS_UPDATE);
+    $user->givePermissionTo(Abilities::BUILDINGS_REPLACE);
     Sanctum::actingAs($user);
 
     $uri = "/api/v1/buildings/{$building->getRouteKey()}";
@@ -115,7 +134,7 @@ test('put replaces a building while patch updates selected fields', function ():
 
     $this->patchJson($uri, ['rooms' => 25])->assertForbidden();
 
-    $user->givePermissionTo(Permission::UpdateBuilding->value);
+    $user->givePermissionTo(Abilities::BUILDINGS_UPDATE);
 
     $this->patchJson($uri, ['rooms' => 25])->assertOk();
 
@@ -131,8 +150,8 @@ test('put replaces a building while patch updates selected fields', function ():
 test('put requires a complete building representation', function (): void {
     $user = User::factory()->create();
     $building = Building::factory()->create();
-    PermissionModel::findOrCreate(Permission::ReplaceBuilding->value);
-    $user->givePermissionTo(Permission::ReplaceBuilding->value);
+    PermissionModel::findOrCreate(Abilities::BUILDINGS_REPLACE);
+    $user->givePermissionTo(Abilities::BUILDINGS_REPLACE);
     Sanctum::actingAs($user);
 
     $this->putJson("/api/v1/buildings/{$building->getRouteKey()}", [
@@ -142,12 +161,12 @@ test('put requires a complete building representation', function (): void {
 });
 
 test('permission seeder assigns access through roles', function (): void {
-    seed([RoleSeeder::class, PermissionSeeder::class]);
+    seed(RolePermissionSeeder::class);
 
     $registrar = Role::findByName('registrar');
     $professor = Role::findByName('professor');
 
-    expect($registrar->hasPermissionTo(Permission::DeleteUser->value))->toBeTrue()
-        ->and($professor->hasPermissionTo(Permission::ViewBuilding->value))->toBeTrue()
-        ->and($professor->hasPermissionTo(Permission::DeleteBuilding->value))->toBeFalse();
+    expect($registrar->hasPermissionTo(Abilities::USERS_DELETE))->toBeTrue()
+        ->and($professor->hasPermissionTo(Abilities::BUILDINGS_SHOW))->toBeTrue()
+        ->and($professor->hasPermissionTo(Abilities::BUILDINGS_DELETE))->toBeFalse();
 });

@@ -6,12 +6,12 @@ use App\Enums\ApiVersion;
 use App\Enums\Endpoint;
 use App\Models\User;
 use App\Utils\Api;
-use Database\Seeders\RoleSeeder;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Support\Facades\Hash;
 
 use function Pest\Laravel\seed;
 
-beforeEach(fn () => seed(RoleSeeder::class));
+beforeEach(fn () => seed(RolePermissionSeeder::class));
 
 test('a user can register and receive a Sanctum token', function () {
     $response = $this->postJson(
@@ -54,4 +54,20 @@ test('registration validates duplicate email addresses', function () {
     )
         ->assertUnprocessable()
         ->assertJsonValidationErrors('email');
+});
+
+test('self-registration assigns the professor role', function () {
+    $this->postJson(
+        Api::uriPath(ApiVersion::V1, Endpoint::Auth, '/register'),
+        [
+            'name' => 'New Professor',
+            'email' => 'professor@example.com',
+            'password' => 'S7rong-and-Unique!Password',
+            'password_confirmation' => 'S7rong-and-Unique!Password',
+        ],
+    )->assertOk();
+
+    $user = User::query()->where('email', 'professor@example.com')->firstOrFail();
+
+    expect($user->getRoleNames()->all())->toBe(['professor']);
 });
