@@ -28,7 +28,7 @@ function schedulePayload(array $overrides = []): array
 {
     return [
         'academic_term_id' => test()->term->id,
-        'is_on_site' => true,
+        'is_on_site' => false,
         'time_start' => '08:00',
         'time_end' => '09:30',
         'day' => 'mon',

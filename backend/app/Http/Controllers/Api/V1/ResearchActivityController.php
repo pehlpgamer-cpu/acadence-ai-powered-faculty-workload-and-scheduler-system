@@ -8,8 +8,10 @@ use App\Const\RoleRecords;
 use App\Http\Requests\Api\V1\SaveResearchActivityRequest;
 use App\Models\AcademicTerm;
 use App\Models\User;
+use App\Models\WorkloadSchedule;
 use App\Permissions\V1\Abilities;
 use App\Services\ResearchActivities;
+use App\Services\ScheduleValidation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -67,9 +69,21 @@ final class ResearchActivityController
                 throw ValidationException::withMessages(['blocks' => 'Each research block must be unique.']);
             }
 
-            DB::table('research_blocks')->insert($blocks->map(fn ($block) => [
-                ...$block, 'research_activity_id' => $id,
-            ])->values()->all());
+            foreach ($blocks as $index => $block) {
+                $block['time_start'] .= ':00';
+                $block['time_end'] .= ':00';
+                try {
+                    ScheduleValidation::validate(new WorkloadSchedule([
+                        ...$block,
+                        'academic_term_id' => $term->id,
+                        'faculty_id' => $user->id,
+                        'is_on_site' => false,
+                    ]));
+                } catch (ValidationException $exception) {
+                    throw ValidationException::withMessages(['blocks.'.$index => $exception->getMessage()]);
+                }
+                DB::table('research_blocks')->insert([...$block, 'research_activity_id' => $id]);
+            }
 
             return $id;
         }, 2);

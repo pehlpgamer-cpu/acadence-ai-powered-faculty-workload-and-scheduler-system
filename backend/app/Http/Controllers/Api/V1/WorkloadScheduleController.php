@@ -8,6 +8,9 @@ use App\Http\Requests\Api\V1\StoreWorkloadScheduleRequest;
 use App\Http\Requests\Api\V1\UpdateWorkloadScheduleRequest;
 use App\Http\Resources\Api\V1\WorkloadScheduleResource;
 use App\Models\WorkloadSchedule;
+use App\Models\AcademicTerm;
+use App\Services\ScheduleValidation;
+use Illuminate\Validation\ValidationException;
 
 use Dedoc\Scramble\Attributes\PathParameter;
 use Dedoc\Scramble\Attributes\QueryParameter;
@@ -56,7 +59,7 @@ class WorkloadScheduleController
     public function store(StoreWorkloadScheduleRequest $request): JsonResponse
     {
         $workloadSchedule = DB::transaction(
-            callback: fn () => WorkloadSchedule::query()->create($request->scheduleAttributes()),
+            callback: fn () => $this->saveEntry(new WorkloadSchedule(), $request->scheduleAttributes()),
             attempts: 2
         );
 
@@ -81,7 +84,7 @@ class WorkloadScheduleController
     public function update(UpdateWorkloadScheduleRequest $request, WorkloadSchedule $workloadSchedule): JsonResponse
     {
         DB::transaction(
-            callback: fn () => $workloadSchedule->update($request->scheduleAttributes()),
+            callback: fn () => $this->saveEntry($workloadSchedule->refresh(), $request->scheduleAttributes()),
             attempts: 2
         );
 
@@ -96,7 +99,7 @@ class WorkloadScheduleController
     {
         // ReplaceWorkloadScheduleRequest already checks WorkloadSchedulePolicy::replace().
         DB::transaction(
-            callback: fn () => $workloadSchedule->update($request->scheduleAttributes()),
+            callback: fn () => $this->saveEntry($workloadSchedule->refresh(), $request->scheduleAttributes()),
             attempts: 2
         );
 
@@ -132,5 +135,25 @@ class WorkloadScheduleController
         );
     }
 
-    
+    private function saveEntry(WorkloadSchedule $entry, array $attributes): WorkloadSchedule
+    {
+        $termIds = array_unique(array_filter([$entry->academic_term_id, $attributes['academic_term_id'] ?? null]));
+        $terms = AcademicTerm::query()->whereKey($termIds)->orderBy('id')->lockForUpdate()->get();
+        if ($terms->count() !== count($termIds) || $terms->contains(fn (AcademicTerm $term) => $term->isArchived())) {
+            throw ValidationException::withMessages(['academic_term_id' => 'Select an active academic term.']);
+        }
+
+        if ($entry->exists) {
+            $entry = WorkloadSchedule::query()->lockForUpdate()->findOrFail($entry->id);
+            if (! in_array($entry->academic_term_id, $termIds, true)) {
+                throw ValidationException::withMessages(['academic_term_id' => 'The entry moved to another term. Reload and try again.']);
+            }
+        }
+
+        $entry->fill($attributes);
+        ScheduleValidation::validate($entry);
+        $entry->save();
+
+        return $entry;
+    }
 }

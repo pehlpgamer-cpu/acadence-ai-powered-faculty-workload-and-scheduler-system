@@ -59,7 +59,7 @@ function entryPayload(?string $offeringId, string $day, string $start, string $e
     return [
         'academic_term_id' => test()->term->id,
         'course_offering_id' => $offeringId,
-        'is_on_site' => true,
+        'is_on_site' => false,
         'day' => $day,
         'time_start' => $start,
         'time_end' => $end,
