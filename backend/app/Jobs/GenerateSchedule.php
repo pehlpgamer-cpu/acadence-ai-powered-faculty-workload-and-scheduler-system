@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Jobs;
+
+use App\Services\Scheduling\GenerationFailed;
+use App\Services\Scheduling\PersistGeneratedSchedule;
+use App\Services\Scheduling\ScheduleGeneration;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+final class GenerateSchedule implements ShouldQueue
+{
+    use Queueable;
+
+    public int $tries = 1;
+
+    public int $timeout = 75;
+
+    public bool $failOnTimeout = true;
+
+    public function __construct(public string $runId) {}
+
+    public function handle(ScheduleGeneration $generation, PersistGeneratedSchedule $persist): void
+    {
+        $runs = DB::table('schedule_generation_runs')->where('id', $this->runId);
+        if (! (clone $runs)->where('status', 'queued')->update(['status' => 'running', 'updated_at' => now()])) {
+            return;
+        }
+
+        $run = $runs->first();
+        $settings = json_decode($run->settings, true, flags: JSON_THROW_ON_ERROR);
+        try {
+            $input = $generation->inputs($run->academic_term_id, $settings['section_ids'] ?? null);
+            if ($input['offerings'] === [] && (! $input['move_research_blocks'] || $input['research_blocks'] === [])) {
+                throw new GenerationFailed('Add course offerings or scheduled research blocks before generating.');
+            }
+
+            $errors = [];
+            for ($attempt = 0; $attempt < 2; $attempt++) {
+                try {
+                    $candidate = $generation->propose([...$input, 'previous_errors' => $errors]);
+                    if ($candidate['unresolved'] !== []) {
+                        throw new GenerationFailed(implode(' ', $candidate['unresolved']));
+                    }
+                    $persist->save($run, $settings, $input, $candidate);
+
+                    return;
+                } catch (ValidationException|GenerationFailed $exception) {
+                    $errors = [mb_substr($exception->getMessage(), 0, 1500)];
+                }
+            }
+
+            $this->recordFailure($errors[0]);
+        } catch (GenerationFailed $exception) {
+            $this->recordFailure($exception->getMessage());
+        }
+    }
+
+    public function failed(?Throwable $exception): void
+    {
+        $this->recordFailure('Generation stopped unexpectedly. Check the queue worker and retry.');
+    }
+
+    private function recordFailure(string $error): void
+    {
+        DB::table('schedule_generation_runs')->where('id', $this->runId)
+            ->whereIn('status', ['queued', 'running'])->update([
+                'status' => 'failed', 'error' => mb_substr($error, 0, 1500), 'updated_at' => now(),
+            ]);
+    }
+}

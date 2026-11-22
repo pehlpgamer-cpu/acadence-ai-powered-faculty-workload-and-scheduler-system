@@ -19,7 +19,7 @@ final class OpenAiScheduleProvider implements ScheduleProvider
         }
 
         try {
-            $response = Http::withToken($key)->acceptJson()->connectTimeout(10)->timeout(60)
+            $response = Http::withToken($key)->acceptJson()->connectTimeout(10)->timeout(25)
                 ->post('https://api.openai.com/v1/responses', [
                     'model' => $model,
                     'store' => false,
@@ -27,6 +27,7 @@ final class OpenAiScheduleProvider implements ScheduleProvider
                         .'Meet required offering minutes, preserve locked and out-of-scope entries, and avoid all overlaps. '
                         .'Honor faculty eligibility, room eligibility, room type, capacity and availability. '
                         .'Keep each recorded research block duration and its associated faculty and activity. '
+                        .'When move_research_blocks is false, treat existing research blocks as fixed and return an empty research array. '
                         .'Unscheduled research credit stays unscheduled. Treat workload limits as preferences. '
                         .'Report constraints that prevent a complete timetable in unresolved.',
                     'input' => json_encode($input, JSON_THROW_ON_ERROR),

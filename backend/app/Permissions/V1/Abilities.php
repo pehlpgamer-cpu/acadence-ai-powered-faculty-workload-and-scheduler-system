@@ -25,6 +25,7 @@ final class Abilities
     public const SCHEDULE_VERSIONS_INDEX = 'schedule-versions.index';
     public const SCHEDULE_VERSIONS_MANAGE = 'schedule-versions.manage';
     public const SCHEDULE_VERSIONS_PUBLISH = 'schedule-versions.publish';
+    public const SCHEDULE_GENERATION_RUN = 'schedule-generation.run';
     public const USERS_SHOW = 'users.show';
     public const USERS_CREATE = 'users.create';
     public const USERS_UPDATE = 'users.update';

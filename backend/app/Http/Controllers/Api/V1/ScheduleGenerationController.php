@@ -1,0 +1,91 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Requests\Api\V1\StartScheduleGenerationRequest;
+use App\Jobs\GenerateSchedule;
+use App\Models\AcademicTerm;
+use App\Permissions\V1\Abilities;
+use App\Services\ScheduleVersions;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+final class ScheduleGenerationController
+{
+    public function index(AcademicTerm $academicTerm): JsonResponse
+    {
+        Gate::authorize(Abilities::SCHEDULE_GENERATION_RUN);
+
+        return response()->json(DB::table('schedule_generation_runs')->where('academic_term_id', $academicTerm->id)
+            ->orderByDesc('created_at')->orderByDesc('id')->paginate(15, [
+                'id', 'status', 'schedule_version_id', 'error', 'created_at', 'updated_at',
+            ]));
+    }
+
+    public function store(StartScheduleGenerationRequest $request, AcademicTerm $academicTerm): JsonResponse
+    {
+        $id = DB::transaction(function () use ($request, $academicTerm): string {
+            $actor = $request->user()->id;
+            $term = AcademicTerm::query()->lockForUpdate()->findOrFail($academicTerm->id);
+            // Serialize idempotency keys even when a single user starts jobs across terms.
+            DB::table('users')->where('id', $actor)->lockForUpdate()->first();
+            $existing = DB::table('schedule_generation_runs')->where('requested_by', $actor)
+                ->where('request_key', $request->validated('request_key'))->first();
+            if ($existing !== null) {
+                abort_unless($existing->academic_term_id === $term->id, 409, 'This request key belongs to another term.');
+
+                return $existing->id;
+            }
+
+            DB::table('schedule_generation_runs')->where('academic_term_id', $term->id)
+                ->whereIn('status', ['queued', 'running'])->where('updated_at', '<', now()->subMinutes(15))
+                ->update(['status' => 'failed', 'error' => 'The queue did not complete this run. Check the worker and retry.', 'updated_at' => now()]);
+
+            if (DB::table('schedule_generation_runs')->where('academic_term_id', $term->id)
+                ->whereIn('status', ['queued', 'running'])->exists()) {
+                throw ValidationException::withMessages(['generation' => 'A generation run is already active for this term.']);
+            }
+
+            $version = ScheduleVersions::draft($term, $actor);
+            $id = (string) Str::uuid();
+            DB::table('schedule_generation_runs')->insert([
+                'id' => $id, 'academic_term_id' => $term->id, 'schedule_version_id' => $version,
+                'requested_by' => $actor, 'request_key' => $request->validated('request_key'), 'status' => 'queued',
+                'settings' => json_encode($request->safe()->except('request_key'), JSON_THROW_ON_ERROR),
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::afterCommit(function () use ($id): void {
+                try {
+                    Bus::dispatch(new GenerateSchedule($id));
+                } catch (Throwable) {
+                    DB::table('schedule_generation_runs')->where('id', $id)->where('status', 'queued')
+                        ->update(['status' => 'failed', 'error' => 'Generation could not be sent to the queue.', 'updated_at' => now()]);
+                }
+            });
+
+            return $id;
+        }, 2);
+
+        return response()->json(['id' => $id], 202);
+    }
+
+    public function show(AcademicTerm $academicTerm, string $run): JsonResponse
+    {
+        Gate::authorize(Abilities::SCHEDULE_GENERATION_RUN);
+        $entry = DB::table('schedule_generation_runs')->where('academic_term_id', $academicTerm->id)
+            ->where('id', $run)->first();
+        abort_if($entry === null, 404);
+        $entry->result = $entry->result === null ? null : json_decode($entry->result, true, flags: JSON_THROW_ON_ERROR);
+        $entry->settings = json_decode($entry->settings, true, flags: JSON_THROW_ON_ERROR);
+        unset($entry->request_key);
+
+        return response()->json($entry);
+    }
+}

@@ -70,6 +70,8 @@ final class ScheduleGeneration
 
         return [
             'term_id' => $termId,
+            'move_research_blocks' => $sectionIds === null,
+            'draft_fingerprint' => hash('sha256', $schedules->toJson(JSON_THROW_ON_ERROR)),
             'offerings' => $offerings->map(fn ($entry) => [
                 'id' => $entry->id, 'course_id' => $entry->course_id, 'section_id' => $entry->college_section_id,
                 'student_count' => $entry->collegeSection?->student_quantity, 'required_minutes' => $entry->required_minutes,
