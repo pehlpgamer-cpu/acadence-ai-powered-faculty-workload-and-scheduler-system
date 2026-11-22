@@ -16,6 +16,7 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as AppAboutRouteImport } from './routes/_app/about'
 import { Route as AppBuildingsRouteImport } from './routes/_app/buildings'
 import { Route as AppCoursesRouteImport } from './routes/_app/courses'
+import { Route as AppExportsRouteImport } from './routes/_app/exports'
 import { Route as AppFacultyDesignationsRouteImport } from './routes/_app/faculty-designations'
 import { Route as AppGenerateScheduleRouteImport } from './routes/_app/generate-schedule'
 import { Route as AppManualScheduleRouteImport } from './routes/_app/manual-schedule'
@@ -56,6 +57,11 @@ const AppBuildingsRoute = AppBuildingsRouteImport.update({
 const AppCoursesRoute = AppCoursesRouteImport.update({
   id: '/courses',
   path: '/courses',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppExportsRoute = AppExportsRouteImport.update({
+  id: '/exports',
+  path: '/exports',
   getParentRoute: () => AppRoute,
 } as any)
 const AppFacultyDesignationsRoute = AppFacultyDesignationsRouteImport.update({
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AppAboutRoute
   '/buildings': typeof AppBuildingsRoute
   '/courses': typeof AppCoursesRoute
+  '/exports': typeof AppExportsRoute
   '/faculty-designations': typeof AppFacultyDesignationsRoute
   '/generate-schedule': typeof AppGenerateScheduleRoute
   '/manual-schedule': typeof AppManualScheduleRoute
@@ -116,6 +123,7 @@ export interface FileRoutesByTo {
   '/about': typeof AppAboutRoute
   '/buildings': typeof AppBuildingsRoute
   '/courses': typeof AppCoursesRoute
+  '/exports': typeof AppExportsRoute
   '/faculty-designations': typeof AppFacultyDesignationsRoute
   '/generate-schedule': typeof AppGenerateScheduleRoute
   '/manual-schedule': typeof AppManualScheduleRoute
@@ -133,6 +141,7 @@ export interface FileRoutesById {
   '/_app/about': typeof AppAboutRoute
   '/_app/buildings': typeof AppBuildingsRoute
   '/_app/courses': typeof AppCoursesRoute
+  '/_app/exports': typeof AppExportsRoute
   '/_app/faculty-designations': typeof AppFacultyDesignationsRoute
   '/_app/generate-schedule': typeof AppGenerateScheduleRoute
   '/_app/manual-schedule': typeof AppManualScheduleRoute
@@ -150,6 +159,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/buildings'
     | '/courses'
+    | '/exports'
     | '/faculty-designations'
     | '/generate-schedule'
     | '/manual-schedule'
@@ -165,6 +175,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/buildings'
     | '/courses'
+    | '/exports'
     | '/faculty-designations'
     | '/generate-schedule'
     | '/manual-schedule'
@@ -181,6 +192,7 @@ export interface FileRouteTypes {
     | '/_app/about'
     | '/_app/buildings'
     | '/_app/courses'
+    | '/_app/exports'
     | '/_app/faculty-designations'
     | '/_app/generate-schedule'
     | '/_app/manual-schedule'
@@ -248,6 +260,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCoursesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/exports': {
+      id: '/_app/exports'
+      path: '/exports'
+      fullPath: '/exports'
+      preLoaderRoute: typeof AppExportsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/faculty-designations': {
       id: '/_app/faculty-designations'
       path: '/faculty-designations'
@@ -304,6 +323,7 @@ interface AppRouteChildren {
   AppAboutRoute: typeof AppAboutRoute
   AppBuildingsRoute: typeof AppBuildingsRoute
   AppCoursesRoute: typeof AppCoursesRoute
+  AppExportsRoute: typeof AppExportsRoute
   AppFacultyDesignationsRoute: typeof AppFacultyDesignationsRoute
   AppGenerateScheduleRoute: typeof AppGenerateScheduleRoute
   AppManualScheduleRoute: typeof AppManualScheduleRoute
@@ -317,6 +337,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAboutRoute: AppAboutRoute,
   AppBuildingsRoute: AppBuildingsRoute,
   AppCoursesRoute: AppCoursesRoute,
+  AppExportsRoute: AppExportsRoute,
   AppFacultyDesignationsRoute: AppFacultyDesignationsRoute,
   AppGenerateScheduleRoute: AppGenerateScheduleRoute,
   AppManualScheduleRoute: AppManualScheduleRoute,

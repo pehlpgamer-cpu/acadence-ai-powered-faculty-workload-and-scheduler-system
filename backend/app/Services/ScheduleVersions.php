@@ -48,6 +48,37 @@ final class ScheduleVersions
         ]);
     }
 
+    /**
+     * The version an export reads: the given one, or the latest published one.
+     * Without $allowDrafts a draft never resolves, so self-service sees only released timetables.
+     */
+    public static function forExport(string $termId, ?int $versionId, bool $allowDrafts): ?object
+    {
+        return self::forTerm($termId)
+            ->when(
+                $versionId !== null,
+                fn (Builder $query) => $query->where('id', $versionId),
+                fn (Builder $query) => $query->where('status', 'published')->orderByDesc('version'),
+            )
+            ->when(! $allowDrafts, fn (Builder $query) => $query->where('status', '!=', 'draft'))
+            ->first(['id', 'version', 'status', 'published_at', 'snapshot']);
+    }
+
+    /**
+     * A version's entries and faculty workloads as plain arrays: the frozen snapshot of a
+     * published or archived version, or the live (unvalidated) data of a draft.
+     *
+     * @return array{entries: list<array<string, mixed>>, faculty_workloads: list<array<string, mixed>>}
+     */
+    public static function contents(string $termId, object $version): array
+    {
+        $json = $version->status === 'draft'
+            ? json_encode(self::snapshot($termId, validate: false), JSON_THROW_ON_ERROR)
+            : $version->snapshot;
+
+        return json_decode($json ?? '{"entries":[],"faculty_workloads":[]}', true, flags: JSON_THROW_ON_ERROR);
+    }
+
     public static function snapshot(string $termId, bool $validate = true): array
     {
         if ($validate) {
@@ -55,7 +86,7 @@ final class ScheduleVersions
         }
         $schedules = WorkloadSchedule::query()->where('academic_term_id', $termId);
         $entries = (clone $schedules)->with([
-            'faculty:id,name', 'room', 'courseOffering.course', 'courseOffering.collegeSection',
+            'faculty:id,name', 'room', 'workloadType:id,type', 'courseOffering.course', 'courseOffering.collegeSection.program',
         ])->orderBy('id')->get();
 
         foreach ($entries as $entry) {

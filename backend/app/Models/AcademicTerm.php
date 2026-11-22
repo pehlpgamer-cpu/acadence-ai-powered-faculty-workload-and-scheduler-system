@@ -46,6 +46,19 @@ class AcademicTerm extends Model
         return $this->hasMany(WorkloadSchedule::class);
     }
 
+    /** Printed form for exports, e.g. "1st Semester, A.Y. 2026-2027". */
+    public function displayName(): string
+    {
+        $semester = match ($this->semester) {
+            1 => '1st Semester',
+            2 => '2nd Semester',
+            3 => 'Summer',
+            default => "Semester {$this->semester}",
+        };
+
+        return "{$semester}, A.Y. {$this->academic_year}";
+    }
+
     public function isArchived(): bool
     {
         return $this->status === AcademicTermStatus::Archived;

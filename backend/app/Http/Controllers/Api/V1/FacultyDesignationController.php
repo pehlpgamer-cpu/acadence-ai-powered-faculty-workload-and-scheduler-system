@@ -57,7 +57,11 @@ final class FacultyDesignationController
     #[QueryParameter('page', type: 'int')]
     public function faculty(AcademicTerm $academicTerm): JsonResponse
     {
-        abort_unless(Gate::any([Abilities::FACULTY_DESIGNATIONS_ASSIGN, Abilities::RESEARCH_ACTIVITIES_MANAGE]), 403);
+        abort_unless(Gate::any([
+            Abilities::FACULTY_DESIGNATIONS_ASSIGN,
+            Abilities::RESEARCH_ACTIVITIES_MANAGE,
+            Abilities::SCHEDULE_EXPORTS_FACULTY,
+        ]), 403);
 
         return response()->json(User::role(RoleRecords::ROLES['professor']['name'])
             ->leftJoin('faculty_designation_assignments as assignment', function ($join) use ($academicTerm) {

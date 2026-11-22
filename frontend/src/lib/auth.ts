@@ -17,6 +17,8 @@ export const Abilities = {
   SCHEDULE_VERSIONS_MANAGE: 'schedule-versions.manage',
   SCHEDULE_VERSIONS_PUBLISH: 'schedule-versions.publish',
   SCHEDULE_GENERATION_RUN: 'schedule-generation.run',
+  SCHEDULE_EXPORTS_FACULTY: 'schedule-exports.faculty',
+  SCHEDULE_EXPORTS_OWNER_FACULTY: 'schedule-exports.owner.faculty',
   WORKLOAD_SCHEDULES_INDEX: 'workload-schedules.index',
   WORKLOAD_SCHEDULES_CREATE: 'workload-schedules.create',
   WORKLOAD_SCHEDULES_UPDATE: 'workload-schedules.update',
@@ -87,6 +89,10 @@ export const meQueryOptions = () =>
 
 export const can = (user: CurrentUser | undefined, ability: Ability) =>
   !!user?.permissions.includes(ability)
+
+/** True when the user holds the ability, or any one of a list. */
+export const canAny = (user: CurrentUser | undefined, abilities: Ability | readonly Ability[]) =>
+  (typeof abilities === 'string' ? [abilities] : abilities).some((ability) => can(user, ability))
 
 /** Route guard: token must exist and /auth/me must succeed. */
 export async function requireAuth(queryClient: QueryClient) {

@@ -1,4 +1,4 @@
-import { can } from '#/lib/auth'
+import { canAny } from '#/lib/auth'
 import type { NavGroup } from '#/lib/navigation'
 import { useCurrentUser } from '#/hooks/use-auth'
 import { NavLink } from '#/components/layout/NavLink'
@@ -13,7 +13,7 @@ export function NavMain({ groups }: { groups: NavGroup[] }) {
   const { data: user } = useCurrentUser()
 
   return groups.map((group) => {
-    const items = group.items.filter((item) => !item.ability || can(user, item.ability))
+    const items = group.items.filter((item) => !item.ability || canAny(user, item.ability))
     if (items.length === 0) return null
     return (
       <SidebarGroup key={group.label}>

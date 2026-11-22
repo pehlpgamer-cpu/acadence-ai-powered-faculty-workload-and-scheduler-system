@@ -29,9 +29,7 @@ final class ScheduleVersionController
         Gate::authorize(Abilities::SCHEDULE_VERSIONS_INDEX);
         $record = ScheduleVersions::forTerm($academicTerm->id)->where('id', $version)->first();
         abort_if($record === null, 404);
-        $record->snapshot = $record->status === 'draft'
-            ? ScheduleVersions::snapshot($academicTerm->id, validate: false)
-            : json_decode($record->snapshot, true, flags: JSON_THROW_ON_ERROR);
+        $record->snapshot = ScheduleVersions::contents($academicTerm->id, $record);
 
         return response()->json($record);
     }

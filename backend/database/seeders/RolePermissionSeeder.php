@@ -55,6 +55,7 @@ class RolePermissionSeeder extends Seeder
             // Read everything, change nothing but their own account.
             RoleRecords::ROLES['dean']['name'] => [
                 ...$this->globalReads(),
+                Abilities::SCHEDULE_EXPORTS_FACULTY,
                 ...$ownAccount,
             ],
 
@@ -71,6 +72,7 @@ class RolePermissionSeeder extends Seeder
                 Abilities::PROGRAMS_INDEX, Abilities::PROGRAMS_SHOW,
                 Abilities::WORKLOAD_TYPES_INDEX, Abilities::WORKLOAD_TYPES_SHOW,
                 Abilities::WORKLOAD_SCHEDULES_OWNER_SHOW,
+                Abilities::SCHEDULE_EXPORTS_OWNER_FACULTY,
                 ...$ownAccount,
             ],
         ];

@@ -1,5 +1,6 @@
 import {
   Books,
+  FileXls,
   Buildings,
   ChalkboardTeacher,
   Info,
@@ -13,8 +14,8 @@ export type NavItem = {
   title: string
   to: NonNullable<LinkProps['to']>
   icon: Icon
-  /** Hide the link unless the user holds this ability. */
-  ability?: Ability
+  /** Hide the link unless the user holds this ability (or any of these). */
+  ability?: Ability | readonly Ability[]
 }
 
 export type NavGroup = { label: string; items: NavItem[] }
@@ -40,6 +41,12 @@ export const navigation: NavGroup[] = [
       { title: 'Schedule Versions', to: '/schedule-versions', icon: ChalkboardTeacher, ability: Abilities.SCHEDULE_VERSIONS_INDEX },
       { title: 'Manual Schedule', to: '/manual-schedule', icon: ChalkboardTeacher, ability: Abilities.WORKLOAD_SCHEDULES_INDEX },
       { title: 'Generate Schedule', to: '/generate-schedule', icon: ChalkboardTeacher, ability: Abilities.SCHEDULE_GENERATION_RUN },
+      {
+        title: 'Timetable Exports',
+        to: '/exports',
+        icon: FileXls,
+        ability: [Abilities.SCHEDULE_EXPORTS_FACULTY, Abilities.SCHEDULE_EXPORTS_OWNER_FACULTY],
+      },
       { title: 'Faculty Designations', to: '/faculty-designations', icon: UsersThree },
       {
         title: 'Sections',

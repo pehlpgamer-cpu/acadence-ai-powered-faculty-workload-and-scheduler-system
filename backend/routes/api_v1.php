@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\ProgramController;
 use App\Http\Controllers\Api\V1\RoomController;
 use App\Http\Controllers\Api\V1\ResearchActivityController;
 use App\Http\Controllers\Api\V1\RoomTypeController;
+use App\Http\Controllers\Api\V1\ScheduleExportController;
 use App\Http\Controllers\Api\V1\SchedulingWindowController;
 use App\Http\Controllers\Api\V1\ScheduleVersionController;
 use App\Http\Controllers\Api\V1\ScheduleGenerationController;
@@ -49,6 +50,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('academic-terms/{academic_term}/schedule-versions/{version}', [ScheduleVersionController::class, 'show'])->whereNumber('version');
     Route::post('academic-terms/{academic_term}/schedule-versions/{version}/publish', [ScheduleVersionController::class, 'publish'])->whereNumber('version');
     Route::post('academic-terms/{academic_term}/schedule-versions/{version}/archive', [ScheduleVersionController::class, 'archive'])->whereNumber('version');
+    Route::get('academic-terms/{academic_term}/exports/faculty', [ScheduleExportController::class, 'faculty']);
     Route::get('academic-terms/{academic_term}/generation-runs', [ScheduleGenerationController::class, 'index']);
     Route::get('academic-terms/{academic_term}/generation-preflight', [ScheduleGenerationController::class, 'preflight']);
     Route::post('academic-terms/{academic_term}/generation-runs', [ScheduleGenerationController::class, 'store']);
