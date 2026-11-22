@@ -12,6 +12,7 @@ use App\Models\FacultyDesignation;
 use App\Models\User;
 use App\Models\WorkloadSchedule;
 use App\Permissions\V1\Abilities;
+use App\Services\WorkloadPolicies;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,7 @@ final class FacultyDesignationController
             Abilities::FACULTY_DESIGNATIONS_INDEX,
             Abilities::FACULTY_DESIGNATIONS_MANAGE,
             Abilities::FACULTY_DESIGNATIONS_ASSIGN,
+            Abilities::WORKLOAD_POLICIES_MANAGE,
         ]), 403);
 
         return response()->json(FacultyDesignation::query()->orderBy('name')->get(['id', 'name']));
@@ -77,12 +79,14 @@ final class FacultyDesignationController
 
         $schedules = WorkloadSchedule::query()->where('academic_term_id', $academicTerm->id)
             ->where('faculty_id', $user->id);
+        $policy = WorkloadPolicies::limits($academicTerm->id, $assignment?->faculty_designation_id);
 
         return response()->json([
             'id' => $user->id,
             'name' => $user->name,
             'designation' => $assignment,
-            'workload_policy_status' => 'workload policy not configured',
+            'workload_policy' => $policy,
+            'workload_policy_status' => $policy ? 'configured' : 'workload policy not configured',
             'scheduled_sessions' => Gate::allows('viewAny', WorkloadSchedule::class)
                 || (request()->user()->is($user) && request()->user()->can(Abilities::WORKLOAD_SCHEDULES_OWNER_SHOW))
                 ? $schedules->count() : null,

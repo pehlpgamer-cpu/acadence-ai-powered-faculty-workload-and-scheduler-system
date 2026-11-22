@@ -10,6 +10,7 @@ export const Abilities = {
   FACULTY_DESIGNATIONS_INDEX: 'faculty-designations.index',
   FACULTY_DESIGNATIONS_MANAGE: 'faculty-designations.manage',
   FACULTY_DESIGNATIONS_ASSIGN: 'faculty-designations.assign',
+  WORKLOAD_POLICIES_MANAGE: 'workload-policies.manage',
   ACADEMIC_TERMS_INDEX: 'academic-terms.index',
   COURSES_INDEX: 'courses.index',
   COURSES_CREATE: 'courses.create',

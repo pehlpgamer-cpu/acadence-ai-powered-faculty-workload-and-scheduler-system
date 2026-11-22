@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\ProgramController;
 use App\Http\Controllers\Api\V1\RoomController;
 use App\Http\Controllers\Api\V1\RoomTypeController;
 use App\Http\Controllers\Api\V1\WorkloadScheduleController;
+use App\Http\Controllers\Api\V1\WorkloadPolicyController;
 use App\Http\Controllers\Api\V1\WorkloadTypeController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,6 +35,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('academic-terms/{academic_term}/faculty', [FacultyDesignationController::class, 'faculty']);
     Route::get('academic-terms/{academic_term}/faculty/{user}', [FacultyDesignationController::class, 'show']);
     Route::put('academic-terms/{academic_term}/faculty/{user}/designation', [FacultyDesignationController::class, 'assign']);
+    Route::get('academic-terms/{academic_term}/workload-policies/{faculty_designation}', [WorkloadPolicyController::class, 'show'])->withTrashed();
+    Route::put('academic-terms/{academic_term}/workload-policies/{faculty_designation}', [WorkloadPolicyController::class, 'update']);
 
     Route::prefix('auth')->group(function () {
         Route::post('logout', [AuthController::class, 'logout']);

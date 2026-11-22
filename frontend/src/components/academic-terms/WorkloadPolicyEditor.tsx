@@ -1,0 +1,113 @@
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { FormAlert } from '#/components/common/FormAlert'
+import { QueryContent } from '#/components/common/QueryContent'
+import { Button } from '#/components/ui/button'
+import { Input } from '#/components/ui/input'
+import { Textarea } from '#/components/ui/textarea'
+import { api, errorMessage } from '#/lib/api'
+
+export type WorkloadPolicyLimits = {
+  id: number
+  teaching_limit: string | number
+  research_limit: string | number
+  teaching_unit: string
+  research_unit: string
+}
+
+type Revision = WorkloadPolicyLimits & {
+  credit_conversion_rules: string | null
+  changed_by: number
+  created_at: string
+}
+
+export function WorkloadPolicyEditor({ termId, designations, readOnly }: {
+  termId: string
+  designations: { id: string; name: string }[]
+  readOnly: boolean
+}) {
+  const [designationId, setDesignationId] = useState('')
+  const url = `/academic-terms/${termId}/workload-policies/${designationId}`
+  const query = useQuery({
+    queryKey: ['faculty-designations', 'workload-policy', termId, designationId],
+    queryFn: async () => (await api.get<{ data: Revision[] }>(url)).data.data,
+    enabled: !!designationId,
+  })
+
+  return (
+    <section className="space-y-3 rounded-lg border p-4">
+      <h2 className="text-lg font-semibold">Workload policies</h2>
+      <label className="grid max-w-sm gap-1">
+        Designation
+        <select className="rounded-md border bg-background p-2" value={designationId}
+          onChange={(event) => setDesignationId(event.target.value)}>
+          <option value="">Select a designation</option>
+          {designations.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </label>
+      {designationId && (
+        <QueryContent query={query} loadingLabel="Loading workload policy">
+          {(revisions) => (
+            <>
+              {!readOnly && <PolicyForm key={`${designationId}:${revisions[0]?.id}`} url={url} current={revisions[0]} />}
+              {revisions.length ? (
+                <details>
+                  <summary className="cursor-pointer">Policy history</summary>
+                  <ol className="divide-y">
+                    {revisions.map((revision) => (
+                      <li key={revision.id} className="py-2">
+                        <p>{revision.created_at} · User #{revision.changed_by}</p>
+                        <p>Teaching {revision.teaching_limit} {revision.teaching_unit} · Research {revision.research_limit} {revision.research_unit}</p>
+                        {revision.credit_conversion_rules && <p className="whitespace-pre-wrap">{revision.credit_conversion_rules}</p>}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              ) : <p>workload policy not configured</p>}
+            </>
+          )}
+        </QueryContent>
+      )}
+    </section>
+  )
+}
+
+function PolicyForm({ url, current }: { url: string; current?: Revision }) {
+  const client = useQueryClient()
+  const save = useMutation({
+    mutationFn: (fields: FormData) => api.put(url, Object.fromEntries(fields)),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['faculty-designations'] }),
+  })
+
+  return (
+    <form className="space-y-3" onSubmit={(event) => {
+      event.preventDefault()
+      save.mutate(new FormData(event.currentTarget))
+    }}>
+      {save.error && <FormAlert message={errorMessage(save.error)} />}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1">
+          Teaching limit
+          <Input name="teaching_limit" type="number" min="0" max="99999999.99" step="0.01" required defaultValue={current?.teaching_limit} />
+        </label>
+        <label className="grid gap-1">
+          Teaching unit
+          <Input name="teaching_unit" required maxLength={40} defaultValue={current?.teaching_unit} />
+        </label>
+        <label className="grid gap-1">
+          Research limit
+          <Input name="research_limit" type="number" min="0" max="99999999.99" step="0.01" required defaultValue={current?.research_limit} />
+        </label>
+        <label className="grid gap-1">
+          Research unit
+          <Input name="research_unit" required maxLength={40} defaultValue={current?.research_unit} />
+        </label>
+      </div>
+      <label className="grid gap-1">
+        Workload-credit conversion rules
+        <Textarea name="credit_conversion_rules" maxLength={4000} defaultValue={current?.credit_conversion_rules ?? ''} />
+      </label>
+      <Button disabled={save.isPending}>Save policy</Button>
+    </form>
+  )
+}

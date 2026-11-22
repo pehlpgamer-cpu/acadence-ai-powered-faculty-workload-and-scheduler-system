@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { TermScope } from '#/components/academic-terms/TermScope'
+import { WorkloadPolicyEditor, type WorkloadPolicyLimits } from '#/components/academic-terms/WorkloadPolicyEditor'
 import { FormAlert } from '#/components/common/FormAlert'
 import { PageHeader } from '#/components/common/PageHeader'
 import { QueryContent } from '#/components/common/QueryContent'
@@ -24,6 +25,7 @@ type Profile = {
   designation: { designation_name: string } | null
   scheduled_sessions: number | null
   workload_policy_status: string
+  workload_policy: WorkloadPolicyLimits | null
 }
 
 const catalogUrl = '/faculty-designations'
@@ -34,10 +36,11 @@ function FacultyDesignationsPage() {
   const canList = useCan(Abilities.FACULTY_DESIGNATIONS_INDEX)
   const canManage = useCan(Abilities.FACULTY_DESIGNATIONS_MANAGE)
   const canAssign = useCan(Abilities.FACULTY_DESIGNATIONS_ASSIGN)
+  const canManagePolicy = useCan(Abilities.WORKLOAD_POLICIES_MANAGE)
   const catalog = useQuery({
     queryKey: [...queryRoot, 'catalog'],
     queryFn: async () => (await api.get<Designation[]>(catalogUrl)).data,
-    enabled: canList || canAssign || canManage,
+    enabled: canList || canAssign || canManage || canManagePolicy,
   })
 
   return (
@@ -51,8 +54,15 @@ function FacultyDesignationsPage() {
       {user && (
         <TermScope>
           {(term, readOnly) => (
-            <FacultyTerm key={term.id} termId={term.id} userId={user.id}
-              canAssign={canAssign} readOnly={readOnly} designations={catalog.data ?? []} />
+            <>
+              {canManagePolicy && (
+                <QueryContent query={catalog} loadingLabel="Loading policy designations">
+                  {(designations) => <WorkloadPolicyEditor key={term.id} termId={term.id} designations={designations} readOnly={readOnly} />}
+                </QueryContent>
+              )}
+              <FacultyTerm key={term.id} termId={term.id} userId={user.id}
+                canAssign={canAssign} readOnly={readOnly} designations={catalog.data ?? []} />
+            </>
           )}
         </TermScope>
       )}
@@ -193,7 +203,14 @@ function FacultyTerm({ termId, userId, canAssign, readOnly, designations }: {
             <p>Designation: {data.designation?.designation_name ?? 'Unassigned'}</p>
             <h3 className="font-medium">Workload summary</h3>
             {data.scheduled_sessions !== null && <p>Scheduled sessions: {data.scheduled_sessions}</p>}
-            <p className="text-muted-foreground">{data.workload_policy_status}</p>
+            {data.workload_policy ? (
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3">
+                <dt>Teaching limit</dt>
+                <dd>{data.workload_policy.teaching_limit} {data.workload_policy.teaching_unit}</dd>
+                <dt>Research limit</dt>
+                <dd>{data.workload_policy.research_limit} {data.workload_policy.research_unit}</dd>
+              </dl>
+            ) : <p className="text-muted-foreground">{data.workload_policy_status}</p>}
           </div>
         )}
       </QueryContent>

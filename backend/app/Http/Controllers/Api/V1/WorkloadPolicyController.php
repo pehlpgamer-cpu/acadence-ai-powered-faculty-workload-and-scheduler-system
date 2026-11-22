@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Requests\Api\V1\SaveWorkloadPolicyRequest;
+use App\Models\AcademicTerm;
+use App\Models\FacultyDesignation;
+use App\Permissions\V1\Abilities;
+use App\Services\WorkloadPolicies;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+
+final class WorkloadPolicyController
+{
+    public function show(AcademicTerm $academicTerm, FacultyDesignation $facultyDesignation): JsonResponse
+    {
+        Gate::authorize(Abilities::WORKLOAD_POLICIES_MANAGE);
+        abort_if($academicTerm->trashed(), 404);
+
+        return response()->json(['data' => WorkloadPolicies::revisions($academicTerm->id, $facultyDesignation->id)->get()]);
+    }
+
+    public function update(SaveWorkloadPolicyRequest $request, AcademicTerm $academicTerm, FacultyDesignation $facultyDesignation): JsonResponse
+    {
+        $id = DB::transaction(function () use ($request, $academicTerm, $facultyDesignation) {
+            $term = AcademicTerm::query()->lockForUpdate()->findOrFail($academicTerm->id);
+            if ($term->isArchived()) {
+                throw ValidationException::withMessages(['academic_term_id' => 'This academic term is archived.']);
+            }
+
+            $designation = FacultyDesignation::query()->lockForUpdate()->findOrFail($facultyDesignation->id);
+
+            return DB::table('workload_policy_revisions')->insertGetId([
+                ...$request->validated(),
+                'academic_term_id' => $term->id,
+                'faculty_designation_id' => $designation->id,
+                'changed_by' => $request->user()->id,
+                'created_at' => now(),
+            ]);
+        }, 2);
+
+        return response()->json(['id' => $id], 201);
+    }
+}
