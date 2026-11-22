@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\GenderController;
 use App\Http\Controllers\Api\V1\FacultyDesignationController;
 use App\Http\Controllers\Api\V1\ProgramController;
 use App\Http\Controllers\Api\V1\RoomController;
+use App\Http\Controllers\Api\V1\ResearchActivityController;
 use App\Http\Controllers\Api\V1\RoomTypeController;
 use App\Http\Controllers\Api\V1\WorkloadScheduleController;
 use App\Http\Controllers\Api\V1\WorkloadPolicyController;
@@ -35,6 +36,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('academic-terms/{academic_term}/faculty', [FacultyDesignationController::class, 'faculty']);
     Route::get('academic-terms/{academic_term}/faculty/{user}', [FacultyDesignationController::class, 'show']);
     Route::put('academic-terms/{academic_term}/faculty/{user}/designation', [FacultyDesignationController::class, 'assign']);
+    Route::post('academic-terms/{academic_term}/faculty/{user}/research-activities', [ResearchActivityController::class, 'store']);
+    Route::put('academic-terms/{academic_term}/faculty/{user}/research-activities/{activity}', [ResearchActivityController::class, 'update'])->whereNumber('activity');
+    Route::delete('academic-terms/{academic_term}/faculty/{user}/research-activities/{activity}', [ResearchActivityController::class, 'destroy'])->whereNumber('activity');
     Route::get('academic-terms/{academic_term}/workload-policies/{faculty_designation}', [WorkloadPolicyController::class, 'show'])->withTrashed();
     Route::put('academic-terms/{academic_term}/workload-policies/{faculty_designation}', [WorkloadPolicyController::class, 'update']);
 

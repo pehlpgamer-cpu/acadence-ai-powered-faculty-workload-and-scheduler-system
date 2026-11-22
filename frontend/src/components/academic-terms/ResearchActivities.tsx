@@ -1,0 +1,140 @@
+import { useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Button } from '#/components/ui/button'
+import { Input } from '#/components/ui/input'
+import { FormAlert } from '#/components/common/FormAlert'
+import { api, errorMessage } from '#/lib/api'
+import { scheduleDays } from '#/lib/workload-schedules'
+
+type Block = { day: string; time_start: string; time_end: string }
+type Activity = {
+  id: number
+  title: string
+  credited_workload: string | number
+  blocks: Block[]
+}
+
+export type ResearchSummary = { credited_workload: string; activities: Activity[] }
+
+export function ResearchActivities({ summary, url, editable, unit }: {
+  summary: ResearchSummary
+  url: string
+  editable: boolean
+  unit?: string
+}) {
+  const client = useQueryClient()
+  const [editing, setEditing] = useState<Activity | null>()
+  const [blocks, setBlocks] = useState<Block[]>([])
+  const [removing, setRemoving] = useState<number>()
+  const save = useMutation({
+    mutationFn: async (values: FormData) => {
+      const input = { ...Object.fromEntries(values), blocks }
+      if (editing) await api.put(`${url}/${editing.id}`, input)
+      else await api.post(url, input)
+    },
+    onSuccess: async () => {
+      setEditing(undefined)
+      await client.invalidateQueries({ queryKey: ['faculty-designations'] })
+    },
+  })
+  const remove = useMutation({
+    mutationFn: (id: number) => api.delete(`${url}/${id}`),
+    onSuccess: async () => {
+      setRemoving(undefined)
+      setEditing(undefined)
+      await client.invalidateQueries({ queryKey: ['faculty-designations'] })
+    },
+  })
+  const edit = (activity: Activity | null) => {
+    setEditing(activity)
+    setBlocks(activity?.blocks.map((block) => ({
+      day: block.day,
+      time_start: block.time_start.slice(0, 5),
+      time_end: block.time_end.slice(0, 5),
+    })) ?? [])
+    save.reset()
+  }
+
+  return (
+    <section className="space-y-3 border-t pt-3">
+      <h3 className="font-medium">Research activities</h3>
+      <p>Credited research workload: {summary.credited_workload} {unit}</p>
+      {editable && <Button variant="outline" onClick={() => edit(null)}>Add research activity</Button>}
+      {remove.error && <FormAlert message={errorMessage(remove.error)} />}
+      <ul className="divide-y">
+        {summary.activities.map((activity) => (
+          <li key={activity.id} className="space-y-2 py-2">
+            <p>{activity.title} · {activity.credited_workload} {unit}</p>
+            {editable && (
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" onClick={() => edit(activity)}>Edit</Button>
+                {removing === activity.id ? (
+                  <>
+                    <Button variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate(activity.id)}>Confirm removal</Button>
+                    <Button variant="ghost" onClick={() => setRemoving(undefined)}>Cancel</Button>
+                  </>
+                ) : <Button variant="ghost" onClick={() => setRemoving(activity.id)}>Remove</Button>}
+              </div>
+            )}
+            {!activity.blocks.length && <p className="text-muted-foreground">Unscheduled</p>}
+          </li>
+        ))}
+      </ul>
+      {summary.activities.some((activity) => activity.blocks.length > 0) && (
+        <div className="space-y-2">
+          <h4 className="font-medium">Research timetable</h4>
+          <table className="w-full text-left text-sm">
+            <thead><tr><th>Day</th><th>Time</th><th>Activity</th></tr></thead>
+            <tbody>
+              {scheduleDays.flatMap((day) => summary.activities.flatMap((activity) =>
+                activity.blocks.filter((block) => block.day === day).map((block) => (
+                  <tr key={`${activity.id}:${day}:${block.time_start}:${block.time_end}`}>
+                    <td className="capitalize">{day}</td>
+                    <td>{block.time_start.slice(0, 5)}–{block.time_end.slice(0, 5)}</td>
+                    <td>{activity.title}</td>
+                  </tr>
+                )),
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {editable && editing !== undefined && (
+        <form key={editing?.id ?? 'new'} className="space-y-3 rounded-md border p-3" onSubmit={(event) => {
+          event.preventDefault()
+          save.mutate(new FormData(event.currentTarget))
+        }}>
+          {save.error && <FormAlert message={errorMessage(save.error)} />}
+          <label className="grid gap-1">Title<Input name="title" required maxLength={255} defaultValue={editing?.title} /></label>
+          <label className="grid gap-1">Credited workload<Input name="credited_workload" required type="number" min="0" max="99999999.99" step="0.01" defaultValue={editing?.credited_workload} /></label>
+          {blocks.map((block, index) => (
+            <fieldset key={index} className="flex flex-wrap items-end gap-2">
+              <legend>Research block {index + 1}</legend>
+              {(['day', 'time_start', 'time_end'] as const).map((field) => {
+                const change = (value: string) => setBlocks((previous) => previous.map((entry, i) =>
+                  i === index ? { ...entry, [field]: value } : entry,
+                ))
+                return (
+                  <label key={field} className="grid gap-1">
+                    {{ day: 'Day', time_start: 'Start', time_end: 'End' }[field]}
+                    {field === 'day' ? (
+                      <select className="rounded-md border bg-background p-2" value={block.day} onChange={(event) => change(event.target.value)}>
+                        {scheduleDays.map((day) => <option key={day} value={day}>{day}</option>)}
+                      </select>
+                    ) : <Input type="time" required value={block[field]} onChange={(event) => change(event.target.value)} />}
+                  </label>
+                )
+              })}
+              <Button type="button" variant="ghost" onClick={() => setBlocks(blocks.filter((_, i) => i !== index))}>Remove block</Button>
+            </fieldset>
+          ))}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" disabled={blocks.length >= 100} onClick={() => setBlocks([...blocks, { day: 'mon', time_start: '', time_end: '' }])}>Add scheduled block</Button>
+            <Button disabled={save.isPending}>Save activity</Button>
+            <Button type="button" variant="ghost" onClick={() => setEditing(undefined)}>Cancel</Button>
+          </div>
+        </form>
+      )}
+    </section>
+  )
+}

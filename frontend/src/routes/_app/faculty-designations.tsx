@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { TermScope } from '#/components/academic-terms/TermScope'
+import { ResearchActivities, type ResearchSummary } from '#/components/academic-terms/ResearchActivities'
 import { WorkloadPolicyEditor, type WorkloadPolicyLimits } from '#/components/academic-terms/WorkloadPolicyEditor'
 import { FormAlert } from '#/components/common/FormAlert'
 import { PageHeader } from '#/components/common/PageHeader'
@@ -26,6 +27,7 @@ type Profile = {
   scheduled_sessions: number | null
   workload_policy_status: string
   workload_policy: WorkloadPolicyLimits | null
+  research: ResearchSummary | null
 }
 
 const catalogUrl = '/faculty-designations'
@@ -146,12 +148,13 @@ function FacultyTerm({ termId, userId, canAssign, readOnly, designations }: {
   const [page, setPage] = useState(1)
   const [facultyId, setFacultyId] = useState(userId)
   const [designationId, setDesignationId] = useState('')
+  const canManageResearch = useCan(Abilities.RESEARCH_ACTIVITIES_MANAGE)
   const url = `/academic-terms/${termId}/faculty`
   const client = useQueryClient()
   const faculty = useQuery({
     queryKey: [...queryRoot, termId, 'faculty', page],
     queryFn: async () => (await api.get<FacultyPage>(url, { params: { page } })).data,
-    enabled: canAssign,
+    enabled: canAssign || canManageResearch,
   })
   const profile = useQuery({
     queryKey: [...queryRoot, termId, 'profile', facultyId],
@@ -167,7 +170,7 @@ function FacultyTerm({ termId, userId, canAssign, readOnly, designations }: {
 
   return (
     <section className="space-y-4 rounded-lg border p-4">
-      {canAssign && (
+      {(canAssign || canManageResearch) && (
         <QueryContent query={faculty} loadingLabel="Loading faculty">
           {({ data, last_page }) => (
             <div className="space-y-2">
@@ -211,6 +214,12 @@ function FacultyTerm({ termId, userId, canAssign, readOnly, designations }: {
                 <dd>{data.workload_policy.research_limit} {data.workload_policy.research_unit}</dd>
               </dl>
             ) : <p className="text-muted-foreground">{data.workload_policy_status}</p>}
+            {data.research && (
+              <ResearchActivities key={facultyId} summary={data.research}
+                url={`${url}/${facultyId}/research-activities`}
+                unit={data.workload_policy?.research_unit}
+                editable={canManageResearch && !readOnly && !!faculty.data?.data.some((member) => member.id === facultyId)} />
+            )}
           </div>
         )}
       </QueryContent>

@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\WorkloadSchedule;
 use App\Permissions\V1\Abilities;
 use App\Services\WorkloadPolicies;
+use App\Services\ResearchActivities;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -56,7 +57,7 @@ final class FacultyDesignationController
     #[QueryParameter('page', type: 'int')]
     public function faculty(AcademicTerm $academicTerm): JsonResponse
     {
-        Gate::authorize(Abilities::FACULTY_DESIGNATIONS_ASSIGN);
+        abort_unless(Gate::any([Abilities::FACULTY_DESIGNATIONS_ASSIGN, Abilities::RESEARCH_ACTIVITIES_MANAGE]), 403);
 
         return response()->json(User::role(RoleRecords::ROLES['professor']['name'])
             ->leftJoin('faculty_designation_assignments as assignment', function ($join) use ($academicTerm) {
@@ -70,7 +71,7 @@ final class FacultyDesignationController
     public function show(AcademicTerm $academicTerm, User $user): JsonResponse
     {
         abort_unless(Gate::allows('view', $user)
-            || (Gate::allows(Abilities::FACULTY_DESIGNATIONS_ASSIGN)
+            || (Gate::any([Abilities::FACULTY_DESIGNATIONS_ASSIGN, Abilities::RESEARCH_ACTIVITIES_MANAGE])
                 && $user->hasRole(RoleRecords::ROLES['professor']['name'])), 403);
 
         $assignment = DB::table('faculty_designation_assignments')
@@ -80,16 +81,18 @@ final class FacultyDesignationController
         $schedules = WorkloadSchedule::query()->where('academic_term_id', $academicTerm->id)
             ->where('faculty_id', $user->id);
         $policy = WorkloadPolicies::limits($academicTerm->id, $assignment?->faculty_designation_id);
+        $canReadWorkload = Gate::allows('viewAny', WorkloadSchedule::class)
+            || (request()->user()->is($user) && request()->user()->can(Abilities::WORKLOAD_SCHEDULES_OWNER_SHOW));
 
         return response()->json([
             'id' => $user->id,
             'name' => $user->name,
             'designation' => $assignment,
             'workload_policy' => $policy,
+            'research' => $canReadWorkload || Gate::allows(Abilities::RESEARCH_ACTIVITIES_MANAGE)
+                ? ResearchActivities::summary($academicTerm->id, $user->id) : null,
             'workload_policy_status' => $policy ? 'configured' : 'workload policy not configured',
-            'scheduled_sessions' => Gate::allows('viewAny', WorkloadSchedule::class)
-                || (request()->user()->is($user) && request()->user()->can(Abilities::WORKLOAD_SCHEDULES_OWNER_SHOW))
-                ? $schedules->count() : null,
+            'scheduled_sessions' => $canReadWorkload ? $schedules->count() : null,
         ]);
     }
 
