@@ -136,3 +136,82 @@ it('keeps warnings on a separate table sheet', function (): void {
         ->and($warnings->getCell('A4')->getValue())->toBe('DELA CRUZ, JUAN')
         ->and($warnings->getCell('B4')->getValue())->toEqual(3);
 });
+
+it('keeps every room cell merged over exactly the rows of its activity block', function (): void {
+    $workbook = new TimetableWorkbook;
+    $workbook->addTimetable(sectionSheet([
+        TimetableActivity::fromTimes(Weekday::Tuesday, '08:00', '11:00', 'offering-4', 'IT 303', 'Systems', 'R. REYES', 'CL 3'),
+        TimetableActivity::fromTimes(Weekday::Thursday, '13:00', '13:30', 'offering-5', 'IT 304', 'Methods', 'R. REYES', 'RM 1'),
+    ]));
+    $sheet = roundTrip($workbook)->getSheetByName('BSIT 3-F3');
+
+    $dayBlocks = [];
+    foreach (array_keys($sheet->getMergeCells()) as $range) {
+        [$from, $to] = explode(':', $range);
+        preg_match('/^([A-Z]+)(\d+)$/', $from, $start);
+        preg_match('/^([A-Z]+)(\d+)$/', $to, $end);
+        // Grid blocks sit between the header (row 6) and the summary (row 29+), in day columns B, D, F, H, J.
+        if ($start[1] === $end[1] && (int) $start[2] > 6 && (int) $end[2] < 28 && in_array($start[1], ['B', 'D', 'F', 'H', 'J'], true)) {
+            $dayBlocks[] = [$start[1], (int) $start[2], (int) $end[2]];
+        }
+    }
+
+    expect($dayBlocks)->not->toBeEmpty();
+    foreach ($dayBlocks as [$column, $top, $bottom]) {
+        $room = chr(ord($column) + 1);
+        expect(array_keys($sheet->getMergeCells()))->toContain("{$room}{$top}:{$room}{$bottom}");
+    }
+    // A single-slot block is not merged, but still fills its own day and room cells.
+    expect($sheet->getCell('H18')->getValue())->toBe('IT 304 · R. REYES')
+        ->and($sheet->getCell('I18')->getValue())->toBe('RM 1');
+});
+
+it('shortens a long title in a short block instead of clipping it, and keeps it whole in the summary', function (): void {
+    $title = 'Special Topics in Information Technology: Emerging Platforms, Cloud Native Architecture and Practice';
+    $workbook = new TimetableWorkbook;
+    $workbook->addTimetable(new TimetableSheet('Long', [], [
+        TimetableActivity::fromTimes(Weekday::Monday, '07:30', '08:00', 'long', 'IT 499', $title, 'J. DELA CRUZ', 'CL 1'),
+        TimetableActivity::fromTimes(Weekday::Tuesday, '07:30', '10:30', 'long', 'IT 499', $title, 'J. DELA CRUZ', 'CL 1'),
+    ], [new TimetableCourseRow('IT 499', $title, 3.0, 'J. DELA CRUZ')]));
+    $sheet = roundTrip($workbook)->getSheetByName('Long');
+
+    // No headings: the grid header is row 1, slots start on row 2, the summary header is row 24.
+    expect($sheet->getCell('B2')->getValue())->toBe('IT 499 · J. DELA CRUZ')
+        ->and($sheet->getCell('D2')->getValue())->toBe("IT 499\n{$title}\nJ. DELA CRUZ")
+        ->and($sheet->getCell('C25')->getValue())->toBe($title)
+        ->and($sheet->getStyle('C25')->getAlignment()->getWrapText())->toBeTrue();
+});
+
+it('survives control characters and keeps an added weekend day on one printed page width', function (): void {
+    $workbook = new TimetableWorkbook;
+    $workbook->addTimetable(new TimetableSheet('Week', ['Bell'.chr(7).' schedule'], [
+        TimetableActivity::fromTimes(Weekday::Sunday, '07:30', '09:00', 'a', "IT\t301", "Line\x01break"),
+    ]));
+    $sheet = roundTrip($workbook)->getSheetByName('Week');
+
+    expect($sheet->getCell('L3')->getValue())->toBe('SUNDAY')
+        ->and($sheet->getCell('A1')->getValue())->toContain('schedule')
+        ->and($sheet->getPageSetup()->getFitToWidth())->toBe(1)
+        ->and($sheet->getPageSetup()->getPrintArea())->toStartWith('A1:M');
+});
+
+it('writes a valid package with no formulas anywhere', function (): void {
+    $workbook = new TimetableWorkbook;
+    $workbook->addTimetable(sectionSheet());
+    $workbook->addTable('History', 'Reserved name', ['A'], [['=1+1'], ['+SUM(A1)'], ['@cmd']]);
+    $path = tempnam(sys_get_temp_dir(), 'package').'.xlsx';
+    $workbook->save($path);
+
+    $zip = new ZipArchive;
+    expect($zip->open($path))->toBeTrue()
+        ->and($zip->locateName('[Content_Types].xml'))->not->toBeFalse()
+        ->and($zip->getFromName('xl/workbook.xml'))->toContain('name="History (2)"');
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $name = $zip->getNameIndex($i);
+        if (str_starts_with($name, 'xl/worksheets/sheet')) {
+            expect($zip->getFromName($name))->not->toContain('<f>')->not->toContain('<f ');
+        }
+    }
+    $zip->close();
+    unlink($path);
+});

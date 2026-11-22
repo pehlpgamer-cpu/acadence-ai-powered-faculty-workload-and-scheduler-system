@@ -69,3 +69,10 @@ it('makes valid unique sheet names', function (): void {
         ->and($names->claim(str_repeat('z', 40)))->toEndWith(' (2)')
         ->and($names->claim("''"))->toBe('Sheet');
 });
+
+it('never uses a sheet name Excel reserves', function (): void {
+    $names = new SheetNames;
+
+    expect($names->claim('History'))->toBe('History (2)')
+        ->and($names->claim('history'))->toBe('history (3)');
+});
