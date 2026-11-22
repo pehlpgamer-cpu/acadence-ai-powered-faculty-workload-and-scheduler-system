@@ -55,7 +55,17 @@ final class AuthController
 
     public function me(Request $request): JsonResponse
     {
-        return $this->ok('User retrieved', $request->user());
+        /** @var User $user */
+        $user = $request->user();
+
+        // Roles and permissions let the SPA hide actions the API would reject (403).
+        return $this->ok('User retrieved', [
+            'id' => $user->getKey(),
+            'name' => $user->name,
+            'email' => $user->email,
+            'roles' => $user->getRoleNames()->values()->all(),
+            'permissions' => $user->getAllPermissions()->pluck('name')->values()->all(),
+        ]);
     }
 
     public function logout(Request $request): JsonResponse

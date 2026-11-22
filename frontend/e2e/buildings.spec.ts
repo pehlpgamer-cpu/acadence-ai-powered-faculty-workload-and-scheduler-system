@@ -1,6 +1,28 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+
+const ADMIN_PERMISSIONS = [
+  'buildings.index',
+  'buildings.show',
+  'buildings.create',
+  'buildings.update',
+  'buildings.delete',
+]
+
+/** Mirrors GET /api/v1/auth/me (AuthController@me). */
+function mockMe(page: Page, permissions = ADMIN_PERMISSIONS, roles = ['registrar']) {
+  return page.route('**/api/v1/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        data: { id: 1, name: 'Admin', email: 'admin@email.com', roles, permissions },
+        message: 'User retrieved',
+        status: 200,
+      },
+    }),
+  )
+}
 
 test('login validates input and signs in', async ({ page }) => {
+  await mockMe(page)
   await page.route('**/api/v1/auth/login', (route) =>
     route.fulfill({ json: { data: { access_token: 'test-token' } } }),
   )
@@ -11,7 +33,8 @@ test('login validates input and signs in', async ({ page }) => {
   )
   await page.goto('/login')
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('alert')).toContainText('valid email')
+  await expect(page.getByText('Enter a valid email')).toBeVisible()
+  await expect(page.getByText('Password is required')).toBeVisible()
   await page.getByLabel('Email').fill('admin@example.com')
   await page.getByLabel('Password').fill('password')
   await page.getByRole('button', { name: 'Sign in' }).click()
@@ -22,6 +45,7 @@ test('login validates input and signs in', async ({ page }) => {
 test('building create, search, pagination, edit and delete', async ({
   page,
 }) => {
+  await mockMe(page)
   await page.addInitScript(() => sessionStorage.setItem('token', 'test-token'))
   let buildings = [
     {
@@ -87,6 +111,7 @@ test('building create, search, pagination, edit and delete', async ({
 test('registration validates passwords and creates an account', async ({
   page,
 }) => {
+  await mockMe(page)
   await page.route('**/api/v1/auth/register', (route) =>
     route.fulfill({ json: { data: { access_token: 'test-token' } } }),
   )
@@ -106,4 +131,51 @@ test('registration validates passwords and creates an account', async ({
   await page.getByLabel('Confirm password').fill('StrongPassword123!')
   await page.getByRole('button', { name: 'Create account' }).click()
   await expect(page).toHaveURL(/buildings/)
+})
+
+test('read-only roles do not see create, edit or delete actions', async ({
+  page,
+}) => {
+  await mockMe(page, ['buildings.index', 'buildings.show'], ['professor'])
+  await page.addInitScript(() => sessionStorage.setItem('token', 'test-token'))
+  await page.route('**/api/v1/buildings**', (route) =>
+    route.fulfill({
+      json: {
+        data: [{ id: '1', name: 'Library', floors: 2, rooms: 10, google_map_link: null }],
+        current_page: 1,
+        last_page: 1,
+        total: 1,
+      },
+    }),
+  )
+  await page.goto('/buildings')
+  await expect(page.getByRole('cell', { name: 'Library', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add building' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Edit/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Delete/ })).toHaveCount(0)
+})
+
+test('server validation errors show under the matching field', async ({
+  page,
+}) => {
+  await mockMe(page)
+  await page.addInitScript(() => sessionStorage.setItem('token', 'test-token'))
+  await page.route('**/api/v1/buildings**', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({
+          status: 422,
+          json: {
+            message: 'The name has already been taken.',
+            errors: { name: ['The name has already been taken.'] },
+          },
+        })
+      : route.fulfill({
+          json: { data: [], current_page: 1, last_page: 1, total: 0 },
+        }),
+  )
+  await page.goto('/buildings')
+  await page.getByRole('button', { name: 'Add building' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Library')
+  await page.getByRole('button', { name: 'Save building' }).click()
+  await expect(page.getByText('The name has already been taken.')).toBeVisible()
 })

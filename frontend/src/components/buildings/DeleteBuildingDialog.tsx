@@ -1,6 +1,9 @@
+import { errorMessage } from '#/lib/api'
 import type { Building } from '#/lib/buildings'
+import { useDeleteBuilding } from '#/hooks/use-buildings'
+import { FormAlert } from '#/components/common/FormAlert'
 import { Button } from '#/components/ui/button'
-import { Alert, AlertDescription } from '#/components/ui/alert'
+import { Spinner } from '#/components/ui/spinner'
 import {
   Dialog,
   DialogContent,
@@ -10,49 +13,50 @@ import {
 } from '#/components/ui/dialog'
 
 type Props = {
-  deleting: Building | null
-  error: string
-  isPending: boolean
-  onCancel: () => void
-  onConfirm: () => void
+  building: Building | null
+  onClose: () => void
+  onDeleted: () => void
 }
 
-export function DeleteBuildingDialog({
-  deleting,
-  error,
-  isPending,
-  onCancel,
-  onConfirm,
-}: Props) {
+export function DeleteBuildingDialog({ building, onClose, onDeleted }: Props) {
+  const remove = useDeleteBuilding()
+
   return (
     <Dialog
-      open={!!deleting}
-      onOpenChange={(value) => {
-        if (!value) onCancel()
+      open={!!building}
+      onOpenChange={(open) => {
+        if (!open) {
+          remove.reset()
+          onClose()
+        }
       }}
     >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Delete building?</DialogTitle>
           <DialogDescription>
-            Are you sure you want to delete {deleting?.name}?
+            Are you sure you want to delete {building?.name}?
           </DialogDescription>
         </DialogHeader>
-        {error && (
-          <Alert variant="destructive" role="alert">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+        <FormAlert message={remove.error ? errorMessage(remove.error) : null} />
         <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={onCancel}>
+          <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
           <Button
             variant="destructive"
-            disabled={isPending}
-            onClick={onConfirm}
+            disabled={remove.isPending}
+            onClick={() =>
+              building &&
+              remove.mutate(building.id, {
+                onSuccess: () => {
+                  remove.reset()
+                  onDeleted()
+                },
+              })
+            }
           >
-            Delete building
+            {remove.isPending && <Spinner />} Delete building
           </Button>
         </div>
       </DialogContent>

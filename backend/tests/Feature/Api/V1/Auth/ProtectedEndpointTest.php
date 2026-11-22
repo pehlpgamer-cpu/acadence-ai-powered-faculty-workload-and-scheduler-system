@@ -29,3 +29,17 @@ test('a Sanctum bearer token authenticates the current user', function () {
         ->assertJsonPath('data.email', $user->email)
         ->assertJsonMissingPath('data.password');
 });
+
+test('the current user includes roles and permissions for the frontend', function () {
+    $user = User::factory()->create();
+    $user->assignRole('professor');
+
+    $this->withToken($user->createToken('test suite')->plainTextToken)
+        ->getJson(Api::uriPath(ApiVersion::V1, Endpoint::Auth, '/me'))
+        ->assertOk()
+        ->assertJsonPath('data.name', $user->name)
+        ->assertJsonPath('data.roles', ['professor'])
+        ->assertJsonFragment(['permissions' => array_values(
+            $user->getAllPermissions()->pluck('name')->all()
+        )]);
+});

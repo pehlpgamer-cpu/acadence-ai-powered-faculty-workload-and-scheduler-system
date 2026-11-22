@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from '@tanstack/react-router'
-import { useMutation } from '@tanstack/react-query'
-import { Buildings } from '@phosphor-icons/react'
-import { z } from 'zod'
-import { api, errorMessage } from '#/lib/api'
-import { Button } from '#/components/ui/button'
-import { Input } from '#/components/ui/input'
-import { Label } from '#/components/ui/label'
+import { Link } from '@tanstack/react-router'
+import { errorMessage, fieldErrors } from '#/lib/api'
+import { loginSchema, registerSchema } from '#/lib/auth'
+import { zodFieldErrors } from '#/lib/validation'
+import { useAuthenticate } from '#/hooks/use-auth'
+import { Brand } from '#/components/common/Brand'
+import { FormAlert } from '#/components/common/FormAlert'
+import { FormField } from '#/components/common/FormField'
+import { SubmitButton } from '#/components/common/SubmitButton'
+import { FieldGroup } from '#/components/ui/field'
 import {
   Card,
   CardContent,
@@ -14,142 +16,107 @@ import {
   CardHeader,
   CardTitle,
 } from '#/components/ui/card'
-import { Alert, AlertDescription } from '#/components/ui/alert'
 
-export function AuthForm({ register = false }: { register?: boolean }) {
-  const navigate = useNavigate()
-  const [error, setError] = useState('')
-  const mutation = useMutation({
-    mutationFn: async (values: Record<string, string>) =>
-      (await api.post(`/auth/${register ? 'register' : 'login'}`, values)).data,
-    onSuccess: (data) => {
-      sessionStorage.setItem('token', data.data.access_token)
-      navigate({ to: '/buildings' })
-    },
-    onError: (e) => setError(errorMessage(e)),
-  })
+type Mode = 'login' | 'register'
+
+const copy = {
+  login: {
+    title: 'Welcome back',
+    description: 'Sign in to manage your campus.',
+    submit: 'Sign in',
+    switchText: 'New to Acadence? ',
+    switchLink: 'Create an account',
+    switchTo: '/register',
+  },
+  register: {
+    title: 'Create an account',
+    description: 'Get started with your Acadence account.',
+    submit: 'Create account',
+    switchText: 'Already have an account? ',
+    switchLink: 'Sign in',
+    switchTo: '/login',
+  },
+} as const
+
+export function AuthForm({ mode }: { mode: Mode }) {
+  const text = copy[mode]
+  const isRegister = mode === 'register'
+  const auth = useAuthenticate(mode)
+  const [clientErrors, setClientErrors] = useState<Record<string, string>>({})
+
+  const errors = { ...fieldErrors(auth.error), ...clientErrors }
+  // 401 "Invalid credentials" has no field errors; show it as a form alert.
+  const formError =
+    auth.error && !Object.keys(fieldErrors(auth.error)).length
+      ? errorMessage(auth.error)
+      : null
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const values = Object.fromEntries(
-      new FormData(event.currentTarget),
-    ) as Record<string, string>
-    const schema = register
-      ? z
-          .object({
-            name: z.string().trim().min(1, 'Name is required').max(255),
-            email: z.email('Enter a valid email'),
-            password: z
-              .string()
-              .min(15, 'Password must be 15–64 characters')
-              .max(64)
-              .regex(/[a-z]/, 'Password needs a lowercase letter')
-              .regex(/[A-Z]/, 'Password needs an uppercase letter')
-              .regex(/[0-9]/, 'Password needs a number')
-              .regex(/[^a-zA-Z0-9]/, 'Password needs a symbol'),
-            password_confirmation: z.string(),
-          })
-          .refine((v) => v.password === v.password_confirmation, {
-            message: 'Passwords do not match',
-          })
-      : z.object({
-          email: z.email('Enter a valid email'),
-          password: z.string().min(1, 'Password is required'),
-        })
-    const result = schema.safeParse(values)
+    const values = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>
+    const result = (isRegister ? registerSchema : loginSchema).safeParse(values)
     if (!result.success) {
-      setError(result.error.issues[0].message)
+      setClientErrors(zodFieldErrors(result.error))
       return
     }
-    setError('')
-    mutation.mutate(values)
+    setClientErrors({})
+    auth.reset()
+    auth.mutate(values)
   }
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
       <div className="w-full max-w-md">
-        <div className="mb-8 flex items-center justify-center gap-2 text-xl font-semibold">
-          <Buildings size={28} weight="duotone" /> Acadence
-        </div>
+        <Brand className="mb-8 justify-center text-xl" />
         <Card>
           <CardHeader>
-            <CardTitle className="text-2xl">
-              {register ? 'Create an account' : 'Welcome back'}
-            </CardTitle>
-            <CardDescription>
-              {register
-                ? 'Get started with your Acadence account.'
-                : 'Sign in to manage your campus buildings.'}
-            </CardDescription>
+            <CardTitle className="text-2xl">{text.title}</CardTitle>
+            <CardDescription>{text.description}</CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={submit} className="space-y-4" noValidate>
-              {error && (
-                <Alert variant="destructive" role="alert">
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              )}
-              {register && (
-                <div className="space-y-2">
-                  <Label htmlFor="name">Name</Label>
-                  <Input id="name" name="name" autoComplete="name" />
-                </div>
-              )}
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
+            <form onSubmit={submit} noValidate>
+              <FieldGroup>
+                <FormAlert message={formError} />
+                {isRegister && (
+                  <FormField name="name" label="Name" autoComplete="name" error={errors.name} />
+                )}
+                <FormField
                   name="email"
+                  label="Email"
                   type="email"
                   autoComplete="email"
+                  error={errors.email}
                 />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
+                <FormField
                   name="password"
+                  label="Password"
                   type="password"
-                  autoComplete={register ? 'new-password' : 'current-password'}
+                  autoComplete={isRegister ? 'new-password' : 'current-password'}
+                  error={errors.password}
+                  description={
+                    isRegister &&
+                    '15–64 characters, with uppercase, lowercase, a number and a symbol.'
+                  }
                 />
-                {register && (
-                  <p className="text-xs text-muted-foreground">
-                    15–64 characters, with uppercase, lowercase, a number and a
-                    symbol.
-                  </p>
-                )}
-              </div>
-              {register && (
-                <div className="space-y-2">
-                  <Label htmlFor="password_confirmation">
-                    Confirm password
-                  </Label>
-                  <Input
-                    id="password_confirmation"
+                {isRegister && (
+                  <FormField
                     name="password_confirmation"
+                    label="Confirm password"
                     type="password"
                     autoComplete="new-password"
+                    error={errors.password_confirmation}
                   />
-                </div>
-              )}
-              <Button
-                type="submit"
-                className="w-full"
-                disabled={mutation.isPending}
-              >
-                {mutation.isPending
-                  ? 'Please wait…'
-                  : register
-                    ? 'Create account'
-                    : 'Sign in'}
-              </Button>
-              <p className="text-center text-sm text-muted-foreground">
-                {register ? 'Already have an account? ' : 'New to Acadence? '}
-                <Link
-                  className="font-medium text-foreground underline"
-                  to={register ? '/login' : '/register'}
-                >
-                  {register ? 'Sign in' : 'Create an account'}
-                </Link>
-              </p>
+                )}
+                <SubmitButton className="w-full" pending={auth.isPending} pendingLabel="Please wait…">
+                  {text.submit}
+                </SubmitButton>
+                <p className="text-center text-sm text-muted-foreground">
+                  {text.switchText}
+                  <Link className="font-medium text-foreground underline" to={text.switchTo}>
+                    {text.switchLink}
+                  </Link>
+                </p>
+              </FieldGroup>
             </form>
           </CardContent>
         </Card>

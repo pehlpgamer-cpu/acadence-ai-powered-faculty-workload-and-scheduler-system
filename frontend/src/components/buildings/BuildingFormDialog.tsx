@@ -1,9 +1,12 @@
-import type { FormEventHandler } from 'react'
-import type { Building } from '#/lib/buildings'
-import { Button } from '#/components/ui/button'
-import { Input } from '#/components/ui/input'
-import { Label } from '#/components/ui/label'
-import { Alert, AlertDescription } from '#/components/ui/alert'
+import { useState, type FormEvent } from 'react'
+import { errorMessage, fieldErrors } from '#/lib/api'
+import { parseBuildingForm, type Building } from '#/lib/buildings'
+import { zodFieldErrors } from '#/lib/validation'
+import { useSaveBuilding } from '#/hooks/use-buildings'
+import { FormAlert } from '#/components/common/FormAlert'
+import { FormField } from '#/components/common/FormField'
+import { SubmitButton } from '#/components/common/SubmitButton'
+import { FieldGroup } from '#/components/ui/field'
 import {
   Dialog,
   DialogContent,
@@ -14,84 +17,94 @@ import {
 
 type Props = {
   open: boolean
-  editing: Building | null
-  error: string
-  isPending: boolean
+  /** null = create, Building = edit */
+  building: Building | null
   onOpenChange: (open: boolean) => void
-  onSubmit: FormEventHandler<HTMLFormElement>
 }
 
-export function BuildingFormDialog({
-  open,
-  editing,
-  error,
-  isPending,
-  onOpenChange,
-  onSubmit,
-}: Props) {
+export function BuildingFormDialog({ open, building, onOpenChange }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>
-            {editing ? 'Edit building' : 'Add building'}
-          </DialogTitle>
-          <DialogDescription>
-            Enter the building details below.
-          </DialogDescription>
+          <DialogTitle>{building ? 'Edit building' : 'Add building'}</DialogTitle>
+          <DialogDescription>Enter the building details below.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={onSubmit} className="space-y-4" noValidate>
-          {error && (
-            <Alert variant="destructive" role="alert">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-          <div className="space-y-2">
-            <Label htmlFor="building-name">Name</Label>
-            <Input
-              id="building-name"
-              name="name"
-              defaultValue={editing?.name}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="floors">Floors</Label>
-              <Input
-                id="floors"
-                name="floors"
-                type="number"
-                min="1"
-                max="10"
-                defaultValue={editing?.floors ?? 1}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="rooms">Rooms</Label>
-              <Input
-                id="rooms"
-                name="rooms"
-                type="number"
-                min="1"
-                max="100"
-                defaultValue={editing?.rooms ?? 1}
-              />
-            </div>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="map">Google Maps URL (optional)</Label>
-            <Input
-              id="map"
-              name="google_map_link"
-              type="url"
-              defaultValue={editing?.google_map_link ?? ''}
-            />
-          </div>
-          <Button type="submit" className="w-full" disabled={isPending}>
-            {isPending ? 'Saving…' : 'Save building'}
-          </Button>
-        </form>
+        {/* key resets form + mutation state per building */}
+        {open && (
+          <BuildingForm
+            key={building?.id ?? 'new'}
+            building={building}
+            onSaved={() => onOpenChange(false)}
+          />
+        )}
       </DialogContent>
     </Dialog>
+  )
+}
+
+function BuildingForm({ building, onSaved }: { building: Building | null; onSaved: () => void }) {
+  const save = useSaveBuilding(building?.id ?? null)
+  const [clientErrors, setClientErrors] = useState<Record<string, string>>({})
+  const serverErrors = fieldErrors(save.error)
+  const errors = { ...serverErrors, ...clientErrors }
+  const formError = save.error && !Object.keys(serverErrors).length ? errorMessage(save.error) : null
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const parsed = parseBuildingForm(new FormData(event.currentTarget))
+    if (!parsed.success) {
+      setClientErrors(zodFieldErrors(parsed.error))
+      return
+    }
+    setClientErrors({})
+    save.mutate(parsed.data, { onSuccess: onSaved })
+  }
+
+  return (
+    <form onSubmit={submit} noValidate>
+      <FieldGroup>
+        <FormAlert message={formError} />
+        <FormField
+          id="building-name"
+          name="name"
+          label="Name"
+          maxLength={32}
+          defaultValue={building?.name}
+          error={errors.name}
+        />
+        <div className="grid grid-cols-2 gap-4">
+          <FormField
+            name="floors"
+            label="Floors"
+            type="number"
+            min={1}
+            max={10}
+            defaultValue={building?.floors ?? 1}
+            error={errors.floors}
+          />
+          <FormField
+            name="rooms"
+            label="Rooms"
+            type="number"
+            min={1}
+            max={100}
+            defaultValue={building?.rooms ?? 1}
+            error={errors.rooms}
+          />
+        </div>
+        <FormField
+          id="map"
+          name="google_map_link"
+          label="Google Maps URL (optional)"
+          type="url"
+          defaultValue={building?.google_map_link ?? ''}
+          error={errors.google_map_link}
+        />
+        <SubmitButton className="w-full" pending={save.isPending} pendingLabel="Saving…">
+          Save building
+        </SubmitButton>
+      </FieldGroup>
+    </form>
   )
 }

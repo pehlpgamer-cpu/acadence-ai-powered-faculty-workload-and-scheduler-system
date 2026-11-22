@@ -1,32 +1,59 @@
 import axios from 'axios'
+import { clearToken, getToken } from '#/lib/token'
+
+/** Laravel JSON envelope from App\Traits\ApiResponses. */
+export type ApiEnvelope<T> = { data: T; message: string; status: number }
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api/v1',
   headers: { Accept: 'application/json' },
 })
+
 api.interceptors.request.use((config) => {
-  const token = sessionStorage.getItem('token')
+  const token = getToken()
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
+
+const PUBLIC_PATHS = ['/auth/login', '/auth/register']
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    const url: string = error.config?.url ?? ''
     if (
       error.response?.status === 401 &&
-      !error.config?.url?.startsWith('/auth/login') &&
-      !error.config?.url?.startsWith('/auth/register')
+      !PUBLIC_PATHS.some((path) => url.startsWith(path))
     ) {
-      sessionStorage.removeItem('token')
+      clearToken()
       window.location.assign('/login')
     }
     return Promise.reject(error)
   },
 )
+
+export function httpStatus(error: unknown) {
+  return axios.isAxiosError(error) ? error.response?.status : undefined
+}
+
+/** Laravel 422 body: { message, errors: { field: [msg] } } → { field: msg }. */
+export function fieldErrors(error: unknown): Record<string, string> {
+  if (!axios.isAxiosError(error)) return {}
+  const errors = error.response?.data?.errors as
+    | Record<string, string[]>
+    | undefined
+  if (!errors) return {}
+  return Object.fromEntries(
+    Object.entries(errors).map(([field, messages]) => [field, messages[0]]),
+  )
+}
+
 export function errorMessage(error: unknown) {
   if (axios.isAxiosError(error)) {
+    const status = error.response?.status
+    if (status === 403) return 'You do not have permission to do that.'
+    if (status === 422) return 'Please fix the highlighted fields.'
     const data = error.response?.data
-    if (data?.errors) return Object.values(data.errors).flat().join(' ')
     return data?.message || 'Unable to reach the server. Please try again.'
   }
   return 'Something went wrong. Please try again.'
