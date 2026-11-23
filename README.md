@@ -32,7 +32,7 @@ On **Generate Workload**, select **AI API (OpenAI)**, **AI API (DeepSeek)**, or 
 
 Configure OpenAI with `SCHEDULE_GENERATION_API_KEY` and `SCHEDULE_GENERATION_MODEL` in `backend/.env`. Configure Ollama with `SCHEDULE_GENERATION_OLLAMA_MODEL` and `SCHEDULE_GENERATION_OLLAMA_URL`. An empty model leaves that option unavailable. Use `http://127.0.0.1:11434` when Laravel and Ollama run directly on the same host, or `http://ollama:11434` for the Compose service.
 
-For DeepSeek, select **AI API (DeepSeek)** and enter an API key for each run. Laravel encrypts the key for the queue using the deployment's APP_KEY. Use the same APP_KEY in the API and queue worker. The default model is `deepseek-flash`, configurable with `DEEPSEEK_MODEL` in `backend/.env`.
+For DeepSeek, select **AI API (DeepSeek)** and enter an API key for each run. Laravel encrypts the key for the queue using the deployment's APP_KEY. Use the same APP_KEY in the API and queue worker. The default model is `deepseek-v4-pro`, configurable with `DEEPSEEK_MODEL` in `backend/.env`.
 
 From `backend`, start the optional service and pull the same model tag you entered in `SCHEDULE_GENERATION_OLLAMA_MODEL`:
 

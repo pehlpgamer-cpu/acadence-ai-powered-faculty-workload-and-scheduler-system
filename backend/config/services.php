@@ -40,7 +40,7 @@ return [
         'model' => env('SCHEDULE_GENERATION_MODEL'),
         'ollama_url' => env('SCHEDULE_GENERATION_OLLAMA_URL', 'http://127.0.0.1:11434'),
         'ollama_model' => env('SCHEDULE_GENERATION_OLLAMA_MODEL'),
-        'deepseek_model' => env('DEEPSEEK_MODEL') ?: 'deepseek-flash',
+        'deepseek_model' => env('DEEPSEEK_MODEL') ?: 'deepseek-v4-pro',
     ],
 
 ];

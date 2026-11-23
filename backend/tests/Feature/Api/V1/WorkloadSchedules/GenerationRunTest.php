@@ -72,7 +72,7 @@ test('queued generation uses provider preferences within workload limits and pre
             ->assertSee('Laravel APP_KEY');
         config([
             'app.key' => 'base64:'.base64_encode(random_bytes(32)),
-            'services.schedule_generation.deepseek_model' => 'deepseek-flash',
+            'services.schedule_generation.deepseek_model' => 'deepseek-v4-pro',
         ]);
         $this->getJson("$term/generation-preflight")->assertOk()->assertJsonFragment([
             'id' => 'deepseek', 'label' => 'AI API (DeepSeek)', 'configured' => true,
@@ -132,7 +132,7 @@ test('queued generation uses provider preferences within workload limits and pre
         Http::assertSentCount(1);
         Http::assertSent(fn ($request) => $request->url() === $endpoint
             && $request->hasHeader('Authorization', 'Bearer test-deepseek-key')
-            && $request['model'] === 'deepseek-flash'
+            && $request['model'] === 'deepseek-v4-pro'
             && $request['max_tokens'] === 16384
             && str_contains($request['messages'][0]['content'], 'HH:MM')
             && $request['response_format'] === ['type' => 'json_object']
