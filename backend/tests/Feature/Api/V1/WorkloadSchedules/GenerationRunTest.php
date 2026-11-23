@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 
-test('queued generation retries invalid candidates and preserves locked entries and overload warnings', function (string $mode): void {
+test('queued generation retries invalid candidates and preserves locked entries and overload warnings', function (string $mode, bool $succeeds): void {
     $this->seed(RolePermissionSeeder::class);
     Queue::fake();
     $registrar = User::factory()->create()->assignRole('registrar');
@@ -77,19 +77,30 @@ test('queued generation retries invalid candidates and preserves locked entries 
 
     $id = $this->postJson($url, $settings)->assertAccepted()->json('id');
     $this->postJson($url, $settings)->assertAccepted()->assertJsonPath('id', $id);
-    $this->getJson("$url/$id")->assertOk()->assertJsonPath('status', 'queued')->assertJsonPath('settings.provider', $mode)->assertJsonMissingPath('settings.api_key');
+    $this->getJson("$url/$id")->assertOk()->assertJsonPath('status', 'queued')->assertJsonPath('settings.provider', $mode)->assertJsonMissingPath('settings.api_key')->assertJsonPath('activity.0.stage', 'queued');
     Queue::assertPushed(GenerateSchedule::class, 1);
 
     $entry = [
         'course_offering_id' => $offering->id, 'faculty_id' => $faculty->id, 'room_id' => null,
         'day' => 'mon', 'time_start' => '09:00', 'time_end' => '10:00',
     ];
+    $conflicting = [...$entry, 'time_start' => '08:30', 'time_end' => '09:30'];
+    if (! $succeeds) {
+        $original = WorkloadSchedule::factory()->create([
+            'academic_term_id' => $offering->academic_term_id,
+            'course_id' => $offering->course_id, 'course_offering_id' => $offering->id,
+            'workload_type_id' => $workloadType->id, 'faculty_id' => $faculty->id,
+            'is_on_site' => false, 'is_locked' => false, 'day' => 'mon', 'room_id' => null,
+            'time_start' => '09:00:00', 'time_end' => '10:00:00',
+        ]);
+    }
+
     if ($mode === 'ollama') {
         $urlToOllama = 'http://127.0.0.1:11434/api/chat';
         Http::preventStrayRequests();
         Http::fake([$urlToOllama => Http::sequence()
             ->push(['done' => true, 'message' => ['content' => json_encode([
-                'teaching' => [[...$entry, 'faculty_id' => 999]], 'research' => [], 'unresolved' => [],
+                'teaching' => [$conflicting], 'research' => [], 'unresolved' => [],
             ], JSON_THROW_ON_ERROR)]])
             ->push(['done' => true, 'message' => ['content' => json_encode([
                 'teaching' => [$entry], 'research' => [], 'unresolved' => [],
@@ -104,14 +115,18 @@ test('queued generation retries invalid candidates and preserves locked entries 
         ]]];
         Http::preventStrayRequests();
         Http::fake([$endpoint => Http::sequence()
-            ->push($completion([...$entry, 'faculty_id' => 999]))
+            ->push($completion($conflicting))
             ->push($completion($entry))]);
     } else {
         $provider = Mockery::mock(ScheduleProvider::class);
         $provider->shouldReceive('propose')->once()->with(Mockery::on(fn (array $input) => $input['previous_errors'] === []))
-            ->andReturn(['teaching' => [[...$entry, 'faculty_id' => 999]], 'research' => [], 'unresolved' => []]);
+            ->andReturnUsing(function () use ($url, $id, $conflicting) {
+                $this->getJson("$url/$id")->assertOk()->assertJsonPath('status', 'running')
+                    ->assertJsonPath('activity.3.stage', 'requesting');
+                return ['teaching' => [$conflicting], 'research' => [], 'unresolved' => []];
+            });
         $provider->shouldReceive('propose')->once()->with(Mockery::on(fn (array $input) => $input['previous_errors'] !== []))
-            ->andReturn(['teaching' => [$entry], 'research' => [], 'unresolved' => []]);
+            ->andReturn(['teaching' => [$succeeds ? $entry : $conflicting], 'research' => [], 'unresolved' => []]);
         app()->instance(ScheduleProvider::class, $provider);
     }
     $job = Queue::pushed(GenerateSchedule::class)->first();
@@ -136,9 +151,49 @@ test('queued generation retries invalid candidates and preserves locked entries 
             && json_decode($request['messages'][1]['content'], true)['previous_errors'] !== []);
     }
 
-    $this->getJson("$url/$id")->assertOk()->assertJsonPath('status', 'completed')
-        ->assertJsonPath('result.warnings.0.teaching_assessment.excess', '1.00');
+    $response = $this->getJson("$url/$id")->assertOk()
+        ->assertJsonPath('activity.4.counts.proposed_teaching', 1)
+        ->assertJsonPath('activity.5.stage', 'rejected')
+        ->assertJsonPath('activity.5.attempt', 1)
+        ->assertSee('already has a session')
+        ->assertDontSee('test-deepseek-key');
+    if ($succeeds) {
+        $response->assertJsonPath('status', 'completed')
+            ->assertJsonPath('activity.8.stage', 'completed')
+            ->assertJsonPath('result.statistics.placed_minutes', 120)
+            ->assertJsonPath('result.statistics.retained_entries', 1)
+            ->assertJsonPath('result.statistics.faculty_over_limit', 1)
+            ->assertJsonPath('result.warnings.0.teaching_assessment.excess', '1.00');
+    } else {
+        $response->assertJsonPath('status', 'failed')
+            ->assertJsonPath('activity.9.stage', 'failed')
+            ->assertJsonPath('result', null);
+        $this->assertNotSoftDeleted($original);
+    }
     $this->assertNotSoftDeleted($locked);
     $this->assertDatabaseCount('workload_schedules', 2);
     $this->assertDatabaseHas('schedule_versions', ['academic_term_id' => $offering->academic_term_id, 'status' => 'draft']);
-})->with(['openai', 'ollama', 'deepseek']);
+})->with([
+    'OpenAI' => ['openai', true],
+    'Ollama' => ['ollama', true],
+    'DeepSeek' => ['deepseek', true],
+    'both attempts conflict' => ['openai', false],
+]);
+
+test('an unclaimed generation run expires and reports that the queue stopped responding', function (): void {
+    $this->seed(RolePermissionSeeder::class);
+    Queue::fake();
+    Sanctum::actingAs(User::factory()->create()->assignRole('registrar'));
+    $term = CourseOffering::factory()->create()->academic_term_id;
+    $url = "/api/v1/academic-terms/$term/generation-runs";
+    $id = $this->postJson($url, [
+        'request_key' => (string) Str::uuid(), 'workload_type_id' => WorkloadType::factory()->create()->id,
+    ])->assertAccepted()->json('id');
+
+    $this->travel(16)->minutes();
+    $this->getJson("$url/$id")->assertOk()->assertJsonPath('status', 'failed')
+        ->assertJsonPath('activity.1.stage', 'failed')->assertSee('queue stopped reporting progress');
+
+    app()->call([Queue::pushed(GenerateSchedule::class)->first(), 'handle']);
+    $this->getJson("$url/$id")->assertOk()->assertJsonCount(2, 'activity');
+});

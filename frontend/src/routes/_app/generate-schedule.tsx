@@ -1,3 +1,5 @@
+import { CapacityCharts } from '#/components/dashboard/CapacityCharts'
+import { GenerationRunDetails, type RunDetails } from '#/components/generation/GenerationRunDetails'
 import { confirmAction } from '#/lib/alerts'
 import { useEffect, useState } from 'react'
 import { isAxiosError } from 'axios'
@@ -9,7 +11,6 @@ import { FormAlert } from '#/components/common/FormAlert'
 import { PageHeader } from '#/components/common/PageHeader'
 import { QueryContent } from '#/components/common/QueryContent'
 import { SelectField } from '#/components/common/SelectField'
-import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { useCan } from '#/hooks/use-auth'
 import { api, errorMessage, fieldErrors, type Page } from '#/lib/api'
@@ -25,7 +26,7 @@ export const Route = createFileRoute('/_app/generate-schedule')({
 type ProviderId = 'openai' | 'ollama' | 'deepseek'
 const providerLabels: Record<ProviderId, string> = { openai: 'AI API (OpenAI)', ollama: 'Local LLM (Ollama)', deepseek: 'AI API (DeepSeek)' }
 type GenerationProvider = { id: ProviderId; label: string; configured: boolean; unavailable_reason?: string | null }
-type Run = { id: string; status: 'queued' | 'running' | 'completed' | 'failed'; error: string | null; schedule_version_id: number; settings?: { provider?: ProviderId } }
+type Run = RunDetails & { id: string; schedule_version_id: number; settings?: { provider?: ProviderId } }
 type Version = { id: number; version: number; status: 'draft' | 'published' | 'archived' }
 type TimetableRow = {
   id: string
@@ -97,13 +98,14 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
   const history = useQuery({
     queryKey: ['generation-runs', termId, 'history'],
     queryFn: async () => (await api.get<Page<Run>>(runsUrl)).data.data,
+    refetchInterval: (query) => query.state.data?.some(active) ? 3000 : 10000,
   })
   const selectedRun = runId ?? history.data?.[0]?.id
   const run = useQuery({
     queryKey: ['generation-runs', termId, selectedRun],
     queryFn: async () => (await api.get<Run>(`${runsUrl}/${selectedRun}`)).data,
     enabled: !!selectedRun,
-    refetchInterval: (query) => active(query.state.data) ? 1500 : false,
+    refetchInterval: (query) => !query.state.data || active(query.state.data) ? 1500 : false,
   })
   const preflight = useQuery({
     queryKey: ['generation-preflight', termId, selected],
@@ -161,7 +163,9 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
   const lastVersion = versions.data?.data[0]
   const previous = versions.data?.data.find((version) => version.status !== 'draft')
   const canStart = !readOnly && versions.isSuccess && (!lastVersion || lastVersion.status === 'draft')
-  const busy = active(run.data) || (selectedRun !== undefined && run.isPending)
+  const activeRun = history.data?.find(active)
+  const busy = active(run.data) || (activeRun !== undefined && activeRun.id !== run.data?.id)
+    || (selectedRun !== undefined && !run.data && !run.isError)
   const resultVersion = run.data?.status === 'completed' ? run.data.schedule_version_id : undefined
   const selectable = selected === null || (selected.length > 0 && selected.length <= 100)
 
@@ -257,7 +261,10 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
               )}
             </QueryContent>
           )}
-          {start.error && <FormAlert message={errorMessage(start.error)} />}
+          {start.error && <FormAlert message={Object.values(fieldErrors(start.error)).join(' ') || errorMessage(start.error)} />}
+          {activeRun && activeRun.id !== selectedRun && (
+            <Button type="button" variant="outline" onClick={() => setRunId(activeRun.id)}>View active run</Button>
+          )}
           <Button disabled={!selectable || !provider?.configured || (provider.id === 'deepseek' && !deepSeekKey.trim()) || !workloadType || !preflight.isSuccess || !!preflight.data.issues.length || start.isPending || busy}
             onClick={() => {
               const key = requestKey ?? crypto.randomUUID()
@@ -276,16 +283,18 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
           ) : <p>No generation runs for this term.</p>}
         </QueryContent>
         {selectedRun && (
-          <QueryContent query={run} loadingLabel="Loading generation status">
-            {(data) => (
-              <>
-                <p role="status">Generation status <Badge variant="secondary" className="capitalize">{data.status}</Badge></p>
-                <p>Provider: {providerLabels[data.settings?.provider ?? 'openai']}</p>
-                {data.error && <FormAlert message={data.error} />}
-              </>
-            )}
-          </QueryContent>
+          run.data ? (
+            <>
+              {run.isError && <FormAlert message="Could not refresh this run. Showing the last update." />}
+              <GenerationRunDetails key={run.data.id} run={run.data} provider={providerLabels[run.data.settings?.provider ?? 'openai']} />
+            </>
+          ) : (
+            <QueryContent query={run} loadingLabel="Loading generation status">
+              {(data) => <GenerationRunDetails run={data} provider={providerLabels[data.settings?.provider ?? 'openai']} />}
+            </QueryContent>
+          )
         )}
+
       </section>
       {resultVersion !== undefined && (
         <ReviewDraft key={resultVersion} termUrl={termUrl} id={resultVersion}
@@ -343,6 +352,14 @@ function ReviewDraft({ termUrl, id, previousId, publishable, onPublished }: {
               <VersionChanges current={version.snapshot.entries} previous={previous.data.snapshot.entries} version={previous.data.version} />
             )}
             <Timetable rows={version.snapshot.entries} workloads={version.snapshot.faculty_workloads} />
+            <CapacityCharts members={version.snapshot.faculty_workloads.map((faculty) => ({
+              id: faculty.faculty_id,
+              name: faculty.faculty_name,
+              teaching: faculty.teaching_assessment,
+              research: faculty.research_assessment,
+              teaching_unit: faculty.policy?.teaching_unit,
+              research_unit: faculty.policy?.research_unit,
+            }))} />
             <h3 className="font-semibold">Faculty workload</h3>
             <ul className="divide-y">
               {version.snapshot.faculty_workloads.map((faculty) => (

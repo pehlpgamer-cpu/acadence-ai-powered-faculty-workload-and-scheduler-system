@@ -42,6 +42,9 @@ final class ScheduleValidation
                 && ! $facultyEligibility->where('faculty_id', $entry->faculty_id)->exists()) {
                 $errors['faculty_id'] = 'This faculty member is not eligible to teach this course.';
             }
+            if ($offering->required_room_type_id !== null && $room === null) {
+                $errors['room_id'] = 'This offering requires a room of the configured type.';
+            }
             if ($room !== null) {
                 $roomEligibility = CourseRoom::query()->where('course_id', $offering->course_id);
                 if ((clone $roomEligibility)->withTrashed()->exists()

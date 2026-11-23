@@ -13,6 +13,7 @@ use App\Permissions\V1\Abilities;
 use App\Services\AuditLog;
 use App\Services\ScheduleVersions;
 use App\Services\Scheduling\GenerationProvider;
+use App\Services\Scheduling\GenerationRunProgress;
 use App\Services\Scheduling\ScheduleGeneration;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Bus;
@@ -28,6 +29,8 @@ final class ScheduleGenerationController
     public function index(AcademicTerm $academicTerm): JsonResponse
     {
         Gate::authorize(Abilities::SCHEDULE_GENERATION_RUN);
+
+        GenerationRunProgress::expire($academicTerm->id);
 
         return response()->json(DB::table('schedule_generation_runs')->where('academic_term_id', $academicTerm->id)
             ->orderByDesc('created_at')->orderByDesc('id')->paginate(15, [
@@ -81,9 +84,7 @@ final class ScheduleGenerationController
                 throw ValidationException::withMessages(['provider' => $reason]);
             }
 
-            DB::table('schedule_generation_runs')->where('academic_term_id', $term->id)
-                ->whereIn('status', ['queued', 'running'])->where('updated_at', '<', now()->subMinutes(15))
-                ->update(['status' => 'failed', 'error' => 'The queue did not complete this run. Check the worker and retry.', 'updated_at' => now()]);
+            GenerationRunProgress::expire($term->id);
 
             if (DB::table('schedule_generation_runs')->where('academic_term_id', $term->id)
                 ->whereIn('status', ['queued', 'running'])->exists()) {
@@ -97,6 +98,9 @@ final class ScheduleGenerationController
                 'id' => $id, 'academic_term_id' => $term->id, 'schedule_version_id' => $version,
                 'requested_by' => $actor, 'request_key' => $request->validated('request_key'), 'status' => 'queued',
                 'settings' => json_encode($settings, JSON_THROW_ON_ERROR),
+                'activity' => GenerationRunProgress::encode([
+                    GenerationRunProgress::event('queued', 'Run accepted. Waiting for a queue worker.'),
+                ]),
                 'created_at' => now(), 'updated_at' => now(),
             ]);
             AuditLog::record('schedule_generation.requested', 'schedule_generation_run', $id, new: $settings, context: [
@@ -106,8 +110,7 @@ final class ScheduleGenerationController
                 try {
                     Bus::dispatch($job);
                 } catch (Throwable) {
-                    DB::table('schedule_generation_runs')->where('id', $id)->where('status', 'queued')
-                        ->update(['status' => 'failed', 'error' => 'Generation could not be sent to the queue.', 'updated_at' => now()]);
+                    GenerationRunProgress::fail($id, 'Generation could not be sent to the queue.');
                 }
             });
 
@@ -120,11 +123,13 @@ final class ScheduleGenerationController
     public function show(AcademicTerm $academicTerm, string $run): JsonResponse
     {
         Gate::authorize(Abilities::SCHEDULE_GENERATION_RUN);
+        GenerationRunProgress::expire($academicTerm->id, $run);
         $entry = DB::table('schedule_generation_runs')->where('academic_term_id', $academicTerm->id)
             ->where('id', $run)->first();
         abort_if($entry === null, 404);
         $entry->result = $entry->result === null ? null : json_decode($entry->result, true, flags: JSON_THROW_ON_ERROR);
         $entry->settings = json_decode($entry->settings, true, flags: JSON_THROW_ON_ERROR);
+        $entry->activity = json_decode($entry->activity ?? '[]', true, flags: JSON_THROW_ON_ERROR);
         unset($entry->request_key);
 
         return response()->json($entry);

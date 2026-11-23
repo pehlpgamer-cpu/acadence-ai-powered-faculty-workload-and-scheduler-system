@@ -11,14 +11,15 @@ use App\Models\WorkloadType;
 use App\Services\ScheduleValidation;
 use App\Services\ScheduleVersions;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final class PersistGeneratedSchedule
 {
     public function __construct(private ScheduleGeneration $generation) {}
 
-    public function save(object $run, array $settings, array $input, array $candidate): void
+    public function save(object $run, array $settings, array $input, array $candidate, int $attempt): void
     {
-        DB::transaction(function () use ($run, $settings, $input, $candidate): void {
+        DB::transaction(function () use ($run, $settings, $input, $candidate, $attempt): void {
             $term = AcademicTerm::query()->lockForUpdate()->findOrFail($run->academic_term_id);
             $current = ScheduleVersions::current($term->id);
             if ($term->isArchived() || $current?->id !== $run->schedule_version_id || $current->status !== 'draft') {
@@ -51,6 +52,24 @@ final class PersistGeneratedSchedule
                 DB::table('research_blocks')->whereIn('id', $blocks->keys())->delete();
             }
 
+            $retainedEntries = (clone $entries)->get();
+            foreach ($retainedEntries as $entry) {
+                $this->validatePlacement($entry, 'Retained workload entry '.$entry->id);
+            }
+            if ($sectionScoped) {
+                foreach ($blocks as $block) {
+                    $this->validatePlacement(new WorkloadSchedule([
+                        'academic_term_id' => $term->id,
+                        'faculty_id' => $researchFaculty->get($block->research_activity_id),
+                        'is_on_site' => false,
+                        'day' => $block->day,
+                        'time_start' => $block->time_start,
+                        'time_end' => $block->time_end,
+                    ]), 'Retained research block '.$block->id, $block->id);
+                }
+            }
+
+
             foreach ($candidate['teaching'] as $row) {
                 $offering = $offerings->get($row['course_offering_id']);
                 if ($offering === null || ! in_array((int) $row['faculty_id'], $faculty, true)
@@ -65,10 +84,7 @@ final class PersistGeneratedSchedule
                     'workload_type_id' => $settings['workload_type_id'],
                     'is_on_site' => $row['room_id'] !== null,
                 ]);
-                if ($offering['required_room_type_id'] !== null && $row['room_id'] === null) {
-                    throw new GenerationFailed('An offering that requires a room type was scheduled without a room.');
-                }
-                ScheduleValidation::validate($entry);
+                $this->validatePlacement($entry, 'Teaching placement for offering '.$offering['id']);
                 $entry->save();
             }
 
@@ -79,10 +95,10 @@ final class PersistGeneratedSchedule
                     throw new GenerationFailed('The candidate referenced an unknown research block or changed its duration.');
                 }
                 $timing = self::times($row);
-                ScheduleValidation::validate(new WorkloadSchedule([
+                $this->validatePlacement(new WorkloadSchedule([
                     ...$timing, 'academic_term_id' => $term->id,
                     'faculty_id' => $researchFaculty->get($block->research_activity_id), 'is_on_site' => false,
-                ]));
+                ]), 'Research block '.$block->id);
                 DB::table('research_blocks')->insert([
                     ...$timing, 'id' => $block->id, 'research_activity_id' => $block->research_activity_id,
                 ]);
@@ -105,17 +121,50 @@ final class PersistGeneratedSchedule
                 || ($faculty['research_assessment']['status'] ?? null) === 'exceeded'
             )->values();
 
-            $completed = DB::table('schedule_generation_runs')->where('id', $run->id)->where('status', 'running')
-                ->update([
+            $statistics = [
+                'offerings_checked' => $offerings->count(),
+                'required_minutes' => $offerings->sum('required_minutes'),
+                'placed_minutes' => $minutes->sum(),
+                'generated_teaching' => count($candidate['teaching']),
+                'retained_entries' => $retainedEntries->count(),
+                'placed_research' => count($candidate['research']),
+                'retained_research' => $sectionScoped ? $blocks->count() : 0,
+                'faculty_over_limit' => $warnings->count(),
+            ];
+            $completed = GenerationRunProgress::record(
+                $run->id,
+                GenerationRunProgress::event('completed', 'Conflict checks and contact-time checks passed. Draft saved.', $attempt),
+                [
                     'status' => 'completed',
-                    'result' => json_encode(['teaching_sessions' => count($candidate['teaching']), 'warnings' => $warnings], JSON_THROW_ON_ERROR),
-                    'updated_at' => now(),
-                ]);
+                    'result' => json_encode([
+                        'teaching_sessions' => count($candidate['teaching']),
+                        'warnings' => $warnings,
+                        'statistics' => $statistics,
+                    ], JSON_THROW_ON_ERROR),
+                ],
+            );
+
             if (! $completed) {
                 throw new GenerationFailed('The generation run expired before its draft could be saved.');
             }
         }, 2);
     }
+
+    private function validatePlacement(WorkloadSchedule $entry, string $label, ?int $researchBlockId = null): void
+    {
+        try {
+            ScheduleValidation::validate($entry, $researchBlockId);
+        } catch (ValidationException $exception) {
+            $context = sprintf('%s, %s %s–%s (faculty #%d)', $label, strtoupper($entry->day),
+                substr($entry->time_start, 0, 5), substr($entry->time_end, 0, 5), $entry->faculty_id);
+
+            throw ValidationException::withMessages([
+                'placement' => collect($exception->errors())->flatten()
+                    ->map(fn (string $reason) => "$context: $reason")->all(),
+            ]);
+        }
+    }
+
 
     private static function fingerprint(array $input): string
     {
