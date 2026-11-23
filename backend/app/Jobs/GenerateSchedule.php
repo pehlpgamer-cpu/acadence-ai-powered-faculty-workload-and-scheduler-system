@@ -6,7 +6,7 @@ namespace App\Jobs;
 
 use App\Exceptions\GenerationFailed;
 use App\Services\Scheduling\DeepSeekScheduleProvider;
-use App\Services\Scheduling\GenerationProvider;
+use App\Enums\GenerationProvider;
 use App\Services\Scheduling\GenerationRunProgress;
 use App\Services\Scheduling\OllamaScheduleProvider;
 use App\Services\Scheduling\PersistGeneratedSchedule;

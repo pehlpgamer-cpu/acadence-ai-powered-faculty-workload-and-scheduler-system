@@ -35,7 +35,16 @@ test('users permission allows listing users', function (): void {
     $user->givePermissionTo(Abilities::USERS_INDEX);
     Sanctum::actingAs($user);
 
+    $first = User::factory()->create(['name' => 'Sample Alpha']);
+    $second = User::factory()->create(['name' => 'Sample Bravo']);
+
     $this->getJson('/api/v1/users')->assertOk();
+    $this->getJson('/api/v1/users?filter[name]=Sample&sort=-name')
+        ->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.id', $second->id)
+        ->assertJsonPath('data.1.id', $first->id)
+        ->assertJsonMissingPath('data.0.password');
 });
 
 test('building permission allows viewing a building', function (): void {
@@ -57,7 +66,7 @@ test('owner permissions let a user patch and replace their own account', functio
 
     $this->patchJson("/api/v1/users/{$user->getRouteKey()}", [
         'name' => 'Patched Name',
-    ])->assertOk();
+    ])->assertOk()->assertJsonPath('data.attributes.name', 'Patched Name');
 
     $this->putJson("/api/v1/users/{$user->getRouteKey()}", [
         'name' => 'Replacement Name',

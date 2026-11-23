@@ -7,7 +7,7 @@ namespace App\Console\Commands;
 use App\Services\CurriculumBackfill;
 use Illuminate\Console\Command;
 
-final class ReconcileCurriculum extends Command
+final class ReconcileCurriculumCommand extends Command
 {
     protected $signature = 'curriculum:reconcile {--apply : Write the initial curriculum and tag existing exceptions}';
 

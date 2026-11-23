@@ -23,6 +23,8 @@ arch('NOT a readonly class')
  */
 test('Attributes: every index method documents its query parameters', function () use ($namespace): void {
     $exempt = [
+        App\Http\Controllers\Api\V1\CurriculumVersionController::class, // versions are scoped by the program path parameter
+        App\Http\Controllers\Api\V1\SectionOfferingController::class, // the section path parameter supplies the preview scope
         App\Http\Controllers\Api\V1\FacultyDesignationController::class, // returns the whole small catalog
     ];
     $root = dirname(__DIR__, 5).'/app/Http/Controllers';

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Scheduling;
 
+use App\Enums\GenerationProvider;
 use App\Exceptions\GenerationFailed;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;

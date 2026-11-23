@@ -9,15 +9,8 @@ use Illuminate\Http\Resources\JsonApi\JsonApiResource;
 class UserResource extends JsonApiResource
 {
     public $attributes = [
+        'name',
         'email',
-        'first_name',
-        'middle_name',
-        'last_name',
-        'major',
-        'birth_date',
-        'workload_hours',
-        'overload_priority',
-        'approved_at',
     ];
 
     public $relationships = [

@@ -25,23 +25,16 @@ class UserController
      * Display a listing of the resource.
      */
     #[QueryParameter('filter[email]', type: 'string')]
-    #[QueryParameter('filter[first_name]', type: 'string')]
-    #[QueryParameter('filter[last_name]', type: 'string')]
-    #[QueryParameter('filter[gender_id]', type: 'string')]
-    #[QueryParameter('sort', type: 'string', example: 'last_name,-created_at')]
+    #[QueryParameter('filter[name]', type: 'string')]
+    #[QueryParameter('sort', type: 'string', example: 'name,-created_at')]
     public function index(): JsonResponse
     {
         Gate::authorize('viewAny', User::class);
 
         $response = QueryBuilder::for(User::class)
-            ->allowedFilters(
-                'email',
-                'first_name',
-                'last_name',
-                AllowedFilter::exact('gender_id')
-            )
-            ->defaultSort('last_name')
-            ->allowedSorts('email', 'first_name', 'last_name', 'workload_hours', 'overload_priority', 'approved_at')
+            ->allowedFilters(AllowedFilter::partial('email'), AllowedFilter::partial('name'))
+            ->defaultSort('name', 'id')
+            ->allowedSorts('name', 'email', 'created_at', 'id')
             ->paginate()
             ->appends(request()->query());
 
@@ -69,7 +62,7 @@ class UserController
     /**
      * Display the specified resource.
      */
-    #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
+    #[PathParameter(type: 'integer', example: 1)]
     public function show(User $user): JsonResponse
     {
         Gate::authorize('view', $user);
@@ -80,7 +73,7 @@ class UserController
     /**
      * Partially update the specified resource in storage.
      */
-    #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
+    #[PathParameter(type: 'integer', example: 1)]
     public function update(UpdateUserRequest $request, User $user): JsonResponse
     {
         DB::transaction(
@@ -106,7 +99,7 @@ class UserController
     /**
      * Remove the specified resource from storage.
      */
-    #[PathParameter(type: 'string', format: 'uuid', example: '550e8400-e29b-41d4-a716-446655440000')]
+    #[PathParameter(type: 'integer', example: 1)]
     public function destroy(User $user): JsonResponse
     {
         Gate::authorize('delete', $user);

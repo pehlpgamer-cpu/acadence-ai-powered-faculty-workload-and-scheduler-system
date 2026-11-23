@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1;
 
-use App\Services\Scheduling\GenerationProvider;
+use App\Enums\GenerationProvider;
 use Illuminate\Validation\Rule;
 
 final class StartScheduleGenerationRequest extends CheckScheduleGenerationRequest

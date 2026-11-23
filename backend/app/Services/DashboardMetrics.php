@@ -49,7 +49,7 @@ final class DashboardMetrics
                 'required_minutes' => $required->sum(),
                 'scheduled_minutes' => $scheduled->sum(),
             ],
-            'sections' => CollegeSection::query()->forTerm($term->id)->count(),
+            'sections' => CollegeSection::query()->where('academic_term_id', $term->id)->count(),
             'schedule_entries' => WorkloadSchedule::query()->forTerm($term->id)->count(),
             'faculty' => ['total' => $professors, 'designated' => $designated],
             'workload' => self::workload($term, $version),

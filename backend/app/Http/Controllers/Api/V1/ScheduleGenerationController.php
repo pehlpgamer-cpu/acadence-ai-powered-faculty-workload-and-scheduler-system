@@ -12,7 +12,7 @@ use App\Models\AcademicTerm;
 use App\Permissions\V1\Abilities;
 use App\Services\AuditLog;
 use App\Services\ScheduleVersions;
-use App\Services\Scheduling\GenerationProvider;
+use App\Enums\GenerationProvider;
 use App\Services\Scheduling\GenerationRunProgress;
 use App\Services\Scheduling\ScheduleGeneration;
 use Illuminate\Http\JsonResponse;

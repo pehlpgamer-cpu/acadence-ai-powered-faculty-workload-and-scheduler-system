@@ -9,8 +9,11 @@ const ADMIN_PERMISSIONS = [
 ]
 
 /** Mirrors GET /api/v1/auth/me (AuthController@me). */
-function mockMe(page: Page, permissions = ADMIN_PERMISSIONS, roles = ['registrar']) {
-  return page.route('**/api/v1/auth/me', (route) =>
+async function mockMe(page: Page, permissions = ADMIN_PERMISSIONS, roles = ['registrar']) {
+  await page.route('**/api/v1/academic-terms**', (route) =>
+    route.fulfill({ json: { data: [], current_page: 1, last_page: 1, total: 0 } }),
+  )
+  await page.route('**/api/v1/auth/me', (route) =>
     route.fulfill({
       json: {
         data: { id: 1, name: 'Admin', email: 'admin@email.com', roles, permissions },
@@ -36,9 +39,10 @@ test('login validates input and signs in', async ({ page }) => {
   await expect(page.getByText('Enter a valid email')).toBeVisible()
   await expect(page.getByText('Password is required')).toBeVisible()
   await page.getByLabel('Email').fill('admin@example.com')
-  await page.getByLabel('Password').fill('password')
+  await page.getByLabel('Password', { exact: true }).fill('password')
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page).toHaveURL(/buildings/)
+  await expect(page).toHaveURL(/\/dashboard(?:\?|$)/)
+  await page.getByRole('link', { name: 'Buildings', exact: true }).click()
   await expect(page.getByText('No buildings found.')).toBeVisible()
 })
 
@@ -104,7 +108,7 @@ test('building create, search, pagination, edit and delete', async ({
   await page.getByLabel('Search buildings').fill('Science')
   await expect(page.getByText('1 buildings')).toBeVisible()
   await page.getByRole('button', { name: 'Delete Science Hall' }).click()
-  await page.getByRole('button', { name: 'Delete building' }).click()
+  await page.getByRole('dialog', { name: 'Delete building?' }).getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(page.getByText('No buildings found.')).toBeVisible()
 })
 
@@ -130,7 +134,7 @@ test('registration validates passwords and creates an account', async ({
   await page.getByLabel('Password', { exact: true }).fill('StrongPassword123!')
   await page.getByLabel('Confirm password').fill('StrongPassword123!')
   await page.getByRole('button', { name: 'Create account' }).click()
-  await expect(page).toHaveURL(/buildings/)
+  await expect(page).toHaveURL(/\/dashboard(?:\?|$)/)
 })
 
 test('read-only roles do not see create, edit or delete actions', async ({
@@ -192,7 +196,7 @@ test('side nav shows allowed links, marks active page and signs out', async ({
     route.fulfill({ json: { message: 'Successfully logged out' } }),
   )
   await page.goto('/buildings')
-  const nav = page.getByRole('link', { name: 'Buildings', exact: true })
+  const nav = page.getByRole('link', { name: 'Buildings', exact: true }).and(page.locator('a[href="/buildings"]'))
   await expect(nav).toHaveAttribute('aria-current', 'page')
   await page.getByRole('link', { name: 'About', exact: true }).click()
   await expect(page).toHaveURL(/about/)
