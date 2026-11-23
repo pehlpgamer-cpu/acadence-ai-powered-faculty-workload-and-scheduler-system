@@ -1,3 +1,4 @@
+import { confirmAction } from '#/lib/alerts'
 import { createFileRoute } from '@tanstack/react-router'
 import { Plus } from '@phosphor-icons/react'
 import { z } from 'zod'
@@ -7,7 +8,6 @@ import { useDeleteCourse } from '#/hooks/use-courses'
 import { useCrudDialogs } from '#/hooks/use-crud-dialogs'
 import { useSearchInput } from '#/hooks/use-search-input'
 import { Can } from '#/components/common/Can'
-import { DeleteDialog } from '#/components/common/DeleteDialog'
 import { PageHeader } from '#/components/common/PageHeader'
 import { CourseFormDialog } from '#/components/courses/CourseFormDialog'
 import { CourseList } from '#/components/courses/CourseList'
@@ -60,16 +60,9 @@ function CoursesPage() {
         onSearchChange={setSearchInput}
         onPageChange={goToPage}
         onEdit={dialogs.openForm}
-        onDelete={dialogs.setDeleting}
+        onDelete={async (item) => { if (!remove.isPending && await confirmAction('Delete course?', 'Delete', courseLabel(item))) remove.mutate(item.id) }}
       />
       <CourseFormDialog open={dialogs.formOpen} course={dialogs.editing} onOpenChange={dialogs.setFormOpen} />
-      <DeleteDialog
-        item={dialogs.deleting}
-        noun="course"
-        describe={courseLabel}
-        mutation={remove}
-        onClose={dialogs.closeDelete}
-      />
     </>
   )
 }

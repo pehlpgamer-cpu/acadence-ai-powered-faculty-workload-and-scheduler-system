@@ -1,3 +1,5 @@
+import { useDeleteBuilding } from '#/hooks/use-buildings'
+import { confirmAction } from '#/lib/alerts'
 import { useDeferredValue, useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { Plus } from '@phosphor-icons/react'
@@ -8,7 +10,6 @@ import { Can } from '#/components/common/Can'
 import { PageHeader } from '#/components/common/PageHeader'
 import { BuildingList } from '#/components/buildings/BuildingList'
 import { BuildingFormDialog } from '#/components/buildings/BuildingFormDialog'
-import { DeleteBuildingDialog } from '#/components/buildings/DeleteBuildingDialog'
 import { Button } from '#/components/ui/button'
 
 const searchSchema = z.object({
@@ -36,7 +37,7 @@ function BuildingsPage() {
   const deferredSearch = useDeferredValue(searchInput)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Building | null>(null)
-  const [deleting, setDeleting] = useState<Building | null>(null)
+  const remove = useDeleteBuilding()
 
   // Keep the URL in sync with the (deferred) search box; reset to page 1.
   useEffect(() => {
@@ -72,17 +73,13 @@ function BuildingsPage() {
         onSearchChange={setSearchInput}
         onPageChange={goToPage}
         onEdit={openForm}
-        onDelete={setDeleting}
-      />
-      <BuildingFormDialog open={formOpen} building={editing} onOpenChange={setFormOpen} />
-      <DeleteBuildingDialog
-        building={deleting}
-        onClose={() => setDeleting(null)}
-        onDeleted={() => {
-          setDeleting(null)
-          goToPage(1)
+        onDelete={async (building) => {
+          if (!remove.isPending && await confirmAction('Delete building?', 'Delete', building.name)) {
+            remove.mutate(building.id, { onSuccess: () => goToPage(1) })
+          }
         }}
       />
+      <BuildingFormDialog open={formOpen} building={editing} onOpenChange={setFormOpen} />
     </>
   )
 }

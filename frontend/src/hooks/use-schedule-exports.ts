@@ -20,12 +20,14 @@ export function useTermFaculty(termId: string, page: number) {
 
 export function useFacultyExport(termId: string) {
   return useMutation({
+    meta: { successMessage: 'Workload workbook downloaded' },
     mutationFn: (input: FacultyExportInput) => scheduleExportApi.faculty(termId, input),
   })
 }
 
 export function useSectionExport(termId: string) {
   return useMutation({
+    meta: { successMessage: 'Workload workbook downloaded' },
     mutationFn: (input: SectionExportInput) => scheduleExportApi.sections(termId, input),
   })
 }
@@ -34,11 +36,12 @@ export function useSectionExport(termId: string) {
 export function useCompleteExport(termId: string) {
   const [runId, setRunId] = useState<string>()
   const queue = useMutation({
+    meta: { successMessage: 'Workload export queued' },
     mutationFn: (version?: number) => scheduleExportApi.queueComplete(termId, version),
     onSuccess: ({ id }) => setRunId(id),
   })
   const run = useQuery({ ...exportRunQueryOptions(runId ?? ''), enabled: runId !== undefined })
-  const download = useMutation({ mutationFn: (current: ExportRun) => scheduleExportApi.downloadRun(current) })
+  const download = useMutation({ meta: { successMessage: 'Workload workbook downloaded' }, mutationFn: (current: ExportRun) => scheduleExportApi.downloadRun(current) })
 
   return { queue, run, download }
 }

@@ -1,3 +1,4 @@
+import { confirmAction } from '#/lib/alerts'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
@@ -112,6 +113,7 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
   const provider = providers.find((option) => option.id === providerChoice)
     ?? (configuredProviders.length === 1 ? configuredProviders[0] : undefined)
   const start = useMutation({
+    meta: { successMessage: 'Workload generation requested' },
     mutationFn: async (key: string) => (await api.post<{ id: string }>(runsUrl, {
       request_key: key, workload_type_id: workloadType, section_ids: selected, provider: provider?.id,
     })).data,
@@ -274,6 +276,7 @@ function ReviewDraft({ termUrl, id, previousId, publishable, onPublished }: {
     queryFn: async () => (await api.get<VersionDetail>(`${url}/${previousId}`)).data,
   })
   const publish = useMutation({
+    meta: { successMessage: 'Workload published' },
     mutationFn: () => api.post(`${url}/${id}/publish`),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ['generation-review', termUrl, id] })
@@ -291,7 +294,7 @@ function ReviewDraft({ termUrl, id, previousId, publishable, onPublished }: {
               {version.status === 'draft' && (
                 <div className="flex gap-2">
                   <Button variant="outline" render={<Link to="/manual-schedule" />}>Edit workload</Button>
-                  {publishable && <Button disabled={publish.isPending} onClick={() => publish.mutate()}>Publish draft</Button>}
+                  {publishable && <Button disabled={publish.isPending} onClick={async () => { if (await confirmAction('Publish workload?', 'Publish', 'Faculty will see this version in My Workload.')) publish.mutate() }}>Publish draft</Button>}
                 </div>
               )}
             </div>

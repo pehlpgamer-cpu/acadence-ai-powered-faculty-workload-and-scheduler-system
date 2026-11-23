@@ -1,3 +1,4 @@
+import { confirmAction } from '#/lib/alerts'
 import { SearchFilter } from '#/components/common/SearchFilter'
 import { useSelectedTerm, useSelectTerm } from '#/hooks/use-academic-terms'
 import {
@@ -163,7 +164,6 @@ function TermSchedule({
   const [researchId, setResearchId] = useState<number>()
   const [editing, setEditing] = useState<WorkloadSchedule | null>()
   const [researchFaculty, setResearchFaculty] = useState('')
-  const [deleting, setDeleting] = useState<string>()
   const client = useQueryClient()
   const versions = useQuery({
     enabled: !personal,
@@ -186,7 +186,6 @@ function TermSchedule({
     liveSelection && !readOnly && versions.isSuccess && !termLocked
   const refresh = async () => {
     setEditing(undefined)
-    setDeleting(undefined)
     await Promise.all([
       client.invalidateQueries({ queryKey: ['workload-calendar'] }),
       client.invalidateQueries({ queryKey: ['dashboard'] }),
@@ -197,6 +196,7 @@ function TermSchedule({
     ])
   }
   const remove = useMutation({
+    meta: { successMessage: 'Workload entry removed' },
     mutationFn: workloadScheduleApi.remove,
     onSuccess: async () => {
       await refresh()
@@ -226,7 +226,6 @@ function TermSchedule({
         onVersionChange={(live) => {
           setLiveSelection(live)
           setEditing(undefined)
-          setDeleting(undefined)
           setResearchFaculty('')
           setResearchId(undefined)
         }}
@@ -241,25 +240,19 @@ function TermSchedule({
           setSlot(undefined)
           setEditing(row)
         }}
-        onRemove={(row) => setDeleting(row.id)}
+        onRemove={async (row) => {
+          if (
+            !remove.isPending &&
+            (await confirmAction('Remove workload entry?', 'Remove'))
+          )
+            remove.mutate(row.id)
+        }}
         onResearch={(id, activity) => {
           setResearchFaculty(id)
           setResearchId(activity)
           setResearchEditorKey((key) => key + 1)
         }}
       />
-      {deleting && (
-        <div role="alert">
-          Remove this workload entry?{' '}
-          <Button
-            onClick={() => remove.mutate(deleting)}
-            disabled={remove.isPending}
-          >
-            Confirm removal
-          </Button>{' '}
-          <Button onClick={() => setDeleting(undefined)}>Cancel</Button>
-        </div>
-      )}
       {remove.error && <FormAlert message={errorMessage(remove.error)} />}
       <section>
         {editable && editing !== undefined && (
@@ -373,8 +366,9 @@ function EntryForm({
     entry?.workload_type_id ?? '',
   )
   useBlocker({
-    shouldBlockFn: () =>
-      dirty && !window.confirm('Discard unsaved workload changes?'),
+    shouldBlockFn: async () =>
+      dirty &&
+      !(await confirmAction('Discard unsaved workload changes?', 'Discard')),
     enableBeforeUnload: dirty,
   })
   const catalogs = useQuery({
@@ -391,6 +385,7 @@ function EntryForm({
     },
   })
   const save = useMutation({
+    meta: { successMessage: 'Workload entry saved' },
     mutationFn: async (input: WorkloadScheduleInput) => {
       if (entry) await workloadScheduleApi.update(entry.id, input)
       else await workloadScheduleApi.create(termId, input)
@@ -400,6 +395,15 @@ function EntryForm({
       await onSaved()
     },
   })
+  const close = async () => {
+    if (
+      !save.isPending &&
+      (!dirty ||
+        (await confirmAction('Discard unsaved workload changes?', 'Discard')))
+    )
+      onClose()
+  }
+
   const selectedType = catalogs.data?.types.find(
     (type) => type.id === workloadTypeId,
   )
@@ -424,12 +428,7 @@ function EntryForm({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (
-          !open &&
-          !save.isPending &&
-          (!dirty || window.confirm('Discard unsaved workload changes?'))
-        )
-          onClose()
+        if (!open) void close()
       }}
     >
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
@@ -596,13 +595,7 @@ function EntryForm({
                 <Button
                   type="button"
                   variant="ghost"
-                  onClick={() => {
-                    if (
-                      !dirty ||
-                      window.confirm('Discard unsaved workload changes?')
-                    )
-                      onClose()
-                  }}
+                  onClick={() => void close()}
                 >
                   Cancel
                 </Button>

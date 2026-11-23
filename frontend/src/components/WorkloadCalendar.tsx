@@ -70,6 +70,21 @@ type Event = {
   activity?: number
   faculty?: string
 }
+const colorOptions = [
+  { value: 'type', label: 'Workload type' },
+  { value: 'faculty', label: 'Faculty' },
+  { value: 'course', label: 'Course' },
+  { value: 'offering', label: 'Course offering' },
+  { value: 'section', label: 'Section' },
+  { value: 'room', label: 'Room' },
+]
+
+const colorHues = [154, 220, 33, 282, 355, 190, 72, 315, 111, 244, 8, 53]
+const groupColor = (index: number) =>
+  index < 0
+    ? 'var(--muted-foreground)'
+    : `oklch(${index < colorHues.length ? '55%' : '45%'} 0.16 ${(colorHues[index % colorHues.length] + Math.floor(index / colorHues.length) * 17) % 360})`
+
 const minute = (value: string) =>
   Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5))
 const clock = (value: number) =>
@@ -109,6 +124,8 @@ export function WorkloadCalendar({
     room: '',
     type: '',
   })
+  const [colorBy, setColorBy] = useState('type')
+  const [colorGroup, setColorGroup] = useState<string | null>(null)
   const [version, setVersion] = useState('')
   const [detail, setDetail] = useState<string>()
   const setFilter = (key: keyof typeof filters, value: string) => {
@@ -210,7 +227,7 @@ export function WorkloadCalendar({
             !filters.section &&
             !filters.room,
         )
-        const events: Event[] = entries
+        const matchingEvents: Event[] = entries
           .filter(
             (entry) =>
               matches(filters.faculty, entry.faculty_id) &&
@@ -245,7 +262,7 @@ export function WorkloadCalendar({
           }))
         for (const { member, activity } of visibleResearch) {
           activity.blocks.forEach((block, index) =>
-            events.push({
+            matchingEvents.push({
               id: `research-${activity.id}-${index}`,
               activity: activity.id,
               faculty: String(member.faculty_id),
@@ -257,6 +274,58 @@ export function WorkloadCalendar({
             }),
           )
         }
+
+        const groups: Record<string, FilterOption[]> = {
+          ...categories,
+          course: options(
+            entries.map((entry) => [
+              entry.course_id ?? entry.course_offering?.course?.course_code,
+              entry.course_offering?.course?.course_code ??
+                entry.course?.course_code,
+            ]),
+          ),
+        }
+        const groupOptions = groups[colorBy] ?? []
+        const groupsById = new Map(
+          groupOptions.map((option, index) => [
+            option.value,
+            { label: option.label, color: groupColor(index) },
+          ]),
+        )
+        const groupFor = (
+          event: Pick<Event, 'entry' | 'activity' | 'faculty'>,
+        ) => {
+          const entry = event.entry
+          const keys: Record<string, string | number | null | undefined> = {
+            type:
+              entry?.workload_type?.type.toLowerCase() ??
+              (event.activity ? 'research' : undefined),
+            faculty: entry?.faculty_id ?? event.faculty,
+            course:
+              entry?.course_id ?? entry?.course_offering?.course?.course_code,
+            offering: entry?.course_offering_id,
+            section: entry?.course_offering?.college_section_id,
+            room: entry?.room_id,
+          }
+          return String(keys[colorBy] ?? '')
+        }
+        const groupStyle = (event: Event) =>
+          groupsById.get(groupFor(event)) ?? {
+            label: 'Unassigned',
+            color: groupColor(-1),
+          }
+        const legend = [
+          ...new Map(
+            matchingEvents.map((event) => [
+              groupFor(event),
+              { id: groupFor(event), ...groupStyle(event) },
+            ]),
+          ).values(),
+        ].sort((a, b) => a.label.localeCompare(b.label))
+        const events =
+          colorGroup === null
+            ? matchingEvents
+            : matchingEvents.filter((event) => groupFor(event) === colorGroup)
 
         events.sort((a, b) => minute(a.start) - minute(b.start))
         const days = scheduleDays.filter(
@@ -301,7 +370,11 @@ export function WorkloadCalendar({
           <button
             type="button"
             onClick={() => setDetail(e.id)}
-            className="h-full w-full overflow-hidden rounded border border-primary/40 bg-secondary px-1 text-left text-xs focus-visible:outline-2"
+            className="h-full w-full overflow-hidden rounded border border-l-4 bg-secondary px-1 text-left text-xs focus-visible:outline-2"
+            style={{
+              borderLeftColor: groupStyle(e).color,
+              backgroundColor: `color-mix(in oklab, ${groupStyle(e).color} 13%, var(--card))`,
+            }}
             aria-label={[e.title, e.detail, e.day, e.start, e.end].join(' ')}
           >
             <strong>{e.title}</strong>
@@ -331,10 +404,12 @@ export function WorkloadCalendar({
                     onChange={(value) => setFilter(key, value)}
                   />
                 ))}
-              {Object.values(filters).some(Boolean) && (
+              {(Object.values(filters).some(Boolean) ||
+                colorGroup !== null) && (
                 <Button
                   variant="ghost"
                   onClick={() => {
+                    setColorGroup(null)
                     setFilters({
                       faculty: '',
                       offering: '',
@@ -363,6 +438,7 @@ export function WorkloadCalendar({
                       : data.versions[0]
                     onVersionChange(selected?.status === 'draft')
                     setVersion(value)
+                    setColorGroup(null)
                     setFilters({
                       faculty: '',
                       offering: '',
@@ -375,12 +451,54 @@ export function WorkloadCalendar({
                 />
               )}
 
+              <SearchFilter
+                label="Color by"
+                value={colorBy}
+                options={colorOptions.filter(
+                  (option) => !personal || option.value !== 'faculty',
+                )}
+                onChange={(value) => {
+                  if (value) {
+                    setColorBy(value)
+                    setColorGroup(null)
+                    setDetail(undefined)
+                  }
+                }}
+                clearable={false}
+              />
               {canAdd && data.live && (
                 <Button onClick={() => add('mon', 450)}>
                   Add workload entry
                 </Button>
               )}
             </div>
+            {legend.length > 0 && (
+              <ul
+                aria-label="Workload color legend"
+                className="flex max-h-28 flex-wrap gap-x-4 gap-y-1 overflow-y-auto text-sm"
+              >
+                {legend.map(({ id, label, color }) => (
+                  <li key={id}>
+                    <button
+                      type="button"
+                      aria-pressed={colorGroup === id}
+                      className="flex items-center gap-2 rounded border border-transparent px-2 py-1 hover:bg-muted aria-pressed:border-primary aria-pressed:bg-muted"
+                      onClick={() => {
+                        setColorGroup((current) => (current === id ? null : id))
+                        setDetail(undefined)
+                      }}
+                    >
+                      <span
+                        aria-hidden
+                        className="size-3 rounded-sm"
+                        style={{ backgroundColor: color }}
+                      />
+                      {label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
             {selectedFaculty && (
               <div className="flex flex-wrap gap-4 text-sm">
                 {(['teaching', 'research'] as const).map((k) => {
@@ -503,7 +621,15 @@ export function WorkloadCalendar({
               </div>
             )}
             {visibleResearch
-              .filter(({ activity }) => !activity.blocks.length)
+              .filter(
+                ({ activity, member }) =>
+                  !activity.blocks.length &&
+                  (colorGroup === null ||
+                    groupFor({
+                      activity: activity.id,
+                      faculty: String(member.faculty_id),
+                    }) === colorGroup),
+              )
               .map(({ activity, member }) => (
                 <p key={activity.id}>
                   {activity.title} · {member.faculty_name} · Research without a

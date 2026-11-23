@@ -12,5 +12,5 @@ export function useSaveCourse(id: string | null) {
 }
 
 export function useDeleteCourse() {
-  return useInvalidatingMutation(keys, (id: string) => courseApi.remove(id))
+  return useInvalidatingMutation(keys, (id: string) => courseApi.remove(id), { successMessage: 'Course deleted', notifyValidation: true })
 }

@@ -16,5 +16,5 @@ export function useSaveCollegeSection(id: string | null, termId: string) {
 }
 
 export function useDeleteCollegeSection() {
-  return useInvalidatingMutation(keys, (id: string) => collegeSectionApi.remove(id))
+  return useInvalidatingMutation(keys, (id: string) => collegeSectionApi.remove(id), { successMessage: 'Section deleted', notifyValidation: true })
 }

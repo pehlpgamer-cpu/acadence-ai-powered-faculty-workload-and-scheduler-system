@@ -18,6 +18,7 @@ export function useAuthenticate(mode: 'login' | 'register') {
   const navigate = useNavigate()
   const client = useQueryClient()
   return useMutation({
+    meta: { successMessage: mode === 'login' ? 'Signed in' : 'Account created' },
     mutationFn: async (values: Record<string, string>) =>
       (await api.post<ApiEnvelope<AuthToken>>(`/auth/${mode}`, values)).data
         .data,
@@ -34,6 +35,7 @@ export function useLogout() {
   const client = useQueryClient()
   return useMutation({
     // Token is dropped locally even if the server call fails (expired token, offline).
+    meta: { successMessage: 'Signed out' },
     mutationFn: () => api.post('/auth/logout').catch(() => undefined),
     onSettled: async () => {
       clearToken()

@@ -1,3 +1,4 @@
+import { confirmAction } from '#/lib/alerts'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
@@ -122,7 +123,6 @@ function CatalogPanel({ catalog, permissions, termId, readOnly = false }: {
   const client = useQueryClient()
   const [page, setPage] = useState(1)
   const [editing, setEditing] = useState<Row | null>()
-  const [removing, setRemoving] = useState<Row>()
   const termUrl = `/academic-terms/${termId}`
   const url = catalog.resource === 'scheduling-windows' ? `${termUrl}/scheduling-windows` : `/${catalog.resource}`
   const listUrl = catalog.resource === 'users' ? `${termUrl}/faculty` : url
@@ -144,7 +144,6 @@ function CatalogPanel({ catalog, permissions, termId, readOnly = false }: {
   })
   const refresh = async () => {
     setEditing(undefined)
-    setRemoving(undefined)
     await Promise.all([
       client.invalidateQueries({ queryKey: ['scheduling-inputs'] }),
       client.invalidateQueries({ queryKey: ['faculty-designations'] }),
@@ -187,12 +186,9 @@ function CatalogPanel({ catalog, permissions, termId, readOnly = false }: {
                     {can('update') && catalog.editFields?.length !== 0 && (
                       <Button variant="outline" onClick={() => { save.reset(); setEditing(row) }}>Edit</Button>
                     )}
-                    {can('delete') && (removing?.id === row.id ? (
-                      <>
-                        <Button variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate(row.id)}>Confirm removal</Button>
-                        <Button variant="ghost" onClick={() => setRemoving(undefined)}>Cancel</Button>
-                      </>
-                    ) : <Button variant="ghost" onClick={() => setRemoving(row)}>Remove</Button>)}
+                    {can('delete') && <Button variant="ghost" disabled={remove.isPending} onClick={async () => {
+                      if (await confirmAction('Remove this record?', 'Remove')) remove.mutate(row.id)
+                    }}>Remove</Button>}
                   </div>
                 </li>
               ))}

@@ -1,3 +1,4 @@
+import { confirmAction } from '#/lib/alerts'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
@@ -77,7 +78,6 @@ function FacultyDesignationsPage() {
 function Catalog({ designations, canManage }: { designations: Designation[]; canManage: boolean }) {
   const [editing, setEditing] = useState<Designation>()
   const [name, setName] = useState('')
-  const [retiring, setRetiring] = useState<string>()
   const client = useQueryClient()
   const save = useMutation({
     mutationFn: async (input: { name: string; id?: string }) => {
@@ -93,7 +93,6 @@ function Catalog({ designations, canManage }: { designations: Designation[]; can
   const retire = useMutation({
     mutationFn: (id: string) => api.delete(`${catalogUrl}/${id}`),
     onSuccess: async () => {
-      setRetiring(undefined)
       await client.invalidateQueries({ queryKey: queryRoot })
     },
   })
@@ -110,14 +109,9 @@ function Catalog({ designations, canManage }: { designations: Designation[]; can
             {canManage && (
               <div className="flex gap-2">
                 <Button variant="outline" onClick={() => { setEditing(designation); setName(designation.name) }}>Edit</Button>
-                {retiring === designation.id ? (
-                  <>
-                    <Button variant="destructive" disabled={retire.isPending} onClick={() => retire.mutate(designation.id)}>Confirm retirement</Button>
-                    <Button variant="ghost" onClick={() => setRetiring(undefined)}>Cancel</Button>
-                  </>
-                ) : (
-                  <Button variant="ghost" onClick={() => setRetiring(designation.id)}>Retire</Button>
-                )}
+                <Button variant="ghost" disabled={retire.isPending} onClick={async () => {
+                  if (await confirmAction('Retire faculty designation?', 'Retire', designation.name)) retire.mutate(designation.id)
+                }}>Retire</Button>
               </div>
             )}
           </li>

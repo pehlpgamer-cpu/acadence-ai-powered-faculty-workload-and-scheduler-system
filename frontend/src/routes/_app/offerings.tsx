@@ -1,3 +1,4 @@
+import { confirmAction } from '#/lib/alerts'
 import { createFileRoute } from '@tanstack/react-router'
 import { Plus } from '@phosphor-icons/react'
 import { z } from 'zod'
@@ -9,7 +10,6 @@ import { useCrudDialogs } from '#/hooks/use-crud-dialogs'
 import { useSearchInput } from '#/hooks/use-search-input'
 import { TermScope } from '#/components/academic-terms/TermScope'
 import { Can } from '#/components/common/Can'
-import { DeleteDialog } from '#/components/common/DeleteDialog'
 import { PageHeader } from '#/components/common/PageHeader'
 import { CourseOfferingFormDialog } from '#/components/offerings/CourseOfferingFormDialog'
 import { CourseOfferingList } from '#/components/offerings/CourseOfferingList'
@@ -65,20 +65,13 @@ function OfferingsPage() {
             onYearChange={setYear}
             onPageChange={goToPage}
             onEdit={dialogs.openForm}
-            onDelete={dialogs.setDeleting}
+            onDelete={async (item) => { if (!remove.isPending && await confirmAction('Delete course offering?', 'Delete', offeringLabel(item))) remove.mutate(item.id) }}
           />
           <CourseOfferingFormDialog
             open={dialogs.formOpen}
             termId={term.id}
             offering={dialogs.editing}
             onOpenChange={dialogs.setFormOpen}
-          />
-          <DeleteDialog
-            item={dialogs.deleting}
-            noun="offering"
-            describe={offeringLabel}
-            mutation={remove}
-            onClose={dialogs.closeDelete}
           />
         </>
       )}

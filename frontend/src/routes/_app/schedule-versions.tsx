@@ -1,3 +1,4 @@
+import { confirmAction } from '#/lib/alerts'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
@@ -89,13 +90,14 @@ function TermVersions({ termId, readOnly }: { termId: string; readOnly: boolean 
                   </span>
                   <div className="flex flex-wrap gap-2">
                     {version.status === 'draft' && canPublish && !readOnly && details.data?.id === version.id && (
-                      <Button disabled={action.isPending} onClick={() => action.mutate(`/${version.id}/publish`)}>Publish</Button>
+                      <Button disabled={action.isPending} onClick={async () => { if (await confirmAction('Publish workload?', 'Publish', 'Faculty will see this version in My Workload.')) action.mutate(
+                         "/" + version.id + "/publish") }}>Publish</Button>
                     )}
                     <Button variant="outline" onClick={() => setSelected(version.id)}>
                       {version.status === 'draft' ? 'Review draft' : 'View snapshot'}
                     </Button>
                     {version.status === 'published' && canManage && !readOnly && (
-                      <Button variant="ghost" disabled={action.isPending} onClick={() => action.mutate(`/${version.id}/archive`)}>Archive</Button>
+                      <Button variant="ghost" disabled={action.isPending} onClick={async () => { if (await confirmAction('Archive workload version?', 'Archive')) action.mutate("/" + version.id + "/archive") }}>Archive</Button>
                     )}
                   </div>
                 </li>

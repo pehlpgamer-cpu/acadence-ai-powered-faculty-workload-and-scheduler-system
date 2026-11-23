@@ -1,3 +1,4 @@
+import { confirmAction } from '#/lib/alerts'
 import {
   Dialog,
   DialogContent,
@@ -56,16 +57,16 @@ export function ResearchActivities({
       time_end: b.time_end.slice(0, 5),
     })) ?? [],
   )
-  const [removing, setRemoving] = useState<number>()
   const [dirty, setDirty] = useState(false)
   useBlocker({
-    shouldBlockFn: () =>
-      dirty && !window.confirm('Discard unsaved research changes?'),
+    shouldBlockFn: async () => dirty && !(await discard()),
     enableBeforeUnload: dirty,
   })
-  const discard = () =>
-    !dirty || window.confirm('Discard unsaved research changes?')
+  const discard = async () =>
+    !dirty ||
+    (await confirmAction('Discard unsaved research changes?', 'Discard'))
   const save = useMutation({
+    meta: { successMessage: 'Research workload saved' },
     mutationFn: async (values: FormData) => {
       const input = { ...Object.fromEntries(values), blocks }
       if (editing) await api.put(`${url}/${editing.id}`, input)
@@ -99,9 +100,9 @@ export function ResearchActivities({
     unit: string
   }>(editing ? url + '/' + editing.id + '/preview' : url + '/preview', payload)
   const remove = useMutation({
+    meta: { successMessage: 'Research workload removed' },
     mutationFn: (id: number) => api.delete(`${url}/${id}`),
     onSuccess: async () => {
-      setRemoving(undefined)
       setEditing(undefined)
       setDirty(false)
       await client.invalidateQueries({ queryKey: ['faculty-designations'] })
@@ -110,8 +111,8 @@ export function ResearchActivities({
       await client.invalidateQueries({ queryKey: ['workload-calendar'] })
     },
   })
-  const edit = (activity: Activity | null) => {
-    if (!discard()) return
+  const edit = async (activity: Activity | null) => {
+    if (!(await discard())) return
     setDirty(false)
     setTitle(activity?.title ?? '')
     setCredit(String(activity?.credited_workload ?? ''))
@@ -124,6 +125,13 @@ export function ResearchActivities({
       })) ?? [],
     )
     save.reset()
+  }
+
+  const close = async () => {
+    if (!save.isPending && (await discard())) {
+      setDirty(false)
+      setEditing(undefined)
+    }
   }
 
   return (
@@ -160,30 +168,22 @@ export function ResearchActivities({
                 <Button variant="outline" onClick={() => edit(activity)}>
                   Edit
                 </Button>
-                {removing === activity.id ? (
-                  <>
-                    <Button
-                      variant="destructive"
-                      disabled={remove.isPending}
-                      onClick={() => remove.mutate(activity.id)}
-                    >
-                      Confirm removal
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      onClick={() => setRemoving(undefined)}
-                    >
-                      Cancel
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    onClick={() => setRemoving(activity.id)}
-                  >
-                    Remove
-                  </Button>
-                )}
+                <Button
+                  variant="ghost"
+                  disabled={remove.isPending}
+                  onClick={async () => {
+                    if (
+                      await confirmAction(
+                        'Remove research workload?',
+                        'Remove',
+                        activity.title,
+                      )
+                    )
+                      remove.mutate(activity.id)
+                  }}
+                >
+                  Remove
+                </Button>
               </div>
             )}
             {!activity.blocks.length && (
@@ -230,10 +230,7 @@ export function ResearchActivities({
         <Dialog
           open
           onOpenChange={(open) => {
-            if (!open && !save.isPending && discard()) {
-              setDirty(false)
-              setEditing(undefined)
-            }
+            if (!open) void close()
           }}
         >
           <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
@@ -376,12 +373,7 @@ export function ResearchActivities({
                 <Button
                   type="button"
                   variant="ghost"
-                  onClick={() => {
-                    if (discard()) {
-                      setDirty(false)
-                      setEditing(undefined)
-                    }
-                  }}
+                  onClick={() => void close()}
                 >
                   Cancel
                 </Button>
