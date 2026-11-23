@@ -1,3 +1,4 @@
+import { PersonalCapacity } from '#/components/WorkloadCalendar'
 import { createFileRoute } from '@tanstack/react-router'
 import { TermScope } from '#/components/academic-terms/TermScope'
 import { TermDashboard } from '#/components/dashboard/TermDashboard'
@@ -26,7 +27,7 @@ function DashboardPage() {
         {(term) => (
           <div key={term.id} className="space-y-6">
             {canSeeMetrics && <TermDashboard termId={term.id} />}
-            {!canSeeMetrics && canExportOwn && <MyTimetableCard termId={term.id} />}
+            {!canSeeMetrics && canExportOwn && <><PersonalCapacity termId={term.id}/><MyTimetableCard termId={term.id} /></>}
           </div>
         )}
       </TermScope>

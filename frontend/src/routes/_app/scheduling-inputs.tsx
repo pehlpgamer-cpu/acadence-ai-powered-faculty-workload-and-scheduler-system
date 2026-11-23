@@ -13,7 +13,7 @@ import { api, errorMessage, type Page } from '#/lib/api'
 import { scheduleDays } from '#/lib/workload-schedules'
 
 export const Route = createFileRoute('/_app/scheduling-inputs')({
-  staticData: { title: 'Scheduling Inputs' },
+  staticData: { title: 'Workload Settings' },
   component: SchedulingInputsPage,
 })
 
@@ -96,7 +96,7 @@ function SchedulingInputsPage() {
 
   return (
     <>
-      <PageHeader title="Scheduling Inputs" />
+      <PageHeader title="Workload Settings" />
       <div className="flex flex-wrap gap-2">
         {available.map((entry) => (
           <Button key={entry.resource} variant={entry === catalog ? 'default' : 'outline'}

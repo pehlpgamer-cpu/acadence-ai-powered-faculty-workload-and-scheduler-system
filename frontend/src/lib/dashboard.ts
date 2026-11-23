@@ -1,3 +1,4 @@
+import type { Counts, CapacityMember } from '#/components/dashboard/CapacityCharts'
 import { queryOptions } from '@tanstack/react-query'
 import { api } from '#/lib/api'
 import type { ScheduleVersionStatus } from '#/lib/schedule-exports'
@@ -9,7 +10,7 @@ export type DashboardMetrics = {
   sections: number
   schedule_entries: number
   faculty: { total: number; designated: number }
-  workload: { teaching_exceeded: number; research_exceeded: number; not_configured: number }
+  workload: { counts: Counts; members: CapacityMember[]; teaching_exceeded: number; research_exceeded: number; not_configured: number }
   version: { id: number; version: number; status: ScheduleVersionStatus } | null
   latest_generation: { status: string; created_at: string; error: string | null } | null
   /** Only for users who can read the audit log. */

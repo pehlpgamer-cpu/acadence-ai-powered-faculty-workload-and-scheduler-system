@@ -17,6 +17,7 @@ export function NavLink({ item }: { item: NavItem }) {
       <SidebarMenuButton
         isActive={active}
         tooltip={item.title}
+        aria-label={item.title}
         aria-current={active ? 'page' : undefined}
         // Close the mobile sheet after navigating.
         onClick={() => isMobile && setOpenMobile(false)}

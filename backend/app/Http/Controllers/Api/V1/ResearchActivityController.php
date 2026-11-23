@@ -13,6 +13,7 @@ use App\Permissions\V1\Abilities;
 use App\Services\ResearchActivities;
 use App\Services\ScheduleValidation;
 use App\Services\ScheduleVersions;
+use App\Services\WorkloadPolicies;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -63,31 +64,50 @@ final class ResearchActivityController
                 DB::table('research_blocks')->where('research_activity_id', $id)->delete();
             }
 
-            $blocks = collect($request->validated('blocks'))->unique(
-                fn ($block) => implode('|', [$block['day'], $block['time_start'], $block['time_end']]),
-            );
-            if ($blocks->count() !== count($request->validated('blocks'))) {
-                throw ValidationException::withMessages(['blocks' => 'Each research block must be unique.']);
-            }
-
-            foreach ($blocks as $index => $block) {
-                $block['time_start'] .= ':00';
-                $block['time_end'] .= ':00';
-                try {
-                    ScheduleValidation::validate(new WorkloadSchedule([
-                        ...$block,
-                        'academic_term_id' => $term->id,
-                        'faculty_id' => $user->id,
-                        'is_on_site' => false,
-                    ]));
-                } catch (ValidationException $exception) {
-                    throw ValidationException::withMessages(['blocks.'.$index => $exception->getMessage()]);
-                }
+            $this->validateBlocks($request, $term, $user, $id);
+            foreach ($request->validated('blocks') as $block) {
                 DB::table('research_blocks')->insert([...$block, 'research_activity_id' => $id]);
             }
 
             return $id;
         }, 2);
+    }
+
+    public function preview(SaveResearchActivityRequest $request, AcademicTerm $academicTerm, User $user, ?int $activity = null): JsonResponse
+    {
+        abort_unless($user->hasRole(RoleRecords::ROLES['professor']['name']), 404);
+        $activities = ResearchActivities::forFaculty($academicTerm->id, $user->id);
+        if ($activity !== null) {
+            abort_unless((clone $activities)->where('id', $activity)->exists(), 404);
+            $activities->where('id', '!=', $activity);
+        }
+        $this->validateBlocks($request, $academicTerm, $user, $activity);
+        $designation = DB::table('faculty_designation_assignments')->where('academic_term_id', $academicTerm->id)
+            ->where('faculty_id', $user->id)->first();
+        $policy = WorkloadPolicies::limits($academicTerm->id, $designation?->faculty_designation_id);
+        $actual = number_format((float) $activities->sum('credited_workload') + (float) $request->validated('credited_workload'), 2, '.', '');
+
+        return response()->json(['unit' => $policy?->research_unit, 'assessment' => $policy
+            ? WorkloadPolicies::assess($actual, (string) $policy->research_limit) : null]);
+    }
+
+    private function validateBlocks(SaveResearchActivityRequest $request, AcademicTerm $term, User $user, ?int $activity): void
+    {
+        $seen = [];
+        foreach ($request->validated('blocks') as $i => $block) {
+            foreach ($seen[$block['day']] ?? [] as $other) {
+                if ($other['time_start'] < $block['time_end'] && $other['time_end'] > $block['time_start']) {
+                    throw ValidationException::withMessages(["blocks.$i" => 'Research blocks overlap on '.$block['day'].' at '.$block['time_start'].'.']);
+                }
+            }
+            $seen[$block['day']][] = $block;
+            try {
+                ScheduleValidation::validate(new WorkloadSchedule([...$block, 'academic_term_id' => $term->id,
+                    'faculty_id' => $user->id, 'is_on_site' => false]), null, $activity);
+            } catch (ValidationException $exception) {
+                throw ValidationException::withMessages(["blocks.$i" => collect($exception->errors())->flatten()->first()]);
+            }
+        }
     }
 
     private function lockTerm(AcademicTerm $term): void

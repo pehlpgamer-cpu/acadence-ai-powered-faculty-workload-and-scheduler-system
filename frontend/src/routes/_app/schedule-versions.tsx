@@ -12,7 +12,7 @@ import { api, errorMessage, type Page } from '#/lib/api'
 import { Abilities } from '#/lib/auth'
 
 export const Route = createFileRoute('/_app/schedule-versions')({
-  staticData: { title: 'Schedule Versions' },
+  staticData: { title: 'Workload Versions' },
   component: ScheduleVersionsPage,
 })
 
@@ -39,7 +39,7 @@ function ScheduleVersionsPage() {
 
   return (
     <>
-      <PageHeader title="Schedule Versions" />
+      <PageHeader title="Workload Versions" />
       <TermScope>
         {(term, readOnly) => <TermVersions key={term.id} termId={term.id} readOnly={readOnly} />}
       </TermScope>

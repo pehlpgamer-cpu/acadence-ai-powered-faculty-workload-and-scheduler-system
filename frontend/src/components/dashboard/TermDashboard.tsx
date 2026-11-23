@@ -1,3 +1,4 @@
+import { CapacityCharts } from './CapacityCharts'
 import {
   CalendarCheck,
   ChalkboardTeacher,
@@ -50,7 +51,7 @@ export function TermDashboard({ termId }: { termId: string }) {
               detail={`${m.workload.teaching_exceeded} over the teaching limit, ${m.workload.research_exceeded} over the research limit. Warnings never block publishing.`}
             />
             <StatCard
-              title="Schedule"
+              title="Workload version"
               icon={ClockCountdown}
               value={
                 m.version ? (
@@ -68,9 +69,10 @@ export function TermDashboard({ termId }: { termId: string }) {
               title="Latest generation"
               icon={Robot}
               value={<span className="capitalize">{m.latest_generation?.status ?? 'Not run'}</span>}
-              detail={m.latest_generation?.error ?? (m.latest_generation ? new Date(m.latest_generation.created_at).toLocaleString() : 'Generate a draft from the Generate Schedule page.')}
+              detail={m.latest_generation?.error ?? (m.latest_generation ? new Date(m.latest_generation.created_at).toLocaleString() : 'Generate a draft from the Generate Workload page.')}
               tone={m.latest_generation?.status === 'failed' ? 'warning' : 'default'}
             />
+            <CapacityCharts members={m.workload.members} counts={m.workload.counts} />
             {m.operations && (
               <StatCard
                 title="Background jobs"

@@ -35,6 +35,11 @@ test('research workload counts each activity once regardless of scheduled blocks
         ->assertJsonPath('research_assessment.status', 'exceeded')
         ->assertJsonPath('research_assessment.excess', '0.25')
         ->assertJsonCount(0, 'research.activities.0.blocks')->assertJsonCount(2, 'research.activities.1.blocks');
+    $this->postJson("$url/$id/preview", $input)->assertOk()
+        ->assertJsonPath('assessment.excess', '0.25');
+    $this->postJson("$url/preview", $input)->assertUnprocessable();
+    $this->getJson("/api/v1/academic-terms/{$term->id}/workload-calendar?resource={$faculty->id}")->assertOk()
+        ->assertJsonPath('faculty.faculty_id', $faculty->id);
     $this->putJson("$url/$id", [...$input, 'blocks' => []])->assertNoContent();
     $this->getJson($profile)->assertOk()->assertJsonPath('research.credited_workload', '3.25')
         ->assertJsonCount(0, 'research.activities.1.blocks');
@@ -46,6 +51,10 @@ test('research workload counts each activity once regardless of scheduled blocks
     $this->deleteJson("$url/$id")->assertUnprocessable();
 
     Sanctum::actingAs($faculty);
+    $this->getJson("/api/v1/academic-terms/{$term->id}/workload-calendar?resource={$registrar->id}")->assertOk()
+        ->assertJsonPath('resource', (string) $faculty->id)
+        ->assertJsonCount(0, 'entries')->assertJsonCount(0, 'versions');
+    $this->postJson("$url/preview", $input)->assertForbidden();
     $this->postJson($url, $input)->assertForbidden();
     $this->getJson($profile)->assertOk()->assertJsonPath('research.credited_workload', '3.25');
 });

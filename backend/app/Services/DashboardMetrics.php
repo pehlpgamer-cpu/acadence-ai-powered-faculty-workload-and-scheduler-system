@@ -10,7 +10,6 @@ use App\Models\CollegeSection;
 use App\Models\CourseOffering;
 use App\Models\User;
 use App\Models\WorkloadSchedule;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -66,18 +65,33 @@ final class DashboardMetrics
     /** @return array{teaching_exceeded: int, research_exceeded: int, not_configured: int} */
     private static function workload(AcademicTerm $term, ?object $version): array
     {
-        $key = "dashboard:workload:{$term->id}:".($version?->id ?? 'none').':'.($version?->status ?? '');
 
-        return Cache::remember($key, self::CACHE_SECONDS, function () use ($term, $version): array {
-            $workloads = collect($version === null
-                ? json_decode(json_encode(ScheduleVersions::snapshot($term->id, validate: false), JSON_THROW_ON_ERROR), true)['faculty_workloads']
-                : ScheduleVersions::contents($term->id, ScheduleVersions::forTerm($term->id)->where('id', $version->id)->first(['id', 'status', 'snapshot']))['faculty_workloads']);
+        $workloads = collect($version === null
+            ? json_decode(json_encode(ScheduleVersions::snapshot($term->id, validate: false), JSON_THROW_ON_ERROR), true)['faculty_workloads']
+            : ScheduleVersions::contents($term->id, ScheduleVersions::forTerm($term->id)->where('id', $version->id)->first(['id', 'status', 'snapshot']))['faculty_workloads']);
 
-            return [
-                'teaching_exceeded' => $workloads->where('teaching_assessment.status', 'exceeded')->count(),
-                'research_exceeded' => $workloads->where('research_assessment.status', 'exceeded')->count(),
-                'not_configured' => $workloads->whereNull('policy')->count(),
-            ];
-        });
+        $unconfiguredInTerm = $workloads->whereNull('policy')->count();
+        if ($version === null || $version->status === 'draft') {
+            $missing = User::role('professor')->whereNotIn('id', $workloads->pluck('faculty_id'))->get(['id', 'name']);
+            foreach ($missing as $member) {
+                $workloads->push(['faculty_id' => $member->id, 'faculty_name' => $member->name, 'policy' => null]);
+            }
+        }
+        $members = $workloads->map(fn ($row) => [
+            'id' => $row['faculty_id'], 'name' => $row['faculty_name'],
+            'teaching' => $row['teaching_assessment'] ?? null, 'research' => $row['research_assessment'] ?? null,
+            'teaching_unit' => data_get($row, 'policy.teaching_unit'), 'research_unit' => data_get($row, 'policy.research_unit'),
+        ]);
+        $counts = [];
+        foreach (['teaching', 'research'] as $kind) {
+            $counts[$kind] = $members->countBy(fn ($row) => $row[$kind]['status'] ?? 'unconfigured');
+        }
+
+        return [
+            'counts' => $counts, 'members' => $members->values(),
+            'teaching_exceeded' => $workloads->where('teaching_assessment.status', 'exceeded')->count(),
+            'research_exceeded' => $workloads->where('research_assessment.status', 'exceeded')->count(),
+            'not_configured' => $unconfiguredInTerm,
+        ];
     }
 }

@@ -15,7 +15,7 @@ import { collegeSectionOptionsQueryOptions } from '#/lib/college-sections'
 import { scheduleDays } from '#/lib/workload-schedules'
 
 export const Route = createFileRoute('/_app/generate-schedule')({
-  staticData: { title: 'Generate Schedule' },
+  staticData: { title: 'Generate Workload' },
   component: GeneratePage,
 })
 
@@ -53,7 +53,7 @@ function GeneratePage() {
 
   return (
     <>
-      <PageHeader title="Generate Schedule" />
+      <PageHeader title="Generate Workload" />
       <TermScope>
         {(term, readOnly) => <TermGeneration key={term.id} termId={term.id} readOnly={readOnly} />}
       </TermScope>
@@ -128,6 +128,8 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
       client.invalidateQueries({ queryKey: ['generation-runs', termId, 'history'] }),
       client.invalidateQueries({ queryKey: ['schedule-versions', termId] }),
       client.invalidateQueries({ queryKey: ['generation-review', termUrl] }),
+      client.invalidateQueries({ queryKey: ['dashboard'] }),
+      client.invalidateQueries({ queryKey: ['workload-calendar'] }),
       client.invalidateQueries({ queryKey: ['workload-schedules'] }),
       client.invalidateQueries({ queryKey: ['faculty-designations'] }),
       client.invalidateQueries({ queryKey: ['course-offerings'] }),
@@ -145,7 +147,7 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
     <>
       {versions.error && <FormAlert message={errorMessage(versions.error)} />}
       {!readOnly && lastVersion && lastVersion.status !== 'draft' && (
-        <p>Start a new draft in <Link to="/schedule-versions" className="underline">Schedule Versions</Link> before generating again.</p>
+        <p>Start a new draft in <Link to="/schedule-versions" className="underline">Workload Versions</Link> before generating again.</p>
       )}
       {canStart && (
         <section className="space-y-3 rounded-lg border p-4">
@@ -179,7 +181,7 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
                 value={workloadType} disabled={start.isPending}
                 options={items.map((type) => ({ value: type.id, label: type.type }))}
                 onChange={(event) => { setWorkloadType(event.target.value); setRequestKey(undefined) }} />
-            ) : <FormAlert message="Create a workload type in Scheduling Inputs first." />}
+            ) : <FormAlert message="Create a workload type in Workload Settings first." />}
           </QueryContent>
           {selectable && (
             <QueryContent query={preflight} loadingLabel="Checking scheduling inputs">

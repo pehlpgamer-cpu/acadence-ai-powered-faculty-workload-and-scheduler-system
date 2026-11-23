@@ -57,6 +57,9 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::post('academic-terms/{academic_term}/schedule-versions/{version}/publish', [ScheduleVersionController::class, 'publish'])->whereNumber('version');
     Route::post('academic-terms/{academic_term}/schedule-versions/{version}/archive', [ScheduleVersionController::class, 'archive'])->whereNumber('version');
     Route::get('audit-logs', [AuditLogController::class, 'index']);
+    Route::get('academic-terms/{academic_term}/workload-calendar', \App\Http\Controllers\Api\V1\WorkloadCalendarController::class);
+    Route::post('academic-terms/{academic_term}/faculty/{user}/research-activities/preview', [ResearchActivityController::class, 'preview']);
+    Route::post('academic-terms/{academic_term}/faculty/{user}/research-activities/{activity}/preview', [ResearchActivityController::class, 'preview'])->whereNumber('activity');
     Route::get('academic-terms/{academic_term}/dashboard', [DashboardController::class, 'show']);
     Route::post('academic-terms/{academic_term}/export-runs', [ExportRunController::class, 'store'])->middleware('throttle:exports');
     Route::get('export-runs/{exportRun}', [ExportRunController::class, 'show']);

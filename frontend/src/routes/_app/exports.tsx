@@ -10,7 +10,7 @@ import { useCan } from '#/hooks/use-auth'
 import { Abilities } from '#/lib/auth'
 
 export const Route = createFileRoute('/_app/exports')({
-  staticData: { title: 'Timetable Exports' },
+  staticData: { title: 'Workload Exports' },
   component: ExportsPage,
 })
 
@@ -26,7 +26,7 @@ function ExportsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Timetable Exports"
+        title="Workload Exports"
         description="Download timetables as Excel workbooks for the term picked in the header."
       />
       <TermScope>

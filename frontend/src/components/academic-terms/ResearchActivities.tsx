@@ -4,7 +4,8 @@ import { useBlocker } from '@tanstack/react-router'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { FormAlert } from '#/components/common/FormAlert'
-import { api, errorMessage } from '#/lib/api'
+import { useWorkloadPreview } from '#/hooks/use-workload-preview'
+import { api, errorMessage, fieldErrors } from '#/lib/api'
 import { scheduleDays } from '#/lib/workload-schedules'
 
 type Block = { day: string; time_start: string; time_end: string }
@@ -15,26 +16,49 @@ type Activity = {
   blocks: Block[]
 }
 
-export type ResearchSummary = { credited_workload: string; activities: Activity[] }
-export type ResearchAssessment = { excess: string; status: 'normal' | 'at_limit' | 'exceeded' }
+export type ResearchSummary = {
+  credited_workload: string
+  activities: Activity[]
+}
+export type ResearchAssessment = {
+  excess: string
+  status: 'normal' | 'at_limit' | 'exceeded'
+}
 
-export function ResearchActivities({ summary, assessment, url, editable, unit }: {
+export function ResearchActivities({
+  summary,
+  assessment,
+  url,
+  editable,
+  unit,
+  initialId,
+}: {
   summary: ResearchSummary
   assessment: ResearchAssessment | null
   url: string
   editable: boolean
+  initialId?: number
   unit?: string
 }) {
   const client = useQueryClient()
-  const [editing, setEditing] = useState<Activity | null>()
-  const [blocks, setBlocks] = useState<Block[]>([])
+  const initial = summary.activities.find((a) => a.id === initialId)
+  const [editing, setEditing] = useState<Activity | null | undefined>(initial)
+  const [blocks, setBlocks] = useState<Block[]>(
+    initial?.blocks.map((b) => ({
+      day: b.day,
+      time_start: b.time_start.slice(0, 5),
+      time_end: b.time_end.slice(0, 5),
+    })) ?? [],
+  )
   const [removing, setRemoving] = useState<number>()
   const [dirty, setDirty] = useState(false)
   useBlocker({
-    shouldBlockFn: () => dirty && !window.confirm('Discard unsaved research changes?'),
+    shouldBlockFn: () =>
+      dirty && !window.confirm('Discard unsaved research changes?'),
     enableBeforeUnload: dirty,
   })
-  const discard = () => !dirty || window.confirm('Discard unsaved research changes?')
+  const discard = () =>
+    !dirty || window.confirm('Discard unsaved research changes?')
   const save = useMutation({
     mutationFn: async (values: FormData) => {
       const input = { ...Object.fromEntries(values), blocks }
@@ -46,8 +70,28 @@ export function ResearchActivities({ summary, assessment, url, editable, unit }:
       setDirty(false)
       await client.invalidateQueries({ queryKey: ['faculty-designations'] })
       await client.invalidateQueries({ queryKey: ['schedule-versions'] })
+      await client.invalidateQueries({ queryKey: ['dashboard'] })
+      await client.invalidateQueries({ queryKey: ['workload-calendar'] })
     },
   })
+  const [title, setTitle] = useState(initial?.title ?? '')
+  const [credit, setCredit] = useState(String(initial?.credited_workload ?? ''))
+  const payload =
+    editing !== undefined &&
+    title.trim() &&
+    credit !== '' &&
+    blocks.every((b) => b.time_start && b.time_end)
+      ? { title, credited_workload: credit, blocks }
+      : null
+  const preview = useWorkloadPreview<{
+    assessment: {
+      actual: string
+      limit: string
+      excess: string
+      status: string
+    } | null
+    unit: string
+  }>(editing ? url + '/' + editing.id + '/preview' : url + '/preview', payload)
   const remove = useMutation({
     mutationFn: (id: number) => api.delete(`${url}/${id}`),
     onSuccess: async () => {
@@ -56,47 +100,89 @@ export function ResearchActivities({ summary, assessment, url, editable, unit }:
       setDirty(false)
       await client.invalidateQueries({ queryKey: ['faculty-designations'] })
       await client.invalidateQueries({ queryKey: ['schedule-versions'] })
+      await client.invalidateQueries({ queryKey: ['dashboard'] })
+      await client.invalidateQueries({ queryKey: ['workload-calendar'] })
     },
   })
   const edit = (activity: Activity | null) => {
     if (!discard()) return
     setDirty(false)
+    setTitle(activity?.title ?? '')
+    setCredit(String(activity?.credited_workload ?? ''))
     setEditing(activity)
-    setBlocks(activity?.blocks.map((block) => ({
-      day: block.day,
-      time_start: block.time_start.slice(0, 5),
-      time_end: block.time_end.slice(0, 5),
-    })) ?? [])
+    setBlocks(
+      activity?.blocks.map((block) => ({
+        day: block.day,
+        time_start: block.time_start.slice(0, 5),
+        time_end: block.time_end.slice(0, 5),
+      })) ?? [],
+    )
     save.reset()
   }
 
   return (
     <section className="space-y-3 border-t pt-3">
       <h3 className="font-medium">Research activities</h3>
-      <p>Credited research workload: {summary.credited_workload} {unit}</p>
+      <p>
+        Credited research workload: {summary.credited_workload} {unit}
+      </p>
       {assessment?.status === 'exceeded' && (
-        <p role="status">Research limit exceeded by {assessment.excess} {unit}.</p>
+        <p role="status">
+          Research limit exceeded by {assessment.excess} {unit}.
+        </p>
       )}
-      {assessment?.status === 'at_limit' && <p>Research workload is at the limit.</p>}
-      {assessment?.status === 'normal' && <p>Research workload is within the limit.</p>}
-      {editable && <Button variant="outline" onClick={() => edit(null)}>Add research activity</Button>}
+      {assessment?.status === 'at_limit' && (
+        <p>Research workload is at the limit.</p>
+      )}
+      {assessment?.status === 'normal' && (
+        <p>Research workload is within the limit.</p>
+      )}
+      {editable && (
+        <Button variant="outline" onClick={() => edit(null)}>
+          Add research activity
+        </Button>
+      )}
       {remove.error && <FormAlert message={errorMessage(remove.error)} />}
       <ul className="divide-y">
         {summary.activities.map((activity) => (
           <li key={activity.id} className="space-y-2 py-2">
-            <p>{activity.title} · {activity.credited_workload} {unit}</p>
+            <p>
+              {activity.title} · {activity.credited_workload} {unit}
+            </p>
             {editable && (
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" onClick={() => edit(activity)}>Edit</Button>
+                <Button variant="outline" onClick={() => edit(activity)}>
+                  Edit
+                </Button>
                 {removing === activity.id ? (
                   <>
-                    <Button variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate(activity.id)}>Confirm removal</Button>
-                    <Button variant="ghost" onClick={() => setRemoving(undefined)}>Cancel</Button>
+                    <Button
+                      variant="destructive"
+                      disabled={remove.isPending}
+                      onClick={() => remove.mutate(activity.id)}
+                    >
+                      Confirm removal
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      onClick={() => setRemoving(undefined)}
+                    >
+                      Cancel
+                    </Button>
                   </>
-                ) : <Button variant="ghost" onClick={() => setRemoving(activity.id)}>Remove</Button>}
+                ) : (
+                  <Button
+                    variant="ghost"
+                    onClick={() => setRemoving(activity.id)}
+                  >
+                    Remove
+                  </Button>
+                )}
               </div>
             )}
-            {!activity.blocks.length && <p className="text-muted-foreground">Unscheduled</p>}
+            {!activity.blocks.length && (
+              <p className="text-muted-foreground">Unscheduled</p>
+            )}
           </li>
         ))}
       </ul>
@@ -104,65 +190,174 @@ export function ResearchActivities({ summary, assessment, url, editable, unit }:
         <div className="space-y-2">
           <h4 className="font-medium">Research timetable</h4>
           <table className="w-full text-left text-sm">
-            <thead><tr><th>Day</th><th>Time</th><th>Activity</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>Time</th>
+                <th>Activity</th>
+              </tr>
+            </thead>
             <tbody>
-              {scheduleDays.flatMap((day) => summary.activities.flatMap((activity) =>
-                activity.blocks.filter((block) => block.day === day).map((block) => (
-                  <tr key={`${activity.id}:${day}:${block.time_start}:${block.time_end}`}>
-                    <td className="capitalize">{day}</td>
-                    <td>{block.time_start.slice(0, 5)}–{block.time_end.slice(0, 5)}</td>
-                    <td>{activity.title}</td>
-                  </tr>
-                )),
-              ))}
+              {scheduleDays.flatMap((day) =>
+                summary.activities.flatMap((activity) =>
+                  activity.blocks
+                    .filter((block) => block.day === day)
+                    .map((block) => (
+                      <tr
+                        key={`${activity.id}:${day}:${block.time_start}:${block.time_end}`}
+                      >
+                        <td className="capitalize">{day}</td>
+                        <td>
+                          {block.time_start.slice(0, 5)}–
+                          {block.time_end.slice(0, 5)}
+                        </td>
+                        <td>{activity.title}</td>
+                      </tr>
+                    )),
+                ),
+              )}
             </tbody>
           </table>
         </div>
       )}
       {editable && editing !== undefined && (
-        <form key={editing?.id ?? 'new'} className="space-y-3 rounded-md border p-3" onChange={() => setDirty(true)} onSubmit={(event) => {
-          event.preventDefault()
-          save.mutate(new FormData(event.currentTarget))
-        }}>
+        <form
+          key={editing?.id ?? 'new'}
+          className="space-y-3 rounded-md border p-3"
+          onChange={() => setDirty(true)}
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (preview.ready) save.mutate(new FormData(event.currentTarget))
+          }}
+        >
           {save.error && <FormAlert message={errorMessage(save.error)} />}
-          <label className="grid gap-1">Title<Input name="title" required maxLength={255} defaultValue={editing?.title} /></label>
-          <label className="grid gap-1">Credited workload<Input name="credited_workload" required type="number" min="0" max="99999999.99" step="0.01" defaultValue={editing?.credited_workload} /></label>
+          <label className="grid gap-1">
+            Title
+            <Input
+              name="title"
+              required
+              maxLength={255}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </label>
+          <label className="grid gap-1">
+            Credited workload
+            <Input
+              name="credited_workload"
+              required
+              type="number"
+              min="0"
+              max="99999999.99"
+              step="0.01"
+              value={credit}
+              onChange={(e) => setCredit(e.target.value)}
+            />
+          </label>
           {blocks.map((block, index) => (
             <fieldset key={index} className="flex flex-wrap items-end gap-2">
               <legend>Research block {index + 1}</legend>
               {(['day', 'time_start', 'time_end'] as const).map((field) => {
-                const change = (value: string) => setBlocks((previous) => previous.map((entry, i) =>
-                  i === index ? { ...entry, [field]: value } : entry,
-                ))
+                const change = (value: string) =>
+                  setBlocks((previous) =>
+                    previous.map((entry, i) =>
+                      i === index ? { ...entry, [field]: value } : entry,
+                    ),
+                  )
                 return (
                   <label key={field} className="grid gap-1">
-                    {{ day: 'Day', time_start: 'Start', time_end: 'End' }[field]}
+                    {
+                      { day: 'Day', time_start: 'Start', time_end: 'End' }[
+                        field
+                      ]
+                    }
                     {field === 'day' ? (
-                      <select className="rounded-md border bg-background p-2" value={block.day} onChange={(event) => change(event.target.value)}>
-                        {scheduleDays.map((day) => <option key={day} value={day}>{day}</option>)}
+                      <select
+                        className="rounded-md border bg-background p-2"
+                        value={block.day}
+                        onChange={(event) => change(event.target.value)}
+                      >
+                        {scheduleDays.map((day) => (
+                          <option key={day} value={day}>
+                            {day}
+                          </option>
+                        ))}
                       </select>
-                    ) : <Input type="time" required value={block[field]} onChange={(event) => change(event.target.value)} />}
+                    ) : (
+                      <Input
+                        type="time"
+                        required
+                        value={block[field]}
+                        onChange={(event) => change(event.target.value)}
+                      />
+                    )}
                   </label>
                 )
               })}
-              <Button type="button" variant="ghost" onClick={() => {
-                setDirty(true)
-                setBlocks(blocks.filter((_, i) => i !== index))
-              }}>Remove block</Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setDirty(true)
+                  setBlocks(blocks.filter((_, i) => i !== index))
+                }}
+              >
+                Remove block
+              </Button>
             </fieldset>
           ))}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" disabled={blocks.length >= 100} onClick={() => {
-              setDirty(true)
-              setBlocks([...blocks, { day: 'mon', time_start: '', time_end: '' }])
-            }}>Add scheduled block</Button>
-            <Button disabled={save.isPending}>Save activity</Button>
-            <Button type="button" variant="ghost" onClick={() => {
-              if (discard()) {
-                setDirty(false)
-                setEditing(undefined)
-              }
-            }}>Cancel</Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={blocks.length >= 100}
+              onClick={() => {
+                setDirty(true)
+                setBlocks([
+                  ...blocks,
+                  { day: 'mon', time_start: '', time_end: '' },
+                ])
+              }}
+            >
+              Add scheduled block
+            </Button>
+            {preview.checking && <span role="status">Checking workload…</span>}
+            {preview.error && (
+              <>
+                <FormAlert
+                  message={
+                    Object.values(fieldErrors(preview.error)).join(' ') ||
+                    errorMessage(preview.error)
+                  }
+                />
+                <Button type="button" onClick={() => void preview.retry()}>
+                  Retry check
+                </Button>
+              </>
+            )}
+            {preview.data?.assessment && (
+              <p role="status">
+                Projected research: {preview.data.assessment.actual} /{' '}
+                {preview.data.assessment.limit} {preview.data.unit}{' '}
+                {preview.data.assessment.status === 'exceeded' &&
+                  ' · Over limit by ' + preview.data.assessment.excess}
+              </p>
+            )}
+            <Button disabled={!preview.ready || save.isPending}>
+              Save activity
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                if (discard()) {
+                  setDirty(false)
+                  setEditing(undefined)
+                }
+              }}
+            >
+              Cancel
+            </Button>
           </div>
         </form>
       )}

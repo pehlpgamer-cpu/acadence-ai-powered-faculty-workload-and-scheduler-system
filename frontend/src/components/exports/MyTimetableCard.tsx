@@ -13,7 +13,7 @@ export function MyTimetableCard({ termId }: { termId: string }) {
       <CardHeader>
         <CardTitle>My timetable</CardTitle>
         <CardDescription>
-          Your classes, scheduled research and workload summary from the latest published schedule.
+          Your classes, scheduled research and workload summary from the latest published workload.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

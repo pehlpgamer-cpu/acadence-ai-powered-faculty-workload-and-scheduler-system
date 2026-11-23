@@ -20,7 +20,7 @@ export function NavMain({ groups }: { groups: NavGroup[] }) {
         <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
         <SidebarMenu>
           {items.map((item) => (
-            <NavLink key={item.to} item={item} />
+            <NavLink key={item.to} item={item.to === '/manual-schedule' && !canAny(user, 'workload-schedules.index') ? { ...item, title: 'My Workload' } : item} />
           ))}
         </SidebarMenu>
       </SidebarGroup>

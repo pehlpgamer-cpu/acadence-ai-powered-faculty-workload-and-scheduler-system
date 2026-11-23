@@ -1,4 +1,5 @@
 import {
+  CalendarBlank, ClockCounterClockwise, Robot, SlidersHorizontal,
   Books,
   SquaresFour,
   ShieldCheck,
@@ -29,6 +30,26 @@ export const navigation: NavGroup[] = [
     items: [{ title: 'Dashboard', to: '/dashboard', icon: SquaresFour }],
   },
   {
+    label: 'Workload',
+    items: [
+      { title: 'Calendar', to: '/manual-schedule', icon: CalendarBlank, ability: [Abilities.WORKLOAD_SCHEDULES_INDEX, Abilities.WORKLOAD_SCHEDULES_OWNER_INDEX] },
+      { title: 'Generate Workload', to: '/generate-schedule', icon: Robot, ability: Abilities.SCHEDULE_GENERATION_RUN },
+      { title: 'Versions', to: '/schedule-versions', icon: ClockCounterClockwise, ability: Abilities.SCHEDULE_VERSIONS_INDEX },
+      {
+        title: 'Exports',
+        to: '/exports',
+        icon: FileXls,
+        ability: [
+          Abilities.SCHEDULE_EXPORTS_FACULTY,
+          Abilities.SCHEDULE_EXPORTS_OWNER_FACULTY,
+          Abilities.SCHEDULE_EXPORTS_SECTIONS,
+          Abilities.SCHEDULE_EXPORTS_COMPLETE,
+        ],
+      },
+      { title: 'Workload Settings', to: '/scheduling-inputs', icon: SlidersHorizontal, ability: Abilities.SCHEDULING_INPUTS_VIEW },
+    ],
+  },
+  {
     label: 'Campus',
     items: [
       {
@@ -43,21 +64,6 @@ export const navigation: NavGroup[] = [
     label: 'Academics',
     items: [
       { title: 'Courses', to: '/courses', icon: Books, ability: Abilities.COURSES_INDEX },
-      { title: 'Scheduling Inputs', to: '/scheduling-inputs', icon: ChalkboardTeacher, ability: Abilities.SCHEDULING_INPUTS_VIEW },
-      { title: 'Schedule Versions', to: '/schedule-versions', icon: ChalkboardTeacher, ability: Abilities.SCHEDULE_VERSIONS_INDEX },
-      { title: 'Manual Schedule', to: '/manual-schedule', icon: ChalkboardTeacher, ability: Abilities.WORKLOAD_SCHEDULES_INDEX },
-      { title: 'Generate Schedule', to: '/generate-schedule', icon: ChalkboardTeacher, ability: Abilities.SCHEDULE_GENERATION_RUN },
-      {
-        title: 'Timetable Exports',
-        to: '/exports',
-        icon: FileXls,
-        ability: [
-          Abilities.SCHEDULE_EXPORTS_FACULTY,
-          Abilities.SCHEDULE_EXPORTS_OWNER_FACULTY,
-          Abilities.SCHEDULE_EXPORTS_SECTIONS,
-          Abilities.SCHEDULE_EXPORTS_COMPLETE,
-        ],
-      },
       { title: 'Faculty Designations', to: '/faculty-designations', icon: UsersThree },
       {
         title: 'Sections',
