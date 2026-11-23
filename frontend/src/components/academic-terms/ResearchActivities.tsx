@@ -1,3 +1,9 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '#/components/ui/dialog'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useBlocker } from '@tanstack/react-router'
@@ -221,145 +227,168 @@ export function ResearchActivities({
         </div>
       )}
       {editable && editing !== undefined && (
-        <form
-          key={editing?.id ?? 'new'}
-          className="space-y-3 rounded-md border p-3"
-          onChange={() => setDirty(true)}
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (preview.ready) save.mutate(new FormData(event.currentTarget))
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !save.isPending && discard()) {
+              setDirty(false)
+              setEditing(undefined)
+            }
           }}
         >
-          {save.error && <FormAlert message={errorMessage(save.error)} />}
-          <label className="grid gap-1">
-            Title
-            <Input
-              name="title"
-              required
-              maxLength={255}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-          </label>
-          <label className="grid gap-1">
-            Credited workload
-            <Input
-              name="credited_workload"
-              required
-              type="number"
-              min="0"
-              max="99999999.99"
-              step="0.01"
-              value={credit}
-              onChange={(e) => setCredit(e.target.value)}
-            />
-          </label>
-          {blocks.map((block, index) => (
-            <fieldset key={index} className="flex flex-wrap items-end gap-2">
-              <legend>Research block {index + 1}</legend>
-              {(['day', 'time_start', 'time_end'] as const).map((field) => {
-                const change = (value: string) =>
-                  setBlocks((previous) =>
-                    previous.map((entry, i) =>
-                      i === index ? { ...entry, [field]: value } : entry,
-                    ),
-                  )
-                return (
-                  <label key={field} className="grid gap-1">
-                    {
-                      { day: 'Day', time_start: 'Start', time_end: 'End' }[
-                        field
-                      ]
-                    }
-                    {field === 'day' ? (
-                      <select
-                        className="rounded-md border bg-background p-2"
-                        value={block.day}
-                        onChange={(event) => change(event.target.value)}
-                      >
-                        {scheduleDays.map((day) => (
-                          <option key={day} value={day}>
-                            {day}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <Input
-                        type="time"
-                        required
-                        value={block[field]}
-                        onChange={(event) => change(event.target.value)}
-                      />
-                    )}
-                  </label>
-                )
-              })}
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setDirty(true)
-                  setBlocks(blocks.filter((_, i) => i !== index))
-                }}
-              >
-                Remove block
-              </Button>
-            </fieldset>
-          ))}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={blocks.length >= 100}
-              onClick={() => {
-                setDirty(true)
-                setBlocks([
-                  ...blocks,
-                  { day: 'mon', time_start: '', time_end: '' },
-                ])
+          <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>
+                {editing ? 'Edit research activity' : 'Add research activity'}
+              </DialogTitle>
+            </DialogHeader>
+            <form
+              key={editing?.id ?? 'new'}
+              className="space-y-3 rounded-md border p-3"
+              onChange={() => setDirty(true)}
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (preview.ready)
+                  save.mutate(new FormData(event.currentTarget))
               }}
             >
-              Add scheduled block
-            </Button>
-            {preview.checking && <span role="status">Checking workload…</span>}
-            {preview.error && (
-              <>
-                <FormAlert
-                  message={
-                    Object.values(fieldErrors(preview.error)).join(' ') ||
-                    errorMessage(preview.error)
-                  }
+              {save.error && <FormAlert message={errorMessage(save.error)} />}
+              <label className="grid gap-1">
+                Title
+                <Input
+                  name="title"
+                  required
+                  maxLength={255}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
                 />
-                <Button type="button" onClick={() => void preview.retry()}>
-                  Retry check
+              </label>
+              <label className="grid gap-1">
+                Credited workload
+                <Input
+                  name="credited_workload"
+                  required
+                  type="number"
+                  min="0"
+                  max="99999999.99"
+                  step="0.01"
+                  value={credit}
+                  onChange={(e) => setCredit(e.target.value)}
+                />
+              </label>
+              {blocks.map((block, index) => (
+                <fieldset
+                  key={index}
+                  className="flex flex-wrap items-end gap-2"
+                >
+                  <legend>Research block {index + 1}</legend>
+                  {(['day', 'time_start', 'time_end'] as const).map((field) => {
+                    const change = (value: string) =>
+                      setBlocks((previous) =>
+                        previous.map((entry, i) =>
+                          i === index ? { ...entry, [field]: value } : entry,
+                        ),
+                      )
+                    return (
+                      <label key={field} className="grid gap-1">
+                        {
+                          { day: 'Day', time_start: 'Start', time_end: 'End' }[
+                            field
+                          ]
+                        }
+                        {field === 'day' ? (
+                          <select
+                            className="rounded-md border bg-background p-2"
+                            value={block.day}
+                            onChange={(event) => change(event.target.value)}
+                          >
+                            {scheduleDays.map((day) => (
+                              <option key={day} value={day}>
+                                {day}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <Input
+                            type="time"
+                            required
+                            value={block[field]}
+                            onChange={(event) => change(event.target.value)}
+                          />
+                        )}
+                      </label>
+                    )
+                  })}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      setDirty(true)
+                      setBlocks(blocks.filter((_, i) => i !== index))
+                    }}
+                  >
+                    Remove block
+                  </Button>
+                </fieldset>
+              ))}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={blocks.length >= 100}
+                  onClick={() => {
+                    setDirty(true)
+                    setBlocks([
+                      ...blocks,
+                      { day: 'mon', time_start: '', time_end: '' },
+                    ])
+                  }}
+                >
+                  Add scheduled block
                 </Button>
-              </>
-            )}
-            {preview.data?.assessment && (
-              <p role="status">
-                Projected research: {preview.data.assessment.actual} /{' '}
-                {preview.data.assessment.limit} {preview.data.unit}{' '}
-                {preview.data.assessment.status === 'exceeded' &&
-                  ' · Over limit by ' + preview.data.assessment.excess}
-              </p>
-            )}
-            <Button disabled={!preview.ready || save.isPending}>
-              Save activity
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                if (discard()) {
-                  setDirty(false)
-                  setEditing(undefined)
-                }
-              }}
-            >
-              Cancel
-            </Button>
-          </div>
-        </form>
+                {preview.checking && (
+                  <span role="status">Checking workload…</span>
+                )}
+                {preview.error && (
+                  <>
+                    <FormAlert
+                      message={
+                        Object.values(fieldErrors(preview.error)).join(' ') ||
+                        errorMessage(preview.error)
+                      }
+                    />
+                    <Button type="button" onClick={() => void preview.retry()}>
+                      Retry check
+                    </Button>
+                  </>
+                )}
+                {preview.data?.assessment && (
+                  <p role="status">
+                    Projected research: {preview.data.assessment.actual} /{' '}
+                    {preview.data.assessment.limit} {preview.data.unit}{' '}
+                    {preview.data.assessment.status === 'exceeded' &&
+                      ' · Over limit by ' + preview.data.assessment.excess}
+                  </p>
+                )}
+                <Button disabled={!preview.ready || save.isPending}>
+                  Save activity
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    if (discard()) {
+                      setDirty(false)
+                      setEditing(undefined)
+                    }
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
       )}
     </section>
   )

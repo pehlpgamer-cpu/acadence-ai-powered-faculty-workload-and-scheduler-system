@@ -58,6 +58,19 @@ class WorkloadScheduleSeeder extends Seeder
         ['F2', 'ITE 318', 'Software Quality Assurance', 3, 'reyes', [
             ['tue', '08:30', '10:00', '202'], ['fri', '08:30', '10:00', '202'],
         ]],
+        ['F1', 'ITE 319', 'Mobile Interface Engineering', 3, 'santos', [
+            ['mon', '13:00', '14:30', '202'], ['wed', '10:30', '12:00', '202'],
+        ]],
+        ['F1', 'ITE 320', 'Technology Project Management', 3, 'mendoza', [
+            ['tue', '13:00', '14:30', '203'], ['thu', '13:00', '14:30', '202'],
+        ]],
+        ['F2', 'ITE 321', 'Enterprise Data Management', 3, 'reyes', [
+            ['mon', '13:00', '14:30', '203'], ['wed', '10:30', '12:00', 'CL 3'],
+        ]],
+        ['F2', 'ITE 322', 'Digital Product Analytics', 3, 'santos', [
+            ['tue', '14:30', '16:00', '202'], ['thu', '14:30', '16:00', '203'],
+        ]],
+
     ];
 
     public static function courseCodes(): array

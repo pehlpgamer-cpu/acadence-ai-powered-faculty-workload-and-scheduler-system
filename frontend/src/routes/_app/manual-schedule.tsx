@@ -1,3 +1,9 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '#/components/ui/dialog'
 import { useEffect, useState } from 'react'
 import { WorkloadCalendar, type Slot } from '#/components/WorkloadCalendar'
 import { useWorkloadPreview } from '#/hooks/use-workload-preview'
@@ -102,6 +108,7 @@ function TermSchedule({
   const canResearch = useCan(Abilities.RESEARCH_ACTIVITIES_MANAGE)
   const [liveSelection, setLiveSelection] = useState(true)
   const [slot, setSlot] = useState<Slot>()
+  const [researchEditorKey, setResearchEditorKey] = useState(0)
   const [researchId, setResearchId] = useState<number>()
   const [editing, setEditing] = useState<WorkloadSchedule | null>()
   const [researchFaculty, setResearchFaculty] = useState('')
@@ -187,6 +194,7 @@ function TermSchedule({
         onResearch={(id, activity) => {
           setResearchFaculty(id)
           setResearchId(activity)
+          setResearchEditorKey((key) => key + 1)
         }}
       />
       {deleting && (
@@ -230,13 +238,16 @@ function TermSchedule({
                 options={facultyOptions}
                 placeholder="Select faculty"
                 value={researchFaculty}
-                onChange={(event) => setResearchFaculty(event.target.value)}
+                onChange={(event) => {
+                  setResearchId(undefined)
+                  setResearchFaculty(event.target.value)
+                }}
               />
             )}
           </QueryContent>
           {researchFaculty && (
             <FacultyResearch
-              key={researchFaculty + String(researchId)}
+              key={researchFaculty + String(researchEditorKey)}
               initialId={researchId}
               termId={termId}
               facultyId={researchFaculty}
@@ -350,171 +361,196 @@ function EntryForm({
   const fields = fieldErrors(error)
 
   return (
-    <QueryContent query={catalogs} loadingLabel="Loading schedule options">
-      {({ offerings, rooms, types }) => (
-        <form
-          ref={setForm}
-          className="grid gap-3 border-t pt-3 sm:grid-cols-2"
-          onChange={(event) => {
-            setDirty(true)
-            save.reset()
-            setInput(
-              event.currentTarget.checkValidity()
-                ? entryInput(event.currentTarget)
-                : null,
-            )
-          }}
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (
-              input &&
-              preview.ready &&
-              JSON.stringify(entryInput(event.currentTarget)) ===
-                JSON.stringify(input)
-            )
-              save.mutate(input)
-          }}
-        >
-          {error && !Object.keys(fields).length && (
-            <FormAlert message={errorMessage(error)} />
-          )}
-          <SelectField
-            name="faculty_id"
-            label="Faculty"
-            options={faculty}
-            placeholder="Select faculty"
-            required
-            defaultValue={entry?.faculty_id ?? slot?.faculty ?? ''}
-            error={fields.faculty_id}
-          />
-          <SelectField
-            name="course_offering_id"
-            label="Course and section"
-            placeholder={entry ? 'No offering' : 'Select offering'}
-            required={!entry || !!entry.course_offering_id}
-            options={offerings
-              .filter(
-                (o) => !slot?.section || o.college_section_id === slot.section,
-              )
-              .map((offering) => ({
-                value: offering.id,
-                label: offeringLabel(offering),
-              }))}
-            defaultValue={entry?.course_offering_id ?? ''}
-            error={fields.course_offering_id}
-          />
-          <SelectField
-            name="workload_type_id"
-            label="Workload type"
-            placeholder="Select workload type"
-            required
-            options={types.map((type) => ({
-              value: type.id,
-              label: type.type,
-            }))}
-            defaultValue={entry?.workload_type_id ?? ''}
-            error={fields.workload_type_id}
-          />
-          <SelectField
-            name="room_id"
-            label="Room"
-            placeholder="No room"
-            options={rooms.map((room) => ({
-              value: String(room.id),
-              label: room.name,
-            }))}
-            defaultValue={entry?.room_id ?? slot?.room ?? ''}
-            error={fields.room_id}
-          />
-          <SelectField
-            name="day"
-            label="Day"
-            options={scheduleDays.map((day) => ({
-              value: day,
-              label: day.toUpperCase(),
-            }))}
-            defaultValue={entry?.day ?? slot?.day ?? 'mon'}
-            error={fields.day}
-          />
-          <label className="grid gap-1">
-            Start
-            <Input
-              name="time_start"
-              type="time"
-              required
-              defaultValue={entry?.time_start.slice(0, 5) ?? slot?.start}
-            />
-            {fields.time_start && (
-              <span className="text-destructive">{fields.time_start}</span>
-            )}
-          </label>
-          <label className="grid gap-1">
-            End
-            <Input
-              name="time_end"
-              type="time"
-              required
-              defaultValue={entry?.time_end.slice(0, 5) ?? slot?.end}
-            />
-            {fields.time_end && (
-              <span className="text-destructive">{fields.time_end}</span>
-            )}
-          </label>
-          <div className="grid gap-1">
-            <label>
-              <input
-                name="is_on_site"
-                type="checkbox"
-                defaultChecked={entry?.is_on_site ?? true}
-              />{' '}
-              On site
-            </label>
-            <label>
-              <input
-                name="is_locked"
-                type="checkbox"
-                defaultChecked={entry?.is_locked}
-              />{' '}
-              Lock for generation
-            </label>
-          </div>
-          {(fields.academic_term_id || fields.schedule_version) && (
-            <FormAlert
-              message={fields.academic_term_id ?? fields.schedule_version}
-            />
-          )}
-          {preview.data && <WorkloadPreview preview={preview.data} />}
-          <div className="flex flex-wrap gap-2 sm:col-span-2">
-            {preview.checking && <span role="status">Checking workload…</span>}
-            {preview.error && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void preview.retry()}
-              >
-                Retry check
-              </Button>
-            )}
-            <Button type="submit" disabled={!preview.ready || save.isPending}>
-              Save session
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                if (
-                  !dirty ||
-                  window.confirm('Discard unsaved workload changes?')
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (
+          !open &&
+          !save.isPending &&
+          (!dirty || window.confirm('Discard unsaved workload changes?'))
+        )
+          onClose()
+      }}
+    >
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>
+            {entry ? 'Edit teaching session' : 'Add teaching session'}
+          </DialogTitle>
+        </DialogHeader>
+        <QueryContent query={catalogs} loadingLabel="Loading schedule options">
+          {({ offerings, rooms, types }) => (
+            <form
+              ref={setForm}
+              className="grid gap-3 border-t pt-3 sm:grid-cols-2"
+              onChange={(event) => {
+                setDirty(true)
+                save.reset()
+                setInput(
+                  event.currentTarget.checkValidity()
+                    ? entryInput(event.currentTarget)
+                    : null,
                 )
-                  onClose()
+              }}
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (
+                  input &&
+                  preview.ready &&
+                  JSON.stringify(entryInput(event.currentTarget)) ===
+                    JSON.stringify(input)
+                )
+                  save.mutate(input)
               }}
             >
-              Cancel
-            </Button>
-          </div>
-        </form>
-      )}
-    </QueryContent>
+              {error && !Object.keys(fields).length && (
+                <FormAlert message={errorMessage(error)} />
+              )}
+              <SelectField
+                name="faculty_id"
+                label="Faculty"
+                options={faculty}
+                placeholder="Select faculty"
+                required
+                defaultValue={entry?.faculty_id ?? slot?.faculty ?? ''}
+                error={fields.faculty_id}
+              />
+              <SelectField
+                name="course_offering_id"
+                label="Course and section"
+                placeholder={entry ? 'No offering' : 'Select offering'}
+                required={!entry || !!entry.course_offering_id}
+                options={offerings
+                  .filter(
+                    (o) =>
+                      !slot?.section || o.college_section_id === slot.section,
+                  )
+                  .map((offering) => ({
+                    value: offering.id,
+                    label: offeringLabel(offering),
+                  }))}
+                defaultValue={entry?.course_offering_id ?? ''}
+                error={fields.course_offering_id}
+              />
+              <SelectField
+                name="workload_type_id"
+                label="Workload type"
+                placeholder="Select workload type"
+                required
+                options={types.map((type) => ({
+                  value: type.id,
+                  label: type.type,
+                }))}
+                defaultValue={entry?.workload_type_id ?? ''}
+                error={fields.workload_type_id}
+              />
+              <SelectField
+                name="room_id"
+                label="Room"
+                placeholder="No room"
+                options={rooms.map((room) => ({
+                  value: String(room.id),
+                  label: room.name,
+                }))}
+                defaultValue={entry?.room_id ?? slot?.room ?? ''}
+                error={fields.room_id}
+              />
+              <SelectField
+                name="day"
+                label="Day"
+                options={scheduleDays.map((day) => ({
+                  value: day,
+                  label: day.toUpperCase(),
+                }))}
+                defaultValue={entry?.day ?? slot?.day ?? 'mon'}
+                error={fields.day}
+              />
+              <label className="grid gap-1">
+                Start
+                <Input
+                  name="time_start"
+                  type="time"
+                  required
+                  defaultValue={entry?.time_start.slice(0, 5) ?? slot?.start}
+                />
+                {fields.time_start && (
+                  <span className="text-destructive">{fields.time_start}</span>
+                )}
+              </label>
+              <label className="grid gap-1">
+                End
+                <Input
+                  name="time_end"
+                  type="time"
+                  required
+                  defaultValue={entry?.time_end.slice(0, 5) ?? slot?.end}
+                />
+                {fields.time_end && (
+                  <span className="text-destructive">{fields.time_end}</span>
+                )}
+              </label>
+              <div className="grid gap-1">
+                <label>
+                  <input
+                    name="is_on_site"
+                    type="checkbox"
+                    defaultChecked={entry?.is_on_site ?? true}
+                  />{' '}
+                  On site
+                </label>
+                <label>
+                  <input
+                    name="is_locked"
+                    type="checkbox"
+                    defaultChecked={entry?.is_locked}
+                  />{' '}
+                  Lock for generation
+                </label>
+              </div>
+              {(fields.academic_term_id || fields.schedule_version) && (
+                <FormAlert
+                  message={fields.academic_term_id ?? fields.schedule_version}
+                />
+              )}
+              {preview.data && <WorkloadPreview preview={preview.data} />}
+              <div className="flex flex-wrap gap-2 sm:col-span-2">
+                {preview.checking && (
+                  <span role="status">Checking workload…</span>
+                )}
+                {preview.error && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void preview.retry()}
+                  >
+                    Retry check
+                  </Button>
+                )}
+                <Button
+                  type="submit"
+                  disabled={!preview.ready || save.isPending}
+                >
+                  Save session
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    if (
+                      !dirty ||
+                      window.confirm('Discard unsaved workload changes?')
+                    )
+                      onClose()
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          )}
+        </QueryContent>
+      </DialogContent>
+    </Dialog>
   )
 }
 
