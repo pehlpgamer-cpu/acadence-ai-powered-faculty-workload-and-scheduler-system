@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Exceptions\GenerationFailed;
+use App\Services\Scheduling\GenerationProvider;
+use App\Services\Scheduling\OllamaScheduleProvider;
 use App\Services\Scheduling\PersistGeneratedSchedule;
 use App\Services\Scheduling\ScheduleGeneration;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -23,9 +25,14 @@ final class GenerateSchedule implements ShouldQueue
 
     public bool $failOnTimeout = true;
 
-    public function __construct(public string $runId) {}
+    public function __construct(public string $runId, GenerationProvider $provider = GenerationProvider::OpenAi)
+    {
+        if ($provider === GenerationProvider::Ollama) {
+            $this->timeout = 2 * OllamaScheduleProvider::REQUEST_TIMEOUT + 30;
+        }
+    }
 
-    public function handle(ScheduleGeneration $generation, PersistGeneratedSchedule $persist): void
+    public function handle(ScheduleGeneration $generation, PersistGeneratedSchedule $persist, OllamaScheduleProvider $ollama): void
     {
         $runs = DB::table('schedule_generation_runs')->where('id', $this->runId);
         if (! (clone $runs)->where('status', 'queued')->update(['status' => 'running', 'updated_at' => now()])) {
@@ -34,6 +41,8 @@ final class GenerateSchedule implements ShouldQueue
 
         $run = $runs->first();
         $settings = json_decode($run->settings, true, flags: JSON_THROW_ON_ERROR);
+        $provider = ($settings['provider'] ?? null) === GenerationProvider::Ollama->value ? $ollama : null;
+
         try {
             $input = $generation->inputs($run->academic_term_id, $settings['section_ids'] ?? null);
             $issues = $generation->inputIssues($input);
@@ -44,7 +53,7 @@ final class GenerateSchedule implements ShouldQueue
             $errors = [];
             for ($attempt = 0; $attempt < 2; $attempt++) {
                 try {
-                    $candidate = $generation->propose([...$input, 'previous_errors' => $errors]);
+                    $candidate = $generation->propose([...$input, 'previous_errors' => $errors], $provider);
                     if ($candidate['unresolved'] !== []) {
                         throw new GenerationFailed(implode(' ', $candidate['unresolved']));
                     }

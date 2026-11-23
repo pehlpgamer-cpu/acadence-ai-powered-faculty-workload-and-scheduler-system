@@ -38,6 +38,8 @@ return [
     'schedule_generation' => [
         'key' => env('SCHEDULE_GENERATION_API_KEY'),
         'model' => env('SCHEDULE_GENERATION_MODEL'),
+        'ollama_url' => env('SCHEDULE_GENERATION_OLLAMA_URL', 'http://127.0.0.1:11434'),
+        'ollama_model' => env('SCHEDULE_GENERATION_OLLAMA_MODEL'),
     ],
 
 ];

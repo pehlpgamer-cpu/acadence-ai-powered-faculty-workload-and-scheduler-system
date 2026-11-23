@@ -12,6 +12,7 @@ use App\Models\AcademicTerm;
 use App\Permissions\V1\Abilities;
 use App\Services\AuditLog;
 use App\Services\ScheduleVersions;
+use App\Services\Scheduling\GenerationProvider;
 use App\Services\Scheduling\ScheduleGeneration;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Bus;
@@ -40,6 +41,11 @@ final class ScheduleGenerationController
 
         return response()->json([
             'issues' => $generation->inputIssues($input),
+            'providers' => array_map(static fn (GenerationProvider $provider): array => [
+                'id' => $provider->value,
+                'label' => $provider->label(),
+                'configured' => $provider->isConfigured(),
+            ], GenerationProvider::cases()),
             'offerings' => count($input['offerings']),
             'faculty' => count($input['faculty']),
             'rooms' => count($input['rooms']),
@@ -48,7 +54,11 @@ final class ScheduleGenerationController
 
     public function store(StartScheduleGenerationRequest $request, AcademicTerm $academicTerm): JsonResponse
     {
-        $id = DB::transaction(function () use ($request, $academicTerm): string {
+        $selected = $request->validated('provider');
+        $provider = $selected === null ? GenerationProvider::OpenAi : GenerationProvider::from($selected);
+        $settings = [...$request->safe()->except('request_key'), 'provider' => $provider->value];
+
+        $id = DB::transaction(function () use ($request, $academicTerm, $provider, $selected, $settings): string {
             $actor = $request->user()->id;
             $term = AcademicTerm::query()->lockForUpdate()->findOrFail($academicTerm->id);
             // Serialize idempotency keys even when a single user starts jobs across terms.
@@ -58,7 +68,16 @@ final class ScheduleGenerationController
             if ($existing !== null) {
                 abort_unless($existing->academic_term_id === $term->id, 409, 'This request key belongs to another term.');
 
+                $previous = json_decode($existing->settings, true, flags: JSON_THROW_ON_ERROR);
+                abort_if($selected !== null && ($previous['provider'] ?? 'openai') !== $selected,
+                    409, 'This request key was already used with a different generation provider.');
+
                 return $existing->id;
+            }
+
+            // Legacy clients that omit the option retain the existing OpenAI behavior.
+            if ($selected !== null && ! $provider->isConfigured()) {
+                throw ValidationException::withMessages(['provider' => $provider->label().' is not configured.']);
             }
 
             DB::table('schedule_generation_runs')->where('academic_term_id', $term->id)
@@ -75,15 +94,15 @@ final class ScheduleGenerationController
             DB::table('schedule_generation_runs')->insert([
                 'id' => $id, 'academic_term_id' => $term->id, 'schedule_version_id' => $version,
                 'requested_by' => $actor, 'request_key' => $request->validated('request_key'), 'status' => 'queued',
-                'settings' => json_encode($request->safe()->except('request_key'), JSON_THROW_ON_ERROR),
+                'settings' => json_encode($settings, JSON_THROW_ON_ERROR),
                 'created_at' => now(), 'updated_at' => now(),
             ]);
-            AuditLog::record('schedule_generation.requested', 'schedule_generation_run', $id, new: $request->safe()->except('request_key'), context: [
+            AuditLog::record('schedule_generation.requested', 'schedule_generation_run', $id, new: $settings, context: [
                 'schedule_version_id' => $version,
             ], termId: $term->id);
-            DB::afterCommit(function () use ($id): void {
+            DB::afterCommit(function () use ($id, $provider): void {
                 try {
-                    Bus::dispatch(new GenerateSchedule($id));
+                    Bus::dispatch(new GenerateSchedule($id, $provider));
                 } catch (Throwable) {
                     DB::table('schedule_generation_runs')->where('id', $id)->where('status', 'queued')
                         ->update(['status' => 'failed', 'error' => 'Generation could not be sent to the queue.', 'updated_at' => now()]);

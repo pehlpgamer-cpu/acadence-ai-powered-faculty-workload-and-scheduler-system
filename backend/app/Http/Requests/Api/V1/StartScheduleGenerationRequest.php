@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Services\Scheduling\GenerationProvider;
 use Illuminate\Validation\Rule;
 
 final class StartScheduleGenerationRequest extends CheckScheduleGenerationRequest
@@ -12,6 +13,7 @@ final class StartScheduleGenerationRequest extends CheckScheduleGenerationReques
     {
         return [
             ...parent::rules(),
+            'provider' => ['sometimes', 'required', Rule::enum(GenerationProvider::class)],
             'request_key' => ['required', 'uuid'],
             'workload_type_id' => ['required', 'uuid', Rule::exists('workload_types', 'id')->withoutTrashed()],
         ];

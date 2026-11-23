@@ -25,3 +25,22 @@ When running Laravel directly on the host, enable PHP's `pdo_pgsql` extension an
 `composer test` runs the suite against the isolated PostgreSQL database `app_testing`. Start the Compose `postgres-testing` service and run the command from `backend` on the host, or from the Compose `workspace` container. The host port defaults to `5433`. Set `DB_TEST_*` for an alternate dedicated test instance. Tests reset the database, so keep these settings separate from development and production.
 
 Switching from a local SQLite database leaves `backend/database/database.sqlite` in place. PostgreSQL migrations initialize the schema. Existing SQLite records need a separate transfer if you want them in PostgreSQL.
+
+## Schedule generation providers
+
+On **Generate Schedule**, choose **AI API (OpenAI)** or **Local LLM (Ollama)**. The API accepts optional `provider: "openai"` or `provider: "ollama"` on `POST /api/v1/academic-terms/{term}/generation-runs`. Existing clients that omit `provider` use OpenAI. The provider is stored with the run and is available in the run detail. Both options create a draft using the same schedule validation and overload warnings.
+
+Configure OpenAI with `SCHEDULE_GENERATION_API_KEY` and `SCHEDULE_GENERATION_MODEL` in `backend/.env`. Configure Ollama with `SCHEDULE_GENERATION_OLLAMA_MODEL` and `SCHEDULE_GENERATION_OLLAMA_URL`. An empty model leaves that option unavailable. Use `http://127.0.0.1:11434` when Laravel and Ollama run directly on the same host, or `http://ollama:11434` for the Compose service.
+
+From `backend`, start the optional service and pull the same model tag you entered in `SCHEDULE_GENERATION_OLLAMA_MODEL`:
+
+```bash
+docker compose -f compose.dev.yaml --profile local-llm up -d ollama
+docker compose -f compose.dev.yaml exec ollama ollama pull YOUR_MODEL_TAG
+docker compose -f compose.dev.yaml up -d --build php-fpm workspace web
+docker compose -f compose.dev.yaml exec workspace php artisan queue:work
+```
+
+Use `compose.prod.yaml` in production and recreate its `queue-worker` after changing settings. The Docker service has a persistent model volume, a private Docker endpoint, and one inference slot. The default Compose service is CPU-only. Set `OLLAMA_IMAGE` to a pinned image for a repeatable deployment and measure generation on your hardware. Start with a small section scope before trying a full term.
+
+Ollama requests allow up to 90 seconds each. A run may make two attempts and has a 210-second job timeout. If your deployment overrides the queue's retry interval, keep it above the longest job timeout on that connection. For the bundled worker, this includes the 600-second export job, so the default retry interval is 660 seconds.

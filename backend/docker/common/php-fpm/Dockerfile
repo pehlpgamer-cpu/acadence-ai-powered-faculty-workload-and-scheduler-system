@@ -22,6 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     gd \
     pdo_mysql \
     pdo_pgsql \
+    pcntl \
     pgsql \
     intl \
     zip \

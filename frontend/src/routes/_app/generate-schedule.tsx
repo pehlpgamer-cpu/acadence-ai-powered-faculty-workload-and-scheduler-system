@@ -19,7 +19,9 @@ export const Route = createFileRoute('/_app/generate-schedule')({
   component: GeneratePage,
 })
 
-type Run = { id: string; status: 'queued' | 'running' | 'completed' | 'failed'; error: string | null; schedule_version_id: number }
+type ProviderId = 'openai' | 'ollama'
+type GenerationProvider = { id: ProviderId; label: string; configured: boolean }
+type Run = { id: string; status: 'queued' | 'running' | 'completed' | 'failed'; error: string | null; schedule_version_id: number; settings?: { provider?: ProviderId } }
 type Version = { id: number; version: number; status: 'draft' | 'published' | 'archived' }
 type TimetableRow = {
   id: string
@@ -63,6 +65,7 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
   const [scope, setScope] = useState('term')
   const [sectionIds, setSectionIds] = useState<string[]>([])
   const [workloadType, setWorkloadType] = useState('')
+  const [providerChoice, setProviderChoice] = useState<string>()
   const [runId, setRunId] = useState<string>()
   const [requestKey, setRequestKey] = useState<string>()
   const client = useQueryClient()
@@ -99,14 +102,18 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
   })
   const preflight = useQuery({
     queryKey: ['generation-preflight', termId, selected],
-    queryFn: async () => (await api.get<{ issues: string[]; offerings: number; faculty: number; rooms: number }>(
+    queryFn: async () => (await api.get<{ issues: string[]; offerings: number; faculty: number; rooms: number; providers: GenerationProvider[] }>(
       `${termUrl}/generation-preflight`, { params: { section_ids: selected } },
     )).data,
     enabled: !readOnly && (selected === null || (selected.length > 0 && selected.length <= 100)),
   })
+  const providers = preflight.data?.providers ?? []
+  const configuredProviders = providers.filter((option) => option.configured)
+  const provider = providers.find((option) => option.id === providerChoice)
+    ?? (configuredProviders.length === 1 ? configuredProviders[0] : undefined)
   const start = useMutation({
     mutationFn: async (key: string) => (await api.post<{ id: string }>(runsUrl, {
-      request_key: key, workload_type_id: workloadType, section_ids: selected,
+      request_key: key, workload_type_id: workloadType, section_ids: selected, provider: provider?.id,
     })).data,
     onSuccess: async ({ id }) => {
       setRequestKey(undefined)
@@ -179,6 +186,24 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
               {(input) => (
                 <>
                   <p>{input.offerings} offerings · {input.faculty} faculty · {input.rooms} rooms</p>
+                  <SelectField name="generation_provider" label="Generation provider"
+                    placeholder="Select a provider" value={provider?.id ?? ''} disabled={start.isPending || busy}
+                    options={input.providers.map((option) => ({
+                      value: option.id, label: option.configured ? option.label : `${option.label} (not configured)`,
+                    }))}
+                    onChange={(event) => {
+                      setProviderChoice(event.target.value)
+                      setRequestKey(undefined)
+                      start.reset()
+                    }}
+                    error={fieldErrors(start.error).provider}
+                  />
+                  {provider?.id === 'openai' && provider.configured && (
+                    <p className="text-sm text-muted-foreground">Schedule inputs will be sent to OpenAI for this run.</p>
+                  )}
+                  {!input.providers.some((option) => option.configured) && (
+                    <FormAlert message="Configure OpenAI or Ollama on the server to generate a schedule." />
+                  )}
                   {input.issues.length > 0 && (
                     <div role="alert" className="rounded-md border border-destructive p-3">
                       <h3 className="font-medium">Missing scheduling inputs</h3>
@@ -190,7 +215,7 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
             </QueryContent>
           )}
           {start.error && <FormAlert message={errorMessage(start.error)} />}
-          <Button disabled={!selectable || !workloadType || !preflight.isSuccess || !!preflight.data.issues.length || start.isPending || busy}
+          <Button disabled={!selectable || !provider?.configured || !workloadType || !preflight.isSuccess || !!preflight.data.issues.length || start.isPending || busy}
             onClick={() => {
               const key = requestKey ?? crypto.randomUUID()
               setRequestKey(key)
@@ -212,6 +237,7 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
             {(data) => (
               <>
                 <p role="status">Generation status <Badge variant="secondary" className="capitalize">{data.status}</Badge></p>
+                <p>Provider: {data.settings?.provider === 'ollama' ? 'Local LLM (Ollama)' : 'AI API (OpenAI)'}</p>
                 {data.error && <FormAlert message={data.error} />}
               </>
             )}

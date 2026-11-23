@@ -18,9 +18,9 @@ final class ScheduleGeneration
 {
     public function __construct(private ScheduleProvider $provider) {}
 
-    public function propose(array $input): array
+    public function propose(array $input, ?ScheduleProvider $provider = null): array
     {
-        $candidate = $this->provider->propose($input);
+        $candidate = ($provider ?? $this->provider)->propose($input);
         $formats = [
             'day' => ['required', 'in:mon,tue,wed,thu,fri,sat,sun'],
             'time_start' => ['required', 'date_format:H:i'],
