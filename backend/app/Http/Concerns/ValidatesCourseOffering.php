@@ -78,7 +78,7 @@ trait ValidatesCourseOffering
                 $moved = $offering !== null
                     && ($courseId !== $offering->course_id || $sectionId !== $offering->college_section_id);
 
-                if ($moved && $offering->workloadSchedules()->exists()) {
+                if ($moved && $offering->workloadSchedules()->withTrashed()->exists()) {
                     $validator->errors()->add('course_id', 'This offering already has schedule entries, so its course and section can no longer change.');
 
                     return;

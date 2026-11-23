@@ -11,6 +11,8 @@ use App\Models\User;
 use App\Models\WorkloadSchedule;
 use App\Models\WorkloadType;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\seed;
@@ -69,6 +71,29 @@ function entryPayload(?string $offeringId, string $day, string $start, string $e
         ...$overrides,
     ];
 }
+
+test('PostgreSQL protects offering and workload references on direct writes', function (): void {
+    $offering = CourseOffering::factory()->create(offeringPayload());
+    $otherTerm = AcademicTerm::factory()->create();
+    $otherCourse = Course::factory()->create();
+
+    expect(fn () => DB::transaction(fn () => CourseOffering::factory()->create(offeringPayload())))
+        ->toThrow(QueryException::class, 'offerings_active_section_course_unique');
+    expect(fn () => DB::transaction(fn () => CourseOffering::factory()->create(offeringPayload([
+        'academic_term_id' => $otherTerm->id,
+    ]))))->toThrow(QueryException::class, 'offerings_section_term_fk');
+    expect(fn () => DB::transaction(fn () => WorkloadSchedule::factory()->create([
+        'course_offering_id' => $offering->id,
+        'academic_term_id' => $this->term->id,
+        'course_id' => $otherCourse->id,
+    ])))->toThrow(QueryException::class, 'workload_offering_term_course_fk');
+
+    $this->patchJson("/api/v1/college-sections/{$this->sectionA->id}", ['academic_term_id' => $otherTerm->id])
+        ->assertUnprocessable()->assertJsonValidationErrors('academic_term_id');
+
+    $offering->delete();
+    expect(CourseOffering::factory()->create(offeringPayload())->id)->not->toBe($offering->id);
+});
 
 describe('one course, many sections', function (): void {
     test('schedules and totals stay separate per section', function (): void {

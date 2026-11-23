@@ -81,6 +81,9 @@ class WorkloadScheduleSeeder extends Seeder
         ['F4', 'ITE 324', 'IT Service Management', 3, 'melendres', [
             ['wed', '10:30', '12:00', '203'], ['fri', '15:00', '16:30', '202'],
         ]],
+        ['F4', 'ITE 325', 'Applied Data Analytics', 3, 'mendoza', [
+            ['fri', '09:00', '12:00', '205'],
+        ]],
     ];
 
     public static function courseCodes(): array
@@ -251,6 +254,7 @@ class WorkloadScheduleSeeder extends Seeder
         foreach ([
             ['binay', 'Demo capstone outcomes study', 4, 'mon', '09:00:00', '11:00:00'],
             ['reyes', 'Demo cloud lab usage study', 2, 'wed', '13:00:00', '14:30:00'],
+            ['mendoza', 'Demo student analytics study', 1, 'thu', '09:00:00', '10:30:00'],
             ['cabrera', 'Demo systems integration evaluation', 2, 'fri', '14:00:00', '15:30:00'],
         ] as [$member, $title, $credits, $day, $start, $end]) {
             $identity = ['academic_term_id' => $term->id, 'faculty_id' => $faculty[$member]];

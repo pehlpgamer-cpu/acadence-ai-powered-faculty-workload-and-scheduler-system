@@ -9,32 +9,30 @@ use App\Models\CollegeSection;
 use App\Models\Program;
 use Illuminate\Database\Seeder;
 
-/**
- * Sections F1-F3 for every year of BSIT in the first active term.
- * Needs ProgramSeeder and AcademicTermSeeder first.
- */
+/** Demo BSIT sections for both semesters of AY 2026-2027. */
 class CollegeSectionSeeder extends Seeder
 {
     public function run(): void
     {
-        $term = AcademicTerm::query()->active()->orderBy('start_date')->first();
         $program = Program::query()->where('code', 'BSIT')->first();
-
-        if ($term === null || $program === null) {
+        if ($program === null) {
             return;
         }
 
-        foreach (range(1, 4) as $year) {
-            foreach (range(1, 3) as $number) {
-                CollegeSection::query()->firstOrCreate(
-                    [
-                        'academic_term_id' => $term->id,
-                        'program_id' => $program->id,
-                        'college_year' => $year,
-                        'section_code' => "F{$number}",
-                    ],
-                    ['section_number' => $number, 'student_quantity' => 40],
-                );
+        $terms = AcademicTerm::query()->active()->where('academic_year', '2026-2027')->whereIn('semester', [1, 2])->get();
+        foreach ($terms as $term) {
+            foreach (range(1, 4) as $year) {
+                foreach (range(1, 3) as $number) {
+                    CollegeSection::query()->firstOrCreate(
+                        [
+                            'academic_term_id' => $term->id,
+                            'program_id' => $program->id,
+                            'college_year' => $year,
+                            'section_code' => "F{$number}",
+                        ],
+                        ['section_number' => $number, 'student_quantity' => 40],
+                    );
+                }
             }
         }
     }

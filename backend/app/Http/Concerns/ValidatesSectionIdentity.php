@@ -55,8 +55,16 @@ trait ValidatesSectionIdentity
                 $section = $this->route('college_section');
                 $section = $section instanceof CollegeSection ? $section : null;
 
+                $termId = $this->input('academic_term_id', $section?->academic_term_id);
+                if ($section !== null && $termId !== $section->academic_term_id
+                    && $section->offerings()->withTrashed()->exists()) {
+                    $validator->errors()->add('academic_term_id', 'This section has course offerings and cannot move to another term.');
+
+                    return;
+                }
+
                 $duplicate = CollegeSection::query()
-                    ->where('academic_term_id', $this->input('academic_term_id', $section?->academic_term_id))
+                    ->where('academic_term_id', $termId)
                     ->where('program_id', $this->input('program_id', $section?->program_id))
                     ->where('college_year', (int) $this->input('college_year', $section?->college_year))
                     ->where('section_code', $this->input('section_code', $section?->section_code))

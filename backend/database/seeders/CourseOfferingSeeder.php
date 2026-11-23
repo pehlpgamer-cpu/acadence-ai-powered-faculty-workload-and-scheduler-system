@@ -4,37 +4,35 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
-use App\Models\AcademicTerm;
-use App\Models\CollegeSection;
-use App\Models\Course;
+use App\Enums\AcademicTermStatus;
 use App\Models\CourseOffering;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
-/**
- * Offers every course to each section of the same year level in the first
- * active term, e.g. IT101 to BSIT 1-F1, 1-F2 and 1-F3.
- * Needs CollegeSectionSeeder and CourseSeeder first.
- */
 class CourseOfferingSeeder extends Seeder
 {
     public function run(): void
     {
-        $term = AcademicTerm::query()->active()->orderBy('start_date')->first();
+        $matches = DB::table('program_curriculum_courses as placement')
+            ->join('college_sections as section', function ($join): void {
+                $join->on('section.program_id', '=', 'placement.program_id')
+                    ->on('section.college_year', '=', 'placement.college_year');
+            })
+            ->join('academic_terms as term', function ($join): void {
+                $join->on('term.id', '=', 'section.academic_term_id')
+                    ->on('term.semester', '=', 'placement.semester');
+            })
+            ->join('courses as course', 'course.id', '=', 'placement.course_id')
+            ->join('programs as program', 'program.id', '=', 'placement.program_id')
+            ->where('term.status', AcademicTermStatus::Active->value)
+            ->whereNull('term.deleted_at')
+            ->whereNull('section.deleted_at')
+            ->whereNull('course.deleted_at')
+            ->whereNull('program.deleted_at')
+            ->get(['term.id as academic_term_id', 'course.id as course_id', 'section.id as college_section_id']);
 
-        if ($term === null) {
-            return;
-        }
-
-        $sections = CollegeSection::query()->where('academic_term_id', $term->id)->get()->groupBy('college_year');
-
-        foreach (Course::query()->whereNotIn('course_code', WorkloadScheduleSeeder::courseCodes())->get() as $course) {
-            foreach ($sections->get($course->college_year, collect()) as $section) {
-                CourseOffering::query()->firstOrCreate([
-                    'academic_term_id' => $term->id,
-                    'course_id' => $course->id,
-                    'college_section_id' => $section->id,
-                ]);
-            }
+        foreach ($matches as $match) {
+            CourseOffering::query()->firstOrCreate((array) $match);
         }
     }
 }
