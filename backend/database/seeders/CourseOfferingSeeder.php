@@ -27,7 +27,7 @@ class CourseOfferingSeeder extends Seeder
 
         $sections = CollegeSection::query()->where('academic_term_id', $term->id)->get()->groupBy('college_year');
 
-        foreach (Course::query()->get() as $course) {
+        foreach (Course::query()->whereNotIn('course_code', WorkloadScheduleSeeder::courseCodes())->get() as $course) {
             foreach ($sections->get($course->college_year, collect()) as $section) {
                 CourseOffering::query()->firstOrCreate([
                     'academic_term_id' => $term->id,

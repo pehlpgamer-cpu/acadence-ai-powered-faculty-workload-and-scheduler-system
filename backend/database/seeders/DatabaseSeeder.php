@@ -29,8 +29,8 @@ class DatabaseSeeder extends Seeder
             RoomSeeder::class,
             RoomTypeSeeder::class,
             UserSeeder::class,
-            WorkloadScheduleSeeder::class,
             WorkloadTypeSeeder::class,
+            WorkloadScheduleSeeder::class,
         ]);
     }
 }
