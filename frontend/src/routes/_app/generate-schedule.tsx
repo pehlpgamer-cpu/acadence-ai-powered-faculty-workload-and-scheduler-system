@@ -58,7 +58,7 @@ function GeneratePage() {
 
   return (
     <>
-      <PageHeader title="Generate Workload" />
+      <PageHeader featured title="Generate Workload" description="Build a draft, track each attempt, and review validation before publishing." />
       <TermScope>
         {(term, readOnly) => <TermGeneration key={term.id} termId={term.id} readOnly={readOnly} />}
       </TermScope>

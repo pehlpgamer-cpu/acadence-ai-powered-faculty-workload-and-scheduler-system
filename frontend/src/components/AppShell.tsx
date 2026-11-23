@@ -11,10 +11,10 @@ export function AppShell() {
     <TooltipProvider>
       <SidebarProvider defaultOpen={readSidebarOpen()}>
         <AppSidebar />
-        <SidebarInset>
+        <SidebarInset className="app-grid min-w-0">
           <AppHeader />
-          <div className="flex-1 p-4 md:p-8">
-            <div className="mx-auto w-full max-w-6xl space-y-6">
+          <div className="flex-1 px-4 py-5 md:px-7 md:py-7 xl:px-9">
+            <div className="mx-auto w-full max-w-[1440px] space-y-6">
               <Outlet />
             </div>
           </div>

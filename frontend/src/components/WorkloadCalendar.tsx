@@ -1,3 +1,4 @@
+import { WeeklyWorkloadChart } from '#/components/dashboard/WeeklyWorkloadChart'
 import { CapacityCharts } from './dashboard/CapacityCharts'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -127,6 +128,7 @@ export function WorkloadCalendar({
   const [colorBy, setColorBy] = useState('type')
   const [colorGroup, setColorGroup] = useState<string | null>(null)
   const [version, setVersion] = useState('')
+  const [showHours, setShowHours] = useState(false)
   const [detail, setDetail] = useState<string>()
   const setFilter = (key: keyof typeof filters, value: string) => {
     setFilters((current) => ({ ...current, [key]: value }))
@@ -383,7 +385,7 @@ export function WorkloadCalendar({
           </button>
         )
         return (
-          <section className="space-y-3 rounded-lg border bg-card p-4">
+          <section className="workload-panel space-y-4 p-4 sm:p-5">
             <div className="flex flex-wrap items-end gap-3">
               {(
                 [
@@ -515,7 +517,7 @@ export function WorkloadCalendar({
               </div>
             )}
             {!events.length && <p>No activities for this selection.</p>}
-            <div className="hidden overflow-x-auto md:block">
+            <div className="hidden overflow-x-auto border border-[var(--line-strong)] md:block">
               <div
                 className="grid min-w-[980px]"
                 style={{
@@ -528,15 +530,23 @@ export function WorkloadCalendar({
                   ].join(' '),
                 }}
               >
-                <span>Time</span>
+                <span className="border-b bg-muted p-2 text-xs font-semibold uppercase">
+                  Time
+                </span>
                 {days.map((day) => (
-                  <strong className="text-center uppercase" key={day}>
+                  <strong
+                    className="border-b border-l bg-secondary p-2 text-center font-mono text-xs uppercase"
+                    key={day}
+                  >
                     {day}
                   </strong>
                 ))}
                 <div>
                   {times.map((t) => (
-                    <div key={t} className="h-10 text-xs">
+                    <div
+                      key={t}
+                      className="h-10 bg-muted px-2 pt-1 font-mono text-xs tabular-nums"
+                    >
                       {clock(t)}
                     </div>
                   ))}
@@ -585,6 +595,28 @@ export function WorkloadCalendar({
                 </div>
               ))}
             </div>
+            <details
+              className="border bg-card p-3"
+              open={showHours}
+              onToggle={(event) => setShowHours(event.currentTarget.open)}
+            >
+              <summary className="cursor-pointer font-semibold">
+                Weekly hours by workload type
+              </summary>
+              {showHours && (
+                <WeeklyWorkloadChart
+                  blocks={events.map((entry) => ({
+                    day: entry.day,
+                    type: entry.activity
+                      ? 'research'
+                      : (entry.entry?.workload_type?.type.toLowerCase() ??
+                        'other'),
+                    minutes: minute(entry.end) - minute(entry.start),
+                  }))}
+                />
+              )}
+            </details>
+
             {selected && (
               <div className="space-x-2 rounded border p-3">
                 <strong>{selected.title}</strong> {selected.detail} ·{' '}

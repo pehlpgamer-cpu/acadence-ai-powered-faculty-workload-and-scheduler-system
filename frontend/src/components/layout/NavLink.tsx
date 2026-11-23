@@ -16,6 +16,7 @@ export function NavLink({ item }: { item: NavItem }) {
     <SidebarMenuItem>
       <SidebarMenuButton
         isActive={active}
+        className={active ? 'border border-[var(--line-strong)] shadow-[2px_2px_0_var(--ink-shadow)]' : undefined}
         tooltip={item.title}
         aria-label={item.title}
         aria-current={active ? 'page' : undefined}

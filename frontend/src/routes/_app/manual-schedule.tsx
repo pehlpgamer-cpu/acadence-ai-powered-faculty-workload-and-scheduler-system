@@ -127,7 +127,7 @@ function ManualSchedulePage() {
 
   return (
     <>
-      <PageHeader title={canView ? 'Workload Calendar' : 'My Workload'} />
+      <PageHeader featured title={canView ? 'Workload Calendar' : 'My Workload'} />
       <TermScope>
         {(term, readOnly) => (
           <>

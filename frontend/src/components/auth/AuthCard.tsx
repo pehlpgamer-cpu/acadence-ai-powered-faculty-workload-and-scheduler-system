@@ -17,12 +17,12 @@ type Props = {
 /** Centered brand + card frame shared by every signed-out screen. */
 export function AuthCard({ title, description, children }: Props) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
+    <main className="app-grid flex min-h-dvh items-center justify-center bg-secondary p-5">
       <div className="w-full max-w-md">
-        <Brand className="mb-8 justify-center text-xl" />
+        <Brand className="mb-6 justify-center text-xl font-black tracking-tight" />
         <Card>
           <CardHeader>
-            <CardTitle className="text-2xl">{title}</CardTitle>
+            <CardTitle className="text-3xl font-black tracking-tight">{title}</CardTitle>
             <CardDescription>{description}</CardDescription>
           </CardHeader>
           <CardContent>{children}</CardContent>

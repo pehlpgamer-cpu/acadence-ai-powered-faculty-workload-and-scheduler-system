@@ -1,3 +1,5 @@
+import { ResponsiveBar } from '@nivo/bar'
+import { chartColors, chartTheme } from '#/components/dashboard/chart-theme'
 import { useEffect, useState } from 'react'
 import { Badge } from '#/components/ui/badge'
 import { FormAlert } from '#/components/common/FormAlert'
@@ -92,9 +94,9 @@ function MetricGrid({ values }: { values: [string, string | number][] }) {
   return (
     <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
       {values.map(([label, value]) => (
-        <div key={label} className="rounded-md border bg-card p-3">
+        <div key={label} className="border bg-muted px-3 py-2.5">
           <dt className="text-sm text-muted-foreground">{label}</dt>
-          <dd className="font-semibold tabular-nums">{value}</dd>
+          <dd className="font-mono text-lg font-bold tabular-nums">{value}</dd>
         </div>
       ))}
     </dl>
@@ -140,7 +142,7 @@ export function GenerationRunDetails({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border border-[var(--line-strong)] bg-secondary px-3 py-2.5">
         <div role="status" className="flex flex-wrap items-center gap-2">
           <Badge
             variant={run.status === 'failed' ? 'destructive' : 'secondary'}
@@ -190,6 +192,68 @@ export function GenerationRunDetails({
               ['Faculty above workload limits', stats.faculty_over_limit],
             ]}
           />
+          {stats.generated_teaching +
+            stats.retained_entries +
+            stats.placed_research +
+            stats.retained_research >
+            0 && (
+            <div className="space-y-2 border bg-card p-3">
+              <h4 className="text-sm font-semibold">Draft composition</h4>
+              <div className="h-32 overflow-hidden">
+                <ResponsiveBar
+                  animate={false}
+                  layout="horizontal"
+                  data={[
+                    {
+                      group: 'Workload entries',
+                      Generated: stats.generated_teaching,
+                      Kept: stats.retained_entries,
+                    },
+                    {
+                      group: 'Research blocks',
+                      Generated: stats.placed_research,
+                      Kept: stats.retained_research,
+                    },
+                  ]}
+                  keys={['Generated', 'Kept']}
+                  indexBy="group"
+                  colors={(bar) =>
+                    bar.id === 'Generated' ? chartColors[1] : chartColors[0]
+                  }
+                  theme={chartTheme}
+                  borderColor="var(--chart-edge)"
+                  borderWidth={1}
+                  margin={{ top: 4, right: 20, bottom: 26, left: 112 }}
+                  enableGridY={false}
+                  enableLabel={false}
+                  padding={0.4}
+                  axisBottom={{
+                    tickValues: 4,
+                    format: (value: number) =>
+                      Number.isInteger(value) ? String(value) : '',
+                  }}
+                  role="img"
+                  ariaLabel="Generated and retained workload across the validated draft"
+                />
+              </div>
+              <ul className="flex flex-wrap gap-4 text-sm">
+                <li className="flex items-center gap-2">
+                  <span
+                    aria-hidden
+                    className="size-3 border border-[var(--chart-edge)] bg-chart-2"
+                  />
+                  Generated or placed
+                </li>
+                <li className="flex items-center gap-2">
+                  <span
+                    aria-hidden
+                    className="size-3 border border-[var(--chart-edge)] bg-chart-1"
+                  />
+                  Kept
+                </li>
+              </ul>
+            </div>
+          )}
           {stats.faculty_over_limit > 0 && (
             <p className="text-sm text-muted-foreground">
               Workload limits are advisory. See faculty capacity below for the
