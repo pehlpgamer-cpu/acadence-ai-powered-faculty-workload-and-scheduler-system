@@ -100,11 +100,16 @@ class WorkloadScheduleController
         $schedules = WorkloadSchedule::query()->where('academic_term_id', $entry->academic_term_id)
             ->where('faculty_id', $entry->faculty_id);
 
+        $teaching = $policy === null ? null : WorkloadPolicies::assessTeaching($schedules, $policy, $entry);
+        if ($entry->course_offering_id !== null) {
+            WorkloadPolicies::assertWithinLimit($teaching, 'faculty_id', 'Teaching workload');
+        }
+
         return response()->json([
             'designation' => $designation?->designation_name,
             'teaching_unit' => $policy?->teaching_unit,
             'research_unit' => $policy?->research_unit,
-            'teaching' => $policy === null ? null : WorkloadPolicies::assessTeaching($schedules, $policy, $entry),
+            'teaching' => $teaching,
             'research' => $policy === null ? null : WorkloadPolicies::assess(
                 ResearchActivities::summary($entry->academic_term_id, $entry->faculty_id)['credited_workload'],
                 (string) $policy->research_limit,
@@ -194,6 +199,7 @@ class WorkloadScheduleController
             $entry = WorkloadSchedule::onlyTrashed()->where('academic_term_id', $term->id)->lockForUpdate()->findOrFail($workloadSchedule->id);
             ScheduleVersions::draft($term, request()->user()->id);
             ScheduleValidation::validate($entry);
+            $this->assertTeachingCapacity($entry);
             $entry->restore();
         }, 2);
 
@@ -220,8 +226,24 @@ class WorkloadScheduleController
 
         $entry->fill($attributes);
         ScheduleValidation::validate($entry);
+        $this->assertTeachingCapacity($entry);
         $entry->save();
 
         return $entry;
+    }
+
+    private function assertTeachingCapacity(WorkloadSchedule $entry): void
+    {
+        if ($entry->course_offering_id === null) {
+            return;
+        }
+        $policy = WorkloadPolicies::facultyPolicy($entry->academic_term_id, $entry->faculty_id);
+        if ($policy === null) {
+            return;
+        }
+
+        $schedules = WorkloadSchedule::query()->where('academic_term_id', $entry->academic_term_id)
+            ->where('faculty_id', $entry->faculty_id);
+        WorkloadPolicies::assertWithinLimit(WorkloadPolicies::assessTeaching($schedules, $policy, $entry), 'faculty_id', 'Teaching workload');
     }
 }

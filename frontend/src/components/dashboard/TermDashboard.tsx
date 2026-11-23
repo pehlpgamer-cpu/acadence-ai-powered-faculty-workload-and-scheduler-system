@@ -52,12 +52,16 @@ export function TermDashboard({ termId }: { termId: string }) {
                 }
               />
               <StatCard
-                title="Workload warnings"
+                title="Workload above limits"
                 color={overloaded > 0 ? 'amber' : 'green'}
                 icon={overloaded > 0 ? Warning : ChalkboardTeacher}
                 tone={overloaded > 0 ? 'warning' : 'default'}
                 value={overloaded}
-                detail={`${m.workload.teaching_exceeded} over the teaching limit, ${m.workload.research_exceeded} over the research limit. Warnings never block publishing.`}
+                detail={
+                  overloaded > 0
+                    ? `${m.workload.teaching_exceeded} teaching, ${m.workload.research_exceeded} research. Resolve before publishing.`
+                    : 'No faculty workload above configured limits'
+                }
               />
               <StatCard
                 title="Workload version"

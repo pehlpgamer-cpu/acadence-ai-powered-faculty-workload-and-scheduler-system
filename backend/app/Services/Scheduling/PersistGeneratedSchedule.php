@@ -10,6 +10,7 @@ use App\Models\WorkloadSchedule;
 use App\Models\WorkloadType;
 use App\Services\ScheduleValidation;
 use App\Services\ScheduleVersions;
+use App\Services\WorkloadPolicies;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -139,10 +140,7 @@ final class PersistGeneratedSchedule
             }
 
             $workloads = ScheduleVersions::snapshot($term->id, validate: false)['faculty_workloads'];
-            $warnings = $workloads->filter(fn ($faculty) =>
-                ($faculty['teaching_assessment']['status'] ?? null) === 'exceeded'
-                || ($faculty['research_assessment']['status'] ?? null) === 'exceeded'
-            )->values();
+            WorkloadPolicies::assertFacultyWorkloads($workloads);
 
             $statistics = [
                 'offerings_checked' => $offerings->count(),
@@ -153,16 +151,16 @@ final class PersistGeneratedSchedule
                 'placed_workload' => $movableEntries->count(),
                 'placed_research' => count($candidate['research']),
                 'retained_research' => $sectionScoped ? $blocks->count() : 0,
-                'faculty_over_limit' => $warnings->count(),
+                'faculty_over_limit' => 0,
             ];
             $completed = GenerationRunProgress::record(
                 $run->id,
-                GenerationRunProgress::event('completed', 'Conflict checks and contact-time checks passed. Draft saved.', $attempt),
+                GenerationRunProgress::event('completed', 'Conflict, contact-time, and workload limit checks passed. Draft saved.', $attempt),
                 [
                     'status' => 'completed',
                     'result' => json_encode([
                         'teaching_sessions' => count($candidate['teaching']),
-                        'warnings' => $warnings,
+                        'warnings' => [],
                         'statistics' => $statistics,
                     ], JSON_THROW_ON_ERROR),
                 ],

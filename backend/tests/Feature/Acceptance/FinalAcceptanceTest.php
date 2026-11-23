@@ -55,7 +55,7 @@ function acceptanceWorkload(TestResponse $version, int $facultyId): array
     return collect($version->json('snapshot.faculty_workloads'))->firstWhere('faculty_id', $facultyId);
 }
 
-test('final acceptance: designations, generation, warnings, blocking conflicts, publication, exports and archive', function (): void {
+test('final acceptance: designations, generation, workload limits, blocking conflicts, publication, exports and archive', function (): void {
     Http::preventStrayRequests();
     $this->seed(RolePermissionSeeder::class);
     $registrar = User::factory()->create(['name' => 'Rita Registrar'])->assignRole('registrar');
@@ -80,7 +80,7 @@ test('final acceptance: designations, generation, warnings, blocking conflicts, 
     $instructor = $this->postJson('/api/v1/faculty-designations', ['name' => 'Instructor I'])->assertCreated()->json('id');
     $professor = $this->postJson('/api/v1/faculty-designations', ['name' => 'Professor II'])->assertCreated()->json('id');
     $limits = ['teaching_unit' => 'credits', 'research_unit' => 'credits', 'credit_conversion_rules' => null, 'teaching_per_scheduled_hour' => 1];
-    $instructorPolicy = [...$limits, 'teaching_limit' => 2, 'research_limit' => 1];
+    $instructorPolicy = [...$limits, 'teaching_limit' => 3, 'research_limit' => 4.5];
     $this->putJson("{$api}/workload-policies/{$instructor}", $instructorPolicy)->assertCreated();
     $this->putJson("{$api}/workload-policies/{$professor}", [...$limits, 'teaching_limit' => 10, 'research_limit' => 5])->assertCreated();
 
@@ -132,17 +132,17 @@ test('final acceptance: designations, generation, warnings, blocking conflicts, 
     app()->call([new GenerateSchedule($run), 'handle']);
     $generated = $this->getJson("{$api}/generation-runs/{$run}")->assertOk()->assertJsonPath('status', 'completed');
 
-    // Demo 5 and 6: Ana is over both limits (3 teaching hours x 1 credit > 2; 3 + 1.5 research credits > 1).
-    expect(collect($generated->json('result.warnings'))->pluck('faculty_id')->all())->toBe([$ana->id]);
+    // Demo 5 and 6: Ana is at both workload limits.
+    $generated->assertJsonPath('result.statistics.faculty_over_limit', 0);
     $this->getJson("{$api}/faculty/{$ana->id}")->assertOk()
         ->assertJsonPath('designation.designation_name', 'Instructor I')
-        ->assertJsonPath('teaching_assessment.status', 'exceeded')
-        ->assertJsonPath('teaching_assessment.excess', '1.00')
-        ->assertJsonPath('research_assessment.status', 'exceeded')
-        ->assertJsonPath('research_assessment.excess', '3.50');
+        ->assertJsonPath('teaching_assessment.status', 'at_limit')
+        ->assertJsonPath('teaching_assessment.excess', '0.00')
+        ->assertJsonPath('research_assessment.status', 'at_limit')
+        ->assertJsonPath('research_assessment.excess', '0.00');
     $this->getJson("{$api}/faculty/{$ben->id}")->assertOk()->assertJsonPath('teaching_assessment.status', 'normal');
 
-    // Demo 7: save more work and publish despite both warnings.
+    // Demo 7: save consultation work and publish at both limits.
     $consultation = [
         'academic_term_id' => $term->id, 'faculty_id' => $ana->id, 'workload_type_id' => $consultationType->id,
         'day' => 'thu', 'time_start' => '08:00', 'time_end' => '09:00', 'is_on_site' => false,
@@ -151,7 +151,7 @@ test('final acceptance: designations, generation, warnings, blocking conflicts, 
     $first = $this->getJson("{$api}/schedule-versions")->assertOk()->assertJsonPath('data.0.status', 'draft')->json('data.0.id');
     $this->postJson("{$api}/schedule-versions/{$first}/publish")->assertNoContent();
     $published = $this->getJson("{$api}/schedule-versions/{$first}")->assertOk()->assertJsonPath('status', 'published');
-    expect(acceptanceWorkload($published, $ana->id)['research_assessment']['status'])->toBe('exceeded');
+    expect(acceptanceWorkload($published, $ana->id)['research_assessment']['status'])->toBe('at_limit');
 
     // Demo 8: real conflicts still block, in a new draft revision.
     $second = $this->postJson("{$api}/schedule-versions")->assertCreated()->json('id');
@@ -170,15 +170,15 @@ test('final acceptance: designations, generation, warnings, blocking conflicts, 
     $this->putJson("{$api}/workload-policies/{$instructor}", [...$instructorPolicy, 'research_limit' => 5])->assertCreated();
     $draft = $this->getJson("{$api}/schedule-versions/{$second}")->assertOk();
     expect(acceptanceWorkload($draft, $ana->id)['research_assessment']['status'])->toBe('normal')
-        ->and(acceptanceWorkload($draft, $ana->id)['teaching_assessment']['status'])->toBe('exceeded')
-        ->and((float) acceptanceWorkload($draft, $ana->id)['teaching_assessment']['limit'])->toBe(2.0);
+        ->and(acceptanceWorkload($draft, $ana->id)['teaching_assessment']['status'])->toBe('at_limit')
+        ->and((float) acceptanceWorkload($draft, $ana->id)['teaching_assessment']['limit'])->toBe(3.0);
 
     // Demo 10: the published snapshot keeps the policy it was published with.
     $kept = acceptanceWorkload($this->getJson("{$api}/schedule-versions/{$first}")->assertOk(), $ana->id);
-    expect($kept['research_assessment']['status'])->toBe('exceeded')
-        ->and((float) $kept['research_assessment']['limit'])->toBe(1.0);
+    expect($kept['research_assessment']['status'])->toBe('at_limit')
+        ->and((float) $kept['research_assessment']['limit'])->toBe(4.5);
 
-    // Demo 11: faculty-only export of the published version, warnings included.
+    // Demo 11: faculty-only export of the published version with workload limits.
     $faculty = acceptanceWorkbook($this->get("{$api}/exports/faculty?".http_build_query(['faculty_ids' => [$ana->id, $ben->id]])), 'faculty-only');
     expect($faculty->getSheetNames())->toBe(['Ana Reyes', 'Ben Cruz', 'Workload summary']);
     $summary = $faculty->getSheetByName('Workload summary');
@@ -199,9 +199,9 @@ test('final acceptance: designations, generation, warnings, blocking conflicts, 
         ->and($anaSheet->getCell('C7')->getValue())->toBe('CL 1')
         ->and(array_keys($anaSheet->getMergeCells()))->toContain('B7:B9', 'F7:F9', 'H20:H25')
         ->and($anaSheet->getCell('H20')->getValue())->toBe("RESEARCH\nCapstone advising")
-        ->and([$summary->getCell('D4')->getValue(), $summary->getCell('E4')->getValue()])->toEqual([3, 2])
-        ->and($summary->getCell('H4')->getValue())->toBe('Warning: exceeds limit by 1.00 credits')
-        ->and($summary->getCell('H5')->getValue())->toBe('Warning: exceeds limit by 3.50 credits')
+        ->and([$summary->getCell('D4')->getValue(), $summary->getCell('E4')->getValue()])->toEqual([3, 3])
+        ->and($summary->getCell('H4')->getValue())->toBe('At limit')
+        ->and($summary->getCell('H5')->getValue())->toBe('At limit')
         ->and($summary->getCell('I5')->getValue())->toBe('Unscheduled credit: Ethics review (1.50)')
         ->and($summary->getCell('H6')->getValue())->toBe('Within limit');
 

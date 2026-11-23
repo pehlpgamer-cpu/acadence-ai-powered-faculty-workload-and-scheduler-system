@@ -85,7 +85,7 @@ final class ScheduleGeneration
             ->whereIn('faculty_id', $faculty)->pluck('faculty_designation_id', 'faculty_id');
         $rooms = Room::query()->orderBy('id')->get(['id', 'room_type_id', 'capacity']);
         $courseIds = $offerings->pluck('course_id')->unique();
-        $schedules = WorkloadSchedule::query()->where('academic_term_id', $termId)->orderBy('id')->get([
+        $schedules = WorkloadSchedule::query()->where('academic_term_id', $termId)->with('course:id,units')->orderBy('id')->get([
             'id', 'day', 'time_start', 'time_end', 'is_on_site', 'is_locked', 'faculty_id', 'room_id', 'course_offering_id', 'workload_type_id', 'course_id',
         ]);
         $sectionByOffering = CourseOffering::query()->where('academic_term_id', $termId)->pluck('college_section_id', 'id');
@@ -95,7 +95,8 @@ final class ScheduleGeneration
                 && substr($entry->time_start, 5) === ':00' && substr($entry->time_end, 5) === ':00')
             : collect();
         $movableIds = array_fill_keys($movable->pluck('id')->all(), true);
-        $fixedSchedules = $schedules->filter(fn ($entry) => $entry->is_locked || ! isset($offeringIds[$entry->course_offering_id]))
+        $fixedSchedules = $schedules->filter(fn ($entry) => $entry->is_locked || $entry->course_offering_id === null
+            || ! isset($offeringIds[$entry->course_offering_id]))
             ->reject(fn ($entry) => isset($movableIds[$entry->id]));
         $types = $allTypes ? WorkloadType::query()->orderBy('id')->pluck('id', 'type')
             ->mapWithKeys(fn (string $id, string $name) => [strtolower(trim($name)) => $id]) : collect();
@@ -136,6 +137,7 @@ final class ScheduleGeneration
                 ...$entry->toArray(),
                 'section_id' => $sectionByOffering->get($entry->course_offering_id),
                 'duration_minutes' => $entry->duration_minutes,
+                'course_units' => (float) $entry->course?->units,
             ])->values()->all(),
             'research_activities' => DB::table('research_activities')->where('academic_term_id', $termId)->orderBy('id')
                 ->get(['id', 'faculty_id', 'credited_workload'])->all(),
@@ -156,6 +158,32 @@ final class ScheduleGeneration
         $faculty = array_column($input['faculty'], 'id');
         $facultyEligibility = collect($input['faculty_eligibility'])->groupBy('course_id');
         $roomEligibility = collect($input['room_eligibility'])->groupBy('course_id');
+        $researchCredits = collect($input['research_activities'])->groupBy('faculty_id')
+            ->map(fn ($activities) => $activities->sum('credited_workload'));
+        $fixedTeaching = collect($input['fixed_entries'])->whereNotNull('course_offering_id')->groupBy('faculty_id');
+        foreach ($input['faculty'] as $member) {
+            $policy = $member['workload_targets'];
+            if ($policy === null) {
+                continue;
+            }
+
+            $facultyId = $member['id'];
+            $actual = number_format((float) $researchCredits->get($facultyId, 0), 2, '.', '');
+            if (WorkloadPolicies::assess($actual, (string) $policy->research_limit)['status'] === 'exceeded') {
+                $issues[] = "Faculty #{$facultyId} has {$actual} {$policy->research_unit} of research above the {$policy->research_limit} limit. Adjust the research workload before generating.";
+            }
+
+            $entries = $fixedTeaching->get($facultyId, collect());
+            $teaching = WorkloadPolicies::assessTeachingTotals(
+                $entries->sum('duration_minutes'),
+                (float) $entries->unique('course_offering_id')->sum('course_units'),
+                $policy,
+            );
+            if (($teaching['status'] ?? null) === 'exceeded') {
+                $issues[] = "Faculty #{$facultyId}'s retained teaching workload exceeds the limit ({$teaching['actual']} / {$teaching['limit']}). Edit or unlock retained entries, or include their sections.";
+            }
+        }
+
         $lockedMinutes = collect($input['fixed_entries'])->where('is_locked', true)
             ->whereNotNull('course_offering_id')->groupBy('course_offering_id')
             ->map(fn ($entries) => $entries->sum('duration_minutes'));

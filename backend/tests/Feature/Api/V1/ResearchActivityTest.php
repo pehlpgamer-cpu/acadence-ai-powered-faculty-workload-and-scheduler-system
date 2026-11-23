@@ -30,21 +30,25 @@ test('research workload counts each activity once regardless of scheduled blocks
     $this->postJson($url, [...$input, 'blocks' => [[...$block, 'time_end' => '07:00']]])->assertUnprocessable();
     $this->postJson($url, [...$input, 'blocks' => [$block, $block]])->assertUnprocessable();
     $id = $this->postJson($url, $input)->assertCreated()->json('id');
-    $this->postJson($url, ['title' => 'Literature review', 'credited_workload' => 1, 'blocks' => []])->assertCreated();
+    $review = ['title' => 'Literature review', 'credited_workload' => 1, 'blocks' => []];
+    $this->postJson("$url/preview", $review)->assertUnprocessable()->assertJsonValidationErrors('credited_workload');
+    $this->postJson($url, $review)->assertUnprocessable()->assertJsonValidationErrors('credited_workload');
+    $this->putJson("$url/$id", [...$input, 'credited_workload' => '3.25'])
+        ->assertUnprocessable()->assertJsonValidationErrors('credited_workload');
+    $this->getJson($profile)->assertOk()->assertJsonPath('research.credited_workload', '2.25');
+    $this->putJson($policy, [...$limits, 'research_limit' => '3.25'])->assertCreated();
+    $this->postJson($url, $review)->assertCreated();
     $this->getJson($profile)->assertOk()->assertJsonPath('research.credited_workload', '3.25')
-        ->assertJsonPath('research_assessment.status', 'exceeded')
-        ->assertJsonPath('research_assessment.excess', '0.25')
+        ->assertJsonPath('research_assessment.status', 'at_limit')
         ->assertJsonCount(0, 'research.activities.0.blocks')->assertJsonCount(2, 'research.activities.1.blocks');
     $this->postJson("$url/$id/preview", $input)->assertOk()
-        ->assertJsonPath('assessment.excess', '0.25');
+        ->assertJsonPath('assessment.status', 'at_limit');
     $this->postJson("$url/preview", $input)->assertUnprocessable();
     $this->getJson("/api/v1/academic-terms/{$term->id}/workload-calendar?resource={$faculty->id}")->assertOk()
         ->assertJsonPath('faculty.faculty_id', $faculty->id);
     $this->putJson("$url/$id", [...$input, 'blocks' => []])->assertNoContent();
     $this->getJson($profile)->assertOk()->assertJsonPath('research.credited_workload', '3.25')
         ->assertJsonCount(0, 'research.activities.1.blocks');
-    $this->putJson($policy, [...$limits, 'research_limit' => '3.25'])->assertCreated();
-    $this->getJson($profile)->assertOk()->assertJsonPath('research_assessment.status', 'at_limit');
     $this->putJson($policy, [...$limits, 'research_limit' => 4])->assertCreated();
     $this->getJson($profile)->assertOk()->assertJsonPath('research_assessment.status', 'normal');
     $term->archive();

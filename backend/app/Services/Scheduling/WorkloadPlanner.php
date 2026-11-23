@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Scheduling;
 
 use App\Exceptions\GenerationFailed;
+use App\Services\WorkloadPolicies;
 
 final class WorkloadPlanner
 {
@@ -13,9 +14,20 @@ final class WorkloadPlanner
     public function plan(array $input, array $hints = [], ?string $singleType = null): array
     {
         $reserved = [];
+        $fixedLoads = [];
+        $committedMinutes = [];
+        $limits = array_column($input['faculty'], 'workload_targets', 'id');
         foreach ($input['fixed_entries'] as $entry) {
             self::reserve($reserved, $entry['day'], self::resources($entry['faculty_id'], $entry['room_id'], $entry['section_id']),
                 self::minute($entry['time_start']), self::minute($entry['time_end'], roundUp: true));
+            if ($entry['course_offering_id'] === null) {
+                $committedMinutes[$entry['faculty_id']] = ($committedMinutes[$entry['faculty_id']] ?? 0) + $entry['duration_minutes'];
+            } else {
+                self::addTeachingLoad($fixedLoads, $entry['faculty_id'], [
+                    'kind' => 'teaching', 'id' => $entry['course_offering_id'],
+                    'duration' => $entry['duration_minutes'], 'course_units' => $entry['course_units'],
+                ]);
+            }
         }
 
         $activityFaculty = array_column($input['research_activities'], 'faculty_id', 'id');
@@ -23,6 +35,8 @@ final class WorkloadPlanner
         $flexible = [];
         foreach ($input['research_blocks'] as $block) {
             $faculty = $activityFaculty[$block->research_activity_id];
+            $committedMinutes[$faculty] = ($committedMinutes[$faculty] ?? 0)
+                + self::minute($block->time_end) - self::minute($block->time_start);
             if (! $input['move_research_blocks']) {
                 self::reserve($reserved, $block->day, self::resources($faculty, null, null),
                     self::minute($block->time_start), self::minute($block->time_end, roundUp: true));
@@ -32,7 +46,9 @@ final class WorkloadPlanner
             $flexible[] = self::fixedResourceTask('research', (array) $block, $faculty, $researchHints[$block->id] ?? (array) $block);
         }
         foreach (($input['movable_workload'] ?? []) as $entry) {
-            $flexible[] = self::fixedResourceTask('workload', $entry, $entry['faculty_id'], $entry);
+            $faculty = $entry['faculty_id'];
+            $committedMinutes[$faculty] = ($committedMinutes[$faculty] ?? 0) + $entry['duration_minutes'];
+            $flexible[] = self::fixedResourceTask('workload', $entry, $faculty, $entry);
         }
 
         $windows = ['operating' => [], 'available' => [], 'unavailable' => []];
@@ -48,22 +64,24 @@ final class WorkloadPlanner
         }
 
         // Try different block sizes and placement priorities before giving up on a dense term.
-        foreach ([[120, 180, true], [90, 120, false], [60, 90, false]] as [$lectureSize, $labSize, $preferHints]) {
+        foreach ([[120, 180, true], [90, 120, false], [60, 90, false], [30, 60, false]] as [$lectureSize, $labSize, $preferHints]) {
             $occupied = $reserved;
+            $loads = $fixedLoads;
             $tasks = [...$flexible, ...$this->teachingTasks($input, $hints['teaching'] ?? [], $lectureSize, $labSize, $singleType)];
             usort($tasks, fn ($a, $b) => [count($a['faculty']) * count($a['rooms']), -$a['duration']]
                 <=> [count($b['faculty']) * count($b['rooms']), -$b['duration']]);
 
             $placements = [];
             foreach ($tasks as $task) {
-                $placement = $this->placements($task, $windows, $occupied, $preferHints)[0] ?? null;
+                $placement = $this->placements($task, $windows, $occupied, $loads, $limits, $committedMinutes, $preferHints)[0] ?? null;
                 if ($placement === null) {
                     $failed = $task['label'];
 
                     continue 2;
                 }
 
-                [$day, $start, , , $resources] = $placement;
+                [$day, $start, $faculty, , $resources] = $placement;
+                self::addTeachingLoad($loads, $faculty, $task);
                 self::reserve($occupied, $day, $resources, $start, $start + $task['duration']);
                 $placements[] = $placement;
             }
@@ -73,12 +91,11 @@ final class WorkloadPlanner
 
         // Revisit earlier decisions in hard cases, within a bounded search budget.
         $budget = 240;
-        if (count($tasks) <= 120 && ($placements = $this->search($tasks, 0, $windows, $reserved, $budget)) !== null) {
+        if (count($tasks) <= 120 && ($placements = $this->search($tasks, 0, $windows, $reserved, $fixedLoads, $limits, $committedMinutes, $budget)) !== null) {
             return self::candidate($tasks, $placements);
         }
 
-
-        throw new GenerationFailed("No conflict-free placement was found for {$failed}. Review its availability, eligible rooms, and locked entries.");
+        throw new GenerationFailed("No conflict-free placement was found for {$failed}. Review faculty workload limits, availability, eligible rooms, and locked entries.");
     }
 
     private static function candidate(array $tasks, array $placements): array
@@ -98,7 +115,7 @@ final class WorkloadPlanner
         return $candidate;
     }
 
-    private function search(array $tasks, int $index, array $windows, array $occupied, int &$budget): ?array
+    private function search(array $tasks, int $index, array $windows, array $occupied, array $loads, array $limits, array $committedMinutes, int &$budget): ?array
     {
         if ($index === count($tasks)) {
             return [];
@@ -108,11 +125,13 @@ final class WorkloadPlanner
         }
 
         $task = $tasks[$index];
-        foreach ($this->placements($task, $windows, $occupied, false, limit: 4) as $placement) {
-            [$day, $start, , , $resources] = $placement;
+        foreach ($this->placements($task, $windows, $occupied, $loads, $limits, $committedMinutes, false, limit: 4) as $placement) {
+            [$day, $start, $faculty, , $resources] = $placement;
+            $nextLoads = $loads;
+            self::addTeachingLoad($nextLoads, $faculty, $task);
             $next = $occupied;
             self::reserve($next, $day, $resources, $start, $start + $task['duration']);
-            $rest = $this->search($tasks, $index + 1, $windows, $next, $budget);
+            $rest = $this->search($tasks, $index + 1, $windows, $next, $nextLoads, $limits, $committedMinutes, $budget);
             if ($rest !== null) {
                 return [$placement, ...$rest];
             }
@@ -123,7 +142,6 @@ final class WorkloadPlanner
 
         return null;
     }
-
 
     private function teachingTasks(array $input, array $hints, int $lectureSize, int $labSize, ?string $singleType): array
     {
@@ -190,7 +208,7 @@ final class WorkloadPlanner
                     $duration = (int) ceil($minutes / ($count - $block));
                     $minutes -= $duration;
                     $tasks[] = ['kind' => 'teaching', 'id' => $id, 'label' => "$label ($type, {$duration} min)",
-                        'type_id' => $types[$type], 'duration' => $duration, 'faculty' => $faculty, 'rooms' => $rooms,
+                        'type_id' => $types[$type], 'course_units' => $offering['course_units'], 'duration' => $duration, 'faculty' => $faculty, 'rooms' => $rooms,
                         'section' => $offering['section_id'], 'hint' => $offeringHints->get($block, [])];
                 }
             }
@@ -208,15 +226,20 @@ final class WorkloadPlanner
             'section' => null, 'hint' => $hint];
     }
 
-    private function placements(array $task, array $windows, array $occupied, bool $preferHints, int $limit = 1): array
+    private function placements(array $task, array $windows, array $occupied, array $loads, array $limits, array $committedMinutes, bool $preferHints, int $limit = 1): array
     {
         $hint = $task['hint'];
         $best = [];
+        $bestForFaculty = [];
         if ($task['duration'] <= 0) {
             return [];
         }
 
         foreach ($task['faculty'] as $faculty) {
+            $teachingScore = self::teachingScore($task, $faculty, $loads, $limits, $committedMinutes[$faculty] ?? 0);
+            if ($teachingScore === null) {
+                continue;
+            }
             foreach ($task['rooms'] as $room) {
                 $resources = self::resources($faculty, $room, $task['section']);
                 foreach (self::DAYS as $dayIndex => $day) {
@@ -249,20 +272,25 @@ final class WorkloadPlanner
                         $starts = $limit === 1 ? [$start] : array_unique([$start, $lastStart, $from]);
                         foreach ($starts as $option) {
                             $afterHours = $option < 450 || $option + $task['duration'] > 1080;
-                            $score = ($afterHours && $windows['operating'] === [] ? 250 : 0)
-                                + ($dayIndex > 4 ? 160 : 0) + $dayIndex * 4 + intdiv($option, 15)
+                            $preferenceScore = ($dayIndex > 4 ? 160 : 0) + $dayIndex * 4 + intdiv($option, 15)
                                 + ($room === null && $task['kind'] === 'teaching' ? 100 : 0)
                                 + count($occupied['faculty:'.$faculty][$day] ?? []) * 6;
                             if ($preferHints || $task['kind'] !== 'teaching') {
-                                $score -= ($sameDay && $option === self::minute($hint['time_start']) ? 200 : 0)
+                                $preferenceScore -= ($sameDay && $option === self::minute($hint['time_start']) ? ($task['kind'] === 'teaching' ? 35 : 200) : 0)
                                     + ((int) ($hint['faculty_id'] ?? -1) === $faculty ? 18 : 0)
                                     + ($room !== null && ($hint['room_id'] ?? null) === $room ? 12 : 0);
                             }
 
+                            // Faculty balance takes precedence over the AI and day/time preferences.
+                            $score = [$afterHours && $windows['operating'] === [], ...$teachingScore, $preferenceScore];
+                            $placement = [$score, [$day, $option, $faculty, $room, $resources]];
+                            if ($limit > 1 && (! isset($bestForFaculty[$faculty]) || $score < $bestForFaculty[$faculty][0])) {
+                                $bestForFaculty[$faculty] = $placement;
+                            }
                             if (count($best) >= $limit && $score >= end($best)[0]) {
                                 continue;
                             }
-                            $best[] = [$score, [$day, $option, $faculty, $room, $resources]];
+                            $best[] = $placement;
                             usort($best, fn ($a, $b) => $a[0] <=> $b[0]);
                             if (count($best) > $limit) {
                                 array_pop($best);
@@ -274,7 +302,51 @@ final class WorkloadPlanner
             }
         }
 
-        return array_column($best, 1);
+        $placements = array_column($best, 1);
+        // Backtracking can try another faculty member even when one person ranks first at several times.
+        usort($bestForFaculty, fn ($a, $b) => $a[0] <=> $b[0]);
+        foreach (array_column(array_slice($bestForFaculty, 0, $limit), 1) as $placement) {
+            if (! in_array($placement, $placements, true)) {
+                $placements[] = $placement;
+            }
+        }
+
+        return $placements;
+    }
+
+    private static function addTeachingLoad(array &$loads, int $faculty, array $task): void
+    {
+        if (($task['kind'] ?? null) !== 'teaching') {
+            return;
+        }
+
+        $loads[$faculty] ??= ['minutes' => 0, 'units' => []];
+        $loads[$faculty]['minutes'] += $task['duration'];
+        $loads[$faculty]['units'][$task['id']] ??= (float) $task['course_units'];
+    }
+
+    private static function teachingScore(array $task, int $faculty, array $loads, array $limits, int $committedMinutes): ?array
+    {
+        if ($task['kind'] !== 'teaching') {
+            return [0, false, 0];
+        }
+
+        $newOffering = ! isset($loads[$faculty]['units'][$task['id']]);
+        self::addTeachingLoad($loads, $faculty, $task);
+        $load = $loads[$faculty];
+        $policy = $limits[$faculty] ?? null;
+        $assessment = $policy === null ? null
+            : WorkloadPolicies::assessTeachingTotals($load['minutes'], array_sum($load['units']), $policy);
+
+        if (($assessment['status'] ?? null) === 'exceeded') {
+            return null;
+        }
+
+        // Prefer a lower share of available capacity, using contact time when no rate is configured.
+        $limit = (float) ($assessment['limit'] ?? 0);
+        $share = $limit > 0 ? (float) $assessment['actual'] / $limit : $load['minutes'] / 1200;
+
+        return [round($share, 5), $newOffering, $load['minutes'] + $committedMinutes];
     }
 
     private static function intersect(array $left, array $right): array

@@ -158,7 +158,7 @@ export function GenerationRunDetails({
           <span>
             {stage}
             {current?.attempt && active
-              ? ` · Attempt ${current.attempt} of 2`
+              ? ` · Attempt ${current.attempt}`
               : ''}
           </span>
         </div>
@@ -263,8 +263,8 @@ export function GenerationRunDetails({
           )}
           {stats.faculty_over_limit > 0 && (
             <p className="text-sm text-muted-foreground">
-              Workload limits are advisory. See faculty capacity below for the
-              affected faculty.
+              This earlier run contains over-limit workload. See faculty capacity
+              for the affected faculty.
             </p>
           )}
         </section>

@@ -114,7 +114,7 @@ function PolicyForm({ url, current }: { url: string; current?: Revision }) {
       </div>
       <fieldset className="grid gap-3 sm:grid-cols-2">
         <legend className="font-medium">Teaching credit conversion</legend>
-        <p className="sm:col-span-2 text-sm text-muted-foreground">The rates are added together. Course units count once per offering. Leave both rates blank to disable teaching assessment.</p>
+        <p className="sm:col-span-2 text-sm text-muted-foreground">The rates are added together. Course units count once per offering. Set at least one rate to enforce the teaching limit.</p>
         <label className="grid gap-1">
           Credit per teaching hour
           <Input name="teaching_per_scheduled_hour" type="number" min="0" max="999999.9999" step="0.0001" defaultValue={current?.teaching_per_scheduled_hour ?? ''} />

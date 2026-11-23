@@ -51,6 +51,7 @@ final class ResearchActivityController
 
         return DB::transaction(function () use ($request, $term, $user, $id): int {
             $this->lockTerm($term);
+            $this->researchAssessment($request, $term, $user, $id);
             $attributes = [...$request->safe()->except('blocks'), 'updated_at' => now()];
 
             if ($id === null) {
@@ -76,19 +77,25 @@ final class ResearchActivityController
     public function preview(SaveResearchActivityRequest $request, AcademicTerm $academicTerm, User $user, ?int $activity = null): JsonResponse
     {
         abort_unless($user->hasRole(RoleRecords::ROLES['professor']['name']), 404);
+        $this->validateBlocks($request, $academicTerm, $user, $activity);
+
+        return response()->json($this->researchAssessment($request, $academicTerm, $user, $activity));
+    }
+
+    private function researchAssessment(SaveResearchActivityRequest $request, AcademicTerm $academicTerm, User $user, ?int $activity): array
+    {
         $activities = ResearchActivities::forFaculty($academicTerm->id, $user->id);
         if ($activity !== null) {
             abort_unless((clone $activities)->where('id', $activity)->exists(), 404);
             $activities->where('id', '!=', $activity);
         }
-        $this->validateBlocks($request, $academicTerm, $user, $activity);
-        $designation = DB::table('faculty_designation_assignments')->where('academic_term_id', $academicTerm->id)
-            ->where('faculty_id', $user->id)->first();
-        $policy = WorkloadPolicies::limits($academicTerm->id, $designation?->faculty_designation_id);
+        $policy = WorkloadPolicies::facultyPolicy($academicTerm->id, $user->id);
         $actual = number_format((float) $activities->sum('credited_workload') + (float) $request->validated('credited_workload'), 2, '.', '');
 
-        return response()->json(['unit' => $policy?->research_unit, 'assessment' => $policy
-            ? WorkloadPolicies::assess($actual, (string) $policy->research_limit) : null]);
+        $assessment = $policy ? WorkloadPolicies::assess($actual, (string) $policy->research_limit) : null;
+        WorkloadPolicies::assertWithinLimit($assessment, 'credited_workload', 'Research workload');
+
+        return ['unit' => $policy?->research_unit, 'assessment' => $assessment];
     }
 
     private function validateBlocks(SaveResearchActivityRequest $request, AcademicTerm $term, User $user, ?int $activity): void

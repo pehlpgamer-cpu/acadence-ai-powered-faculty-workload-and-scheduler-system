@@ -9,7 +9,7 @@ use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Laravel\Sanctum\Sanctum;
 
-test('publishing preserves workload warnings and policy values across draft revisions', function (): void {
+test('publishing enforces workload limits and freezes policy values across draft revisions', function (): void {
     $this->seed(RolePermissionSeeder::class);
     $registrar = User::factory()->create()->assignRole('registrar');
     $faculty = User::factory()->create()->assignRole('professor');
@@ -19,7 +19,7 @@ test('publishing preserves workload warnings and policy values across draft revi
     $versions = "/api/v1/academic-terms/{$term->id}/schedule-versions";
     $policy = "/api/v1/academic-terms/{$term->id}/workload-policies/{$designation->id}";
     $limits = [
-        'teaching_limit' => 12, 'research_limit' => 1, 'teaching_unit' => 'credits',
+        'teaching_limit' => 12, 'research_limit' => 3, 'teaching_unit' => 'credits',
         'research_unit' => 'credits', 'credit_conversion_rules' => null,
     ];
     $activity = ['title' => 'Research project', 'credited_workload' => 3, 'blocks' => []];
@@ -30,8 +30,11 @@ test('publishing preserves workload warnings and policy values across draft revi
     $this->postJson("$profile/research-activities", $activity)->assertCreated();
 
     $version = $this->getJson($versions)->assertOk()->assertJsonPath('data.0.status', 'draft')->json('data.0.id');
+    $this->putJson($policy, [...$limits, 'research_limit' => 1])->assertCreated();
     $this->getJson("$versions/$version")->assertOk()
         ->assertJsonPath('snapshot.faculty_workloads.0.research_assessment.status', 'exceeded');
+    $this->postJson("$versions/$version/publish")->assertUnprocessable()->assertJsonValidationErrors('research_limit');
+    $this->putJson($policy, $limits)->assertCreated();
     $this->postJson("$versions/$version/publish")->assertNoContent();
     $this->postJson("$versions/$version/publish")->assertUnprocessable();
     $this->postJson("$profile/research-activities", $activity)->assertUnprocessable();
@@ -40,7 +43,7 @@ test('publishing preserves workload warnings and policy values across draft revi
     $revision = $this->postJson($versions)->assertCreated()->json('id');
     $this->postJson("$profile/research-activities", $activity)->assertCreated();
     $this->getJson("$versions/$version")->assertOk()
-        ->assertJsonPath('snapshot.faculty_workloads.0.research_assessment.excess', '2.00')
+        ->assertJsonPath('snapshot.faculty_workloads.0.research_assessment.status', 'at_limit')
         ->assertJsonCount(1, 'snapshot.faculty_workloads.0.research.activities');
     $this->getJson("$versions/$revision")->assertOk()
         ->assertJsonPath('snapshot.faculty_workloads.0.research_assessment.status', 'normal')

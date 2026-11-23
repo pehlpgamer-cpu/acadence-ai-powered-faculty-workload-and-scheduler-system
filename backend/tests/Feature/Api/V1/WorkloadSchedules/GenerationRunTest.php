@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 
-test('queued generation retries invalid candidates and preserves locked entries and overload warnings', function (string $mode, bool $succeeds, bool $repair = false): void {
+test('queued generation uses provider preferences within workload limits and preserves locked entries', function (string $mode): void {
     $this->seed(RolePermissionSeeder::class);
     Queue::fake();
     $registrar = User::factory()->create()->assignRole('registrar');
@@ -35,7 +35,7 @@ test('queued generation retries invalid candidates and preserves locked entries 
 
     $this->putJson("$profile/designation", ['faculty_designation_id' => $designation->id])->assertNoContent();
     $this->putJson("$term/workload-policies/{$designation->id}", [
-        'teaching_limit' => 1, 'research_limit' => 0, 'teaching_unit' => 'credits',
+        'teaching_limit' => 2, 'research_limit' => 0, 'teaching_unit' => 'credits',
         'research_unit' => 'credits', 'credit_conversion_rules' => null, 'teaching_per_scheduled_hour' => 1,
     ])->assertCreated();
     $locked = WorkloadSchedule::factory()->create([
@@ -89,30 +89,12 @@ test('queued generation retries invalid candidates and preserves locked entries 
         'day' => 'mon', 'time_start' => '09:00', 'time_end' => '10:00',
     ];
     $conflicting = [...$entry, 'time_start' => '08:30', 'time_end' => '09:30'];
-    if (! $succeeds) {
-        DB::table('scheduling_windows')->insert([
-            'academic_term_id' => $offering->academic_term_id, 'kind' => 'operating',
-            'day' => 'mon', 'time_start' => '08:00:00', 'time_end' => '09:00:00',
-        ]);
-        $original = WorkloadSchedule::factory()->create([
-            'academic_term_id' => $offering->academic_term_id,
-            'course_id' => $offering->course_id, 'course_offering_id' => $offering->id,
-            'workload_type_id' => $workloadType->id, 'faculty_id' => $faculty->id,
-            'is_on_site' => false, 'is_locked' => false, 'day' => 'mon', 'room_id' => null,
-            'time_start' => '09:00:00', 'time_end' => '10:00:00',
-        ]);
-    }
-
     if ($mode === 'ollama') {
         $urlToOllama = 'http://127.0.0.1:11434/api/chat';
         Http::preventStrayRequests();
-        Http::fake([$urlToOllama => Http::sequence()
-            ->push(['done' => true, 'message' => ['content' => json_encode([
-                'teaching' => [$conflicting], 'research' => [], 'unresolved' => [],
-            ], JSON_THROW_ON_ERROR)]])
-            ->push(['done' => true, 'message' => ['content' => json_encode([
-                'teaching' => [$entry], 'research' => [], 'unresolved' => [],
-            ], JSON_THROW_ON_ERROR)]])]);
+        Http::fake([$urlToOllama => Http::response(['done' => true, 'message' => ['content' => json_encode([
+            'teaching' => [$conflicting], 'research' => [], 'unresolved' => [],
+        ], JSON_THROW_ON_ERROR)]])]);
     } elseif ($mode === 'deepseek') {
         $endpoint = 'https://api.deepseek.com/chat/completions';
         $completion = fn (array $placement) => ['choices' => [[
@@ -122,19 +104,15 @@ test('queued generation retries invalid candidates and preserves locked entries 
             ], JSON_THROW_ON_ERROR)],
         ]]];
         Http::preventStrayRequests();
-        Http::fake([$endpoint => Http::sequence()
-            ->push($completion($conflicting))
-            ->push($completion([...$entry, 'time_start' => '9:00:00', 'time_end' => '10:00:00']))]);
+        Http::fake([$endpoint => Http::response($completion([...$conflicting, 'time_start' => '8:30:00']))]);
     } else {
         $provider = Mockery::mock(ScheduleProvider::class);
         $provider->shouldReceive('propose')->once()->with(Mockery::on(fn (array $input) => $input['previous_errors'] === []))
             ->andReturnUsing(function () use ($url, $id, $conflicting) {
                 $this->getJson("$url/$id")->assertOk()->assertJsonPath('status', 'running')
-                    ->assertJsonPath('activity.3.stage', 'requesting');
+                    ->assertJsonPath('activity.4.stage', 'requesting');
                 return ['teaching' => [$conflicting], 'research' => [], 'unresolved' => []];
             });
-        $provider->shouldReceive('propose')->once()->with(Mockery::on(fn (array $input) => $input['previous_errors'] !== []))
-            ->andReturn(['teaching' => [$succeeds && ! $repair ? $entry : $conflicting], 'research' => [], 'unresolved' => []]);
         app()->instance(ScheduleProvider::class, $provider);
     }
     $job = Queue::pushed(GenerateSchedule::class)->first();
@@ -143,7 +121,7 @@ test('queued generation retries invalid candidates and preserves locked entries 
     app()->call([unserialize($payload), 'handle']);
 
     if ($mode === 'ollama') {
-        Http::assertSentCount(2);
+        Http::assertSentCount(1);
         Http::assertSent(fn ($request) => $request->url() === $urlToOllama
             && ! $request->hasHeader('Authorization')
             && $request['model'] === 'test-local-model'
@@ -151,46 +129,29 @@ test('queued generation retries invalid candidates and preserves locked entries 
     }
 
     if ($mode === 'deepseek') {
-        Http::assertSentCount(2);
+        Http::assertSentCount(1);
         Http::assertSent(fn ($request) => $request->url() === $endpoint
             && $request->hasHeader('Authorization', 'Bearer test-deepseek-key')
             && $request['model'] === 'deepseek-flash'
             && $request['max_tokens'] === 16384
             && str_contains($request['messages'][0]['content'], 'HH:MM')
             && $request['response_format'] === ['type' => 'json_object']
-            && json_decode($request['messages'][1]['content'], true)['previous_errors'] !== []);
+            && json_decode($request['messages'][1]['content'], true)['previous_errors'] === []);
     }
 
-    $response = $this->getJson("$url/$id")->assertOk()
-        ->assertJsonPath('activity.4.counts.proposed_teaching', 1)
-        ->assertJsonPath('activity.5.stage', 'rejected')
-        ->assertJsonPath('activity.5.attempt', 1)
-        ->assertSee('already has a session')
+    $this->getJson("$url/$id")->assertOk()
+        ->assertJsonPath('status', 'completed')
+        ->assertJsonPath('activity.5.counts.proposed_teaching', 1)
+        ->assertJsonPath('activity.6.stage', 'completed')
+        ->assertJsonPath('result.statistics.placed_minutes', 120)
+        ->assertJsonPath('result.statistics.retained_entries', 1)
+        ->assertJsonPath('result.statistics.faculty_over_limit', 0)
+        ->assertJsonPath('result.warnings', [])
         ->assertDontSee('test-deepseek-key');
-    if ($succeeds) {
-        $response->assertJsonPath('status', 'completed')
-            ->assertJsonPath($repair ? 'activity.10.stage' : 'activity.8.stage', 'completed')
-            ->assertJsonPath('result.statistics.placed_minutes', 120)
-            ->assertJsonPath('result.statistics.retained_entries', 1)
-            ->assertJsonPath('result.statistics.faculty_over_limit', 1)
-            ->assertJsonPath('result.warnings.0.teaching_assessment.excess', '1.00');
-    } else {
-        $response->assertJsonPath('status', 'failed')
-            ->assertJsonPath('activity.9.stage', 'planning')
-            ->assertJsonPath('activity.10.stage', 'failed')
-            ->assertJsonPath('result', null);
-        $this->assertNotSoftDeleted($original);
-    }
     $this->assertNotSoftDeleted($locked);
     $this->assertDatabaseCount('workload_schedules', 2);
     $this->assertDatabaseHas('schedule_versions', ['academic_term_id' => $offering->academic_term_id, 'status' => 'draft']);
-})->with([
-    'OpenAI' => ['openai', true],
-    'Ollama' => ['ollama', true],
-    'DeepSeek' => ['deepseek', true],
-    'both attempts conflict with no feasible placement' => ['openai', false],
-    'backend repair after two conflicting proposals' => ['openai', true, true],
-]);
+})->with(['openai', 'ollama', 'deepseek']);
 
 test('an unclaimed generation run expires and reports that the queue stopped responding', function (): void {
     $this->seed(RolePermissionSeeder::class);
@@ -348,3 +309,83 @@ test('all-types generation saves a conflict-free mixed workload even without usa
     }
     $this->assertDatabaseHas('research_blocks', ['id' => $block, 'day' => 'tue']);
 })->with(['provider failure' => [true], 'conflicting AI preference' => [false]]);
+
+test('generation distributes workload across eligible faculty and stops when there is insufficient capacity', function (bool $enoughCapacity, int $limit): void {
+    $this->seed(RolePermissionSeeder::class);
+    Queue::fake();
+    Sanctum::actingAs(User::factory()->create()->assignRole('registrar'));
+
+    $lecture = WorkloadType::factory()->create(['type' => 'lecture']);
+    $course = Course::factory()->create(['lecture_minutes' => 60, 'laboratory_minutes' => 0]);
+    $offering = CourseOffering::factory()->create(['course_id' => $course->id]);
+    $otherCourse = Course::factory()->create(['lecture_minutes' => 60, 'laboratory_minutes' => 0]);
+    $otherOffering = CourseOffering::factory()->create([
+        'academic_term_id' => $offering->academic_term_id,
+        'college_section_id' => $offering->college_section_id,
+        'course_id' => $otherCourse->id,
+    ]);
+    $term = "/api/v1/academic-terms/{$offering->academic_term_id}";
+    $designation = FacultyDesignation::factory()->create();
+    $faculty = User::factory()->count($enoughCapacity ? 2 : 1)->create();
+    foreach ($faculty as $member) {
+        $member->assignRole('professor');
+        $this->putJson("$term/faculty/{$member->id}/designation", [
+            'faculty_designation_id' => $designation->id,
+        ])->assertNoContent();
+    }
+    $this->putJson("$term/workload-policies/{$designation->id}", [
+        'teaching_limit' => $limit, 'research_limit' => 0, 'teaching_unit' => 'credits',
+        'research_unit' => 'credits', 'credit_conversion_rules' => null, 'teaching_per_scheduled_hour' => 1,
+    ])->assertCreated();
+
+    $preferred = [
+        'faculty_id' => $faculty->first()->id, 'room_id' => null,
+        'day' => 'mon', 'time_start' => '08:00', 'time_end' => '09:00',
+    ];
+    $provider = Mockery::mock(ScheduleProvider::class);
+    $provider->shouldReceive('propose')->once()->andReturn([
+        'teaching' => [
+            $preferred + ['course_offering_id' => $offering->id],
+            $preferred + ['course_offering_id' => $otherOffering->id],
+        ],
+        'research' => [], 'unresolved' => [],
+    ]);
+    app()->instance(ScheduleProvider::class, $provider);
+
+    $url = "$term/generation-runs";
+    $run = $this->postJson($url, ['request_key' => (string) Str::uuid(), 'workload_type_id' => null])->assertAccepted()->json('id');
+    app()->call([new GenerateSchedule($run), 'handle']);
+    $response = $this->getJson("$url/$run")->assertOk();
+    if (! $enoughCapacity) {
+        $response->assertJsonPath('status', 'failed')->assertSee('faculty workload limits');
+        $this->assertDatabaseCount('workload_schedules', 0);
+
+        return;
+    }
+
+    $response->assertJsonPath('status', 'completed')
+        ->assertJsonPath('result.statistics.placed_minutes', 120)
+        ->assertJsonPath('result.statistics.faculty_over_limit', 0);
+    expect(WorkloadSchedule::query()->pluck('faculty_id')->sort()->values()->all())->toBe($faculty->modelKeys());
+
+    if ($limit > 1) {
+        return;
+    }
+
+    $assignedEntry = WorkloadSchedule::query()->where('faculty_id', $faculty->last()->id)->sole();
+    $manual = [
+        'academic_term_id' => $offering->academic_term_id,
+        'course_offering_id' => $assignedEntry->course_offering_id,
+        'faculty_id' => $faculty->first()->id, 'workload_type_id' => $lecture->id, 'room_id' => null,
+        'day' => 'fri', 'time_start' => '12:00', 'time_end' => '13:00', 'is_on_site' => false,
+    ];
+    $this->postJson("/api/v1/workload-schedules/{$assignedEntry->id}/preview", $manual)
+        ->assertUnprocessable()->assertJsonValidationErrors('faculty_id');
+    $this->putJson("/api/v1/workload-schedules/{$assignedEntry->id}", $manual)
+        ->assertUnprocessable()->assertJsonValidationErrors('faculty_id');
+    expect($assignedEntry->refresh()->faculty_id)->toBe($faculty->last()->id);
+})->with([
+    'binding limits' => [true, 1],
+    'balance despite spare capacity' => [true, 12],
+    'capacity shortfall' => [false, 1],
+]);

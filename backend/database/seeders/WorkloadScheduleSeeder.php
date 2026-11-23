@@ -203,11 +203,11 @@ class WorkloadScheduleSeeder extends Seeder
     {
         $actor = User::query()->where('email', 'admin@email.com')->firstOrFail();
 
-        // These assignments and limits are fictional and demonstrate the capacity warnings.
+        // Fictional limits accommodate the seeded timetable and research workload.
         foreach ([
             ['Demo Instructor', 12, 3, ['social', 'melendres', 'rodriguez', 'santos', 'mendoza']],
-            ['Demo Research Coordinator', 6, 4, ['binay', 'reyes']],
-            ['Demo Program Coordinator', 5, 2, ['cabrera', 'deguzman']],
+            ['Demo Research Coordinator', 9, 4, ['binay', 'reyes']],
+            ['Demo Program Coordinator', 6, 2, ['cabrera', 'deguzman']],
         ] as [$name, $teaching, $research, $members]) {
             $designation = FacultyDesignation::query()->firstOrCreate(['name' => $name]);
             $policyKey = ['academic_term_id' => $term->id, 'faculty_designation_id' => $designation->id];
@@ -249,7 +249,7 @@ class WorkloadScheduleSeeder extends Seeder
         }
 
         foreach ([
-            ['binay', 'Demo capstone outcomes study', 5, 'mon', '09:00:00', '11:00:00'],
+            ['binay', 'Demo capstone outcomes study', 4, 'mon', '09:00:00', '11:00:00'],
             ['reyes', 'Demo cloud lab usage study', 2, 'wed', '13:00:00', '14:30:00'],
             ['cabrera', 'Demo systems integration evaluation', 2, 'fri', '14:00:00', '15:30:00'],
         ] as [$member, $title, $credits, $day, $start, $end]) {

@@ -11,7 +11,7 @@ final class ScheduleCandidate
         .'Honor faculty eligibility, room eligibility, room type, capacity and availability. '
         .'Keep each recorded research block duration and its associated faculty and activity. '
         .'When move_research_blocks is false, treat existing research blocks as fixed and return an empty research array. '
-        .'Unscheduled research credit stays unscheduled. Treat workload limits as preferences. '
+        .'Unscheduled research credit stays unscheduled. Do not exceed configured workload limits. Spread assignments across eligible faculty according to their available capacity. '
         .'Report constraints that prevent a complete timetable in unresolved.';
 
     public static function schema(): array

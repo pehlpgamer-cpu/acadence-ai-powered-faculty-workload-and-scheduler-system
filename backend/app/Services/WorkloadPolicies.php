@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder as ScheduleQuery;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final class WorkloadPolicies
 {
@@ -68,16 +69,54 @@ final class WorkloadPolicies
     /** Entries are course-linked and already have their course relation loaded. */
     public static function assessTeachingEntries(Collection $entries, object $policy): ?array
     {
+        return self::assessTeachingTotals(
+            $entries->sum('duration_minutes'),
+            (float) $entries->unique('course_offering_id')->sum('course.units'),
+            $policy,
+        );
+    }
+
+    public static function facultyPolicy(string $termId, int $facultyId): ?object
+    {
+        $designation = DB::table('faculty_designation_assignments')
+            ->where('academic_term_id', $termId)->where('faculty_id', $facultyId)
+            ->value('faculty_designation_id');
+
+        return self::limits($termId, $designation);
+    }
+
+    public static function assessTeachingTotals(int $minutes, float $units, object $policy): ?array
+    {
         if ($policy->teaching_per_scheduled_hour === null && $policy->teaching_per_course_unit === null) {
             return null;
         }
 
-        $hours = $entries->sum('duration_minutes') / 60;
-        $units = $entries->unique('course_offering_id')->sum('course.units');
-        $actual = $hours * (float) $policy->teaching_per_scheduled_hour
+        $actual = $minutes / 60 * (float) $policy->teaching_per_scheduled_hour
             + $units * (float) $policy->teaching_per_course_unit;
 
         return self::assess(number_format($actual, 2, '.', ''), (string) $policy->teaching_limit);
+    }
+
+    public static function assertWithinLimit(?array $assessment, string $field, string $label): void
+    {
+        if (($assessment['status'] ?? null) === 'exceeded') {
+            throw ValidationException::withMessages([
+                $field => "{$label} would exceed the configured limit ({$assessment['actual']} / {$assessment['limit']}).",
+            ]);
+        }
+    }
+
+    public static function assertFacultyWorkloads(iterable $workloads): void
+    {
+        foreach ($workloads as $faculty) {
+            foreach (['teaching', 'research'] as $kind) {
+                self::assertWithinLimit(
+                    $faculty[$kind.'_assessment'] ?? null,
+                    $kind.'_limit',
+                    $faculty['faculty_name'].'’s '.$kind.' workload',
+                );
+            }
+        }
     }
 
     /** Compare values at the stored two-decimal precision. */

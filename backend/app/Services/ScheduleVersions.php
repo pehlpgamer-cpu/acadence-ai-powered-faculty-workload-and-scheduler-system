@@ -146,6 +146,10 @@ final class ScheduleVersions
             ];
         });
 
+        if ($validate) {
+            WorkloadPolicies::assertFacultyWorkloads($workloads);
+        }
+
         // The calculation-only course relation is excluded from the snapshot.
         $teachingEntries->each(fn (WorkloadSchedule $entry) => $entry->unsetRelation('course'));
 

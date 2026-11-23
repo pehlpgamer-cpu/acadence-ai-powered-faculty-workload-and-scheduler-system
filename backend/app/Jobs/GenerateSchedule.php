@@ -88,71 +88,13 @@ final class GenerateSchedule implements ShouldQueue
                 return;
             }
 
-            if ($allTypes) {
-                $this->generateAllTypes($run, $settings, $input, $generation, $provider, $planner, $persist);
-
-                return;
-            }
-
-            $errors = [];
-            $canRepair = true;
-            for ($attempt = 1; $attempt <= 2; $attempt++) {
-                try {
-                    if (! GenerationRunProgress::record($run->id, GenerationRunProgress::event(
-                        'requesting', 'Waiting for the provider to propose workload placements.', $attempt,
-                    ))) {
-                        return;
-                    }
-
-                    $candidate = $generation->propose([...$input, 'previous_errors' => $errors], $provider);
-                    GenerationRunProgress::record($run->id, GenerationRunProgress::event(
-                        'validating', 'Provider responded. Checking overlaps, eligibility, availability, and contact time.', $attempt,
-                        counts: [
-                            'proposed_teaching' => count($candidate['teaching']),
-                            'proposed_research' => count($candidate['research']),
-                            'unresolved' => count($candidate['unresolved']),
-                        ],
-                    ));
-                    if ($candidate['unresolved'] !== []) {
-                        throw ValidationException::withMessages(['unresolved' => $candidate['unresolved']]);
-                    }
-                    $persist->save($run, $settings, $input, $candidate, $attempt);
-
-                    return;
-                } catch (ValidationException|GenerationFailed $exception) {
-                    $messages = $exception instanceof ValidationException
-                        ? array_merge(...array_values($exception->errors()))
-                        : [$exception->getMessage()];
-                    $errors = array_map(fn (string $message) => mb_substr($message, 0, 500), array_slice($messages, 0, 10));
-                    $canRepair = ! ($exception instanceof GenerationFailed) || $exception->retryable;
-                    $retry = $attempt === 1 && $canRepair;
-                    GenerationRunProgress::record($run->id, GenerationRunProgress::event(
-                        'rejected',
-                        $retry ? 'Attempt rejected. Retrying with the issues below.' : 'The AI proposal was rejected.',
-                        $attempt,
-                        $errors,
-                    ));
-                    if (! $retry) {
-                        break;
-                    }
-                }
-            }
-
-            if ($canRepair && GenerationRunProgress::record($run->id, GenerationRunProgress::event(
-                'planning', 'Trying backend placements after the AI attempts did not produce a valid draft.',
-            ))) {
-                $candidate = $planner->plan($input, singleType: $settings['workload_type_id']);
-                $persist->save($run, $settings, $input, $candidate, 2);
-
-                return;
-            }
-            GenerationRunProgress::fail($run->id, $errors[0] ?? 'The provider did not produce a valid draft.');
+            $this->generateWithPlanner($run, $settings, $input, $generation, $provider, $planner, $persist);
         } catch (GenerationFailed|ValidationException $exception) {
             GenerationRunProgress::fail($run->id, $exception->getMessage());
         }
     }
 
-    private function generateAllTypes(
+    private function generateWithPlanner(
         object $run,
         array $settings,
         array $input,
@@ -162,15 +104,17 @@ final class GenerateSchedule implements ShouldQueue
         PersistGeneratedSchedule $persist,
     ): void {
         GenerationRunProgress::record($run->id, GenerationRunProgress::event(
-            'planning', 'Checking feasible placements for lecture, laboratory, research, and other workload.', 1,
+            'planning', 'Checking placements against faculty capacity and availability.', 1,
         ));
         $candidate = null;
+        $placementFailure = null;
         try {
-            $candidate = $planner->plan($input);
+            $candidate = $planner->plan($input, singleType: $settings['workload_type_id'] ?? null);
         } catch (GenerationFailed $exception) {
             if (! $exception->retryable) {
                 throw $exception;
             }
+            $placementFailure = $exception;
             GenerationRunProgress::record($run->id, GenerationRunProgress::event(
                 'planning', 'The initial search could not place all workload. Trying AI preferences.', 1, [$exception->getMessage()],
             ));
@@ -184,11 +128,15 @@ final class GenerateSchedule implements ShouldQueue
 
         try {
             $hints = $generation->propose([...$input, 'previous_errors' => []], $provider);
-            $candidate = $planner->plan($input, $hints);
+            $candidate = $planner->plan($input, $hints, $settings['workload_type_id'] ?? null);
             $detail = 'The backend applied compatible AI preferences and filled the remaining placements.';
         } catch (GenerationFailed $exception) {
             if ($candidate === null) {
-                throw $exception;
+                GenerationRunProgress::record($run->id, GenerationRunProgress::event(
+                    'planning', 'AI placement preferences could not produce a valid draft.', 1, [$exception->getMessage()],
+                ));
+
+                throw $placementFailure ?? $exception;
             }
             $detail = 'The backend completed placement from the workload requirements after the provider or its preferences could not be used.';
             GenerationRunProgress::record($run->id, GenerationRunProgress::event(
