@@ -16,7 +16,7 @@ final class StartScheduleGenerationRequest extends CheckScheduleGenerationReques
             'provider' => ['sometimes', 'required', Rule::enum(GenerationProvider::class)],
             'api_key' => ['required_if:provider,deepseek', 'prohibited_unless:provider,deepseek', 'string', 'max:512', 'regex:/^[!-~]+$/D'],
             'request_key' => ['required', 'uuid'],
-            'workload_type_id' => ['required', 'uuid', Rule::exists('workload_types', 'id')->withoutTrashed()],
+            'workload_type_id' => ['present', 'nullable', 'uuid', Rule::exists('workload_types', 'id')->withoutTrashed()],
         ];
     }
 }

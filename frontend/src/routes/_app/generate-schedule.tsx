@@ -69,7 +69,7 @@ function GeneratePage() {
 function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolean }) {
   const [scope, setScope] = useState('term')
   const [sectionIds, setSectionIds] = useState<string[]>([])
-  const [workloadType, setWorkloadType] = useState('')
+  const [workloadType, setWorkloadType] = useState('all')
   const [providerChoice, setProviderChoice] = useState<string>()
   const [deepSeekKey, setDeepSeekKey] = useState('')
   const [runId, setRunId] = useState<string>()
@@ -78,6 +78,7 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
   const termUrl = `/academic-terms/${termId}`
   const runsUrl = `${termUrl}/generation-runs`
   const selected = scope === 'sections' ? sectionIds : null
+  const allTypes = workloadType === 'all'
   const canPublish = useCan(Abilities.SCHEDULE_VERSIONS_PUBLISH)
   const canViewCalendar = useCan(Abilities.WORKLOAD_SCHEDULES_INDEX)
   const sections = useQuery(collegeSectionOptionsQueryOptions(termId))
@@ -109,9 +110,9 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
     refetchInterval: (query) => !query.state.data || active(query.state.data) ? 1500 : false,
   })
   const preflight = useQuery({
-    queryKey: ['generation-preflight', termId, selected],
+    queryKey: ['generation-preflight', termId, selected, allTypes],
     queryFn: async () => (await api.get<{ issues: string[]; offerings: number; faculty: number; rooms: number; providers: GenerationProvider[] }>(
-      `${termUrl}/generation-preflight`, { params: { section_ids: selected } },
+      `${termUrl}/generation-preflight`, { params: { section_ids: selected, all_types: allTypes ? 1 : undefined } },
     )).data,
     enabled: !readOnly && (selected === null || (selected.length > 0 && selected.length <= 100)),
   })
@@ -126,7 +127,7 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
       try {
         return (await api.post<{ id: string }>(runsUrl, {
           request_key: key,
-          workload_type_id: workloadType,
+          workload_type_id: allTypes ? null : workloadType,
           section_ids: selected,
           provider: provider?.id,
           ...(provider?.id === 'deepseek' ? { api_key: deepSeekKey.trim() } : {}),
@@ -203,13 +204,20 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
             </QueryContent>
           )}
           <QueryContent query={types} loadingLabel="Loading workload types">
-            {(items) => items.length ? (
-              <SelectField name="workload_type" label="Teaching workload type" placeholder="Select workload type"
+            {(items) => (
+              <SelectField name="workload_type" label="Workload types"
                 value={workloadType} disabled={start.isPending}
-                options={items.map((type) => ({ value: type.id, label: type.type }))}
+                options={[{ value: 'all', label: 'All workload types' }, ...items.map((type) => ({ value: type.id, label: type.type }))]}
                 onChange={(event) => { setWorkloadType(event.target.value); setRequestKey(undefined) }} />
-            ) : <FormAlert message="Create a workload type in Workload Settings first." />}
+            )}
           </QueryContent>
+          {allTypes && (
+            <p className="text-sm text-muted-foreground">
+              {scope === 'term'
+                ? 'Uses each offering’s lecture and lab hours and places existing research blocks and unlocked consultation, extension, and other workload.'
+                : 'Uses each selected offering’s lecture and lab hours. Research and other workload stay fixed when generating selected sections.'}
+            </p>
+          )}
           {selectable && (
             <QueryContent query={preflight} loadingLabel="Checking workload inputs">
               {(input) => (

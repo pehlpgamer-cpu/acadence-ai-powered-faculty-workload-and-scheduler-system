@@ -40,7 +40,7 @@ final class ScheduleGenerationController
 
     public function preflight(CheckScheduleGenerationRequest $request, AcademicTerm $academicTerm, ScheduleGeneration $generation): JsonResponse
     {
-        $input = $generation->inputs($academicTerm->id, $request->validated('section_ids'));
+        $input = $generation->inputs($academicTerm->id, $request->validated('section_ids'), $request->boolean('all_types'));
 
         return response()->json([
             'issues' => $generation->inputIssues($input),
@@ -60,7 +60,7 @@ final class ScheduleGenerationController
     {
         $selected = $request->validated('provider');
         $provider = $selected === null ? GenerationProvider::OpenAi : GenerationProvider::from($selected);
-        $settings = [...$request->safe()->except(['request_key', 'api_key']), 'provider' => $provider->value];
+        $settings = [...$request->safe()->except(['request_key', 'api_key', 'all_types']), 'provider' => $provider->value];
 
         $id = DB::transaction(function () use ($request, $academicTerm, $provider, $selected, $settings): string {
             $actor = $request->user()->id;

@@ -15,13 +15,15 @@ type Metric =
   | 'required_minutes'
   | 'proposed_teaching'
   | 'proposed_research'
+  | 'proposed_workload'
   | 'unresolved'
 type RunEvent = {
   stage:
     | 'queued'
     | 'preparing'
     | 'inputs_checked'
-    | 'requesting'
+    | 'planning'
+  | 'requesting'
     | 'validating'
     | 'rejected'
     | 'completed'
@@ -38,6 +40,7 @@ type Statistics = {
   placed_minutes: number
   generated_teaching: number
   retained_entries: number
+  placed_workload?: number
   placed_research: number
   retained_research: number
   faculty_over_limit: number
@@ -55,6 +58,7 @@ const stages: Record<RunEvent['stage'], string> = {
   queued: 'Waiting for queue worker',
   preparing: 'Checking inputs',
   inputs_checked: 'Input checks',
+  planning: 'Planning workload placements',
   requesting: 'Waiting for provider',
   validating: 'Validating workload',
   rejected: 'Attempt rejected',
@@ -71,6 +75,7 @@ const metricLabels: Record<Metric, string> = {
   required_minutes: 'Required weekly contact time',
   proposed_teaching: 'Proposed teaching entries',
   proposed_research: 'Proposed research blocks',
+  proposed_workload: 'Other workload placements',
   unresolved: 'Provider-reported issues',
 }
 
@@ -187,12 +192,14 @@ export function GenerationRunDetails({
               ],
               ['Teaching entries generated', stats.generated_teaching],
               ['Existing workload entries kept', stats.retained_entries],
+              ...(stats.placed_workload ? [['Other workload entries placed', stats.placed_workload] as [string, number]] : []),
               ['Research blocks placed', stats.placed_research],
               ['Research blocks kept', stats.retained_research],
               ['Faculty above workload limits', stats.faculty_over_limit],
             ]}
           />
           {stats.generated_teaching +
+            (stats.placed_workload ?? 0) +
             stats.retained_entries +
             stats.placed_research +
             stats.retained_research >
@@ -206,7 +213,7 @@ export function GenerationRunDetails({
                   data={[
                     {
                       group: 'Workload entries',
-                      Generated: stats.generated_teaching,
+                      Generated: stats.generated_teaching + (stats.placed_workload ?? 0),
                       Kept: stats.retained_entries,
                     },
                     {

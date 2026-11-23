@@ -2,21 +2,25 @@
 
 declare(strict_types=1);
 
+use App\Exceptions\GenerationFailed;
 use App\Jobs\GenerateSchedule;
 use App\Models\Course;
 use App\Models\CourseOffering;
 use App\Models\FacultyDesignation;
+use App\Models\Room;
+use App\Models\RoomType;
 use App\Models\User;
 use App\Models\WorkloadSchedule;
 use App\Models\WorkloadType;
 use App\Services\Scheduling\ScheduleProvider;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 
-test('queued generation retries invalid candidates and preserves locked entries and overload warnings', function (string $mode, bool $succeeds): void {
+test('queued generation retries invalid candidates and preserves locked entries and overload warnings', function (string $mode, bool $succeeds, bool $repair = false): void {
     $this->seed(RolePermissionSeeder::class);
     Queue::fake();
     $registrar = User::factory()->create()->assignRole('registrar');
@@ -86,6 +90,10 @@ test('queued generation retries invalid candidates and preserves locked entries 
     ];
     $conflicting = [...$entry, 'time_start' => '08:30', 'time_end' => '09:30'];
     if (! $succeeds) {
+        DB::table('scheduling_windows')->insert([
+            'academic_term_id' => $offering->academic_term_id, 'kind' => 'operating',
+            'day' => 'mon', 'time_start' => '08:00:00', 'time_end' => '09:00:00',
+        ]);
         $original = WorkloadSchedule::factory()->create([
             'academic_term_id' => $offering->academic_term_id,
             'course_id' => $offering->course_id, 'course_offering_id' => $offering->id,
@@ -126,7 +134,7 @@ test('queued generation retries invalid candidates and preserves locked entries 
                 return ['teaching' => [$conflicting], 'research' => [], 'unresolved' => []];
             });
         $provider->shouldReceive('propose')->once()->with(Mockery::on(fn (array $input) => $input['previous_errors'] !== []))
-            ->andReturn(['teaching' => [$succeeds ? $entry : $conflicting], 'research' => [], 'unresolved' => []]);
+            ->andReturn(['teaching' => [$succeeds && ! $repair ? $entry : $conflicting], 'research' => [], 'unresolved' => []]);
         app()->instance(ScheduleProvider::class, $provider);
     }
     $job = Queue::pushed(GenerateSchedule::class)->first();
@@ -161,14 +169,15 @@ test('queued generation retries invalid candidates and preserves locked entries 
         ->assertDontSee('test-deepseek-key');
     if ($succeeds) {
         $response->assertJsonPath('status', 'completed')
-            ->assertJsonPath('activity.8.stage', 'completed')
+            ->assertJsonPath($repair ? 'activity.10.stage' : 'activity.8.stage', 'completed')
             ->assertJsonPath('result.statistics.placed_minutes', 120)
             ->assertJsonPath('result.statistics.retained_entries', 1)
             ->assertJsonPath('result.statistics.faculty_over_limit', 1)
             ->assertJsonPath('result.warnings.0.teaching_assessment.excess', '1.00');
     } else {
         $response->assertJsonPath('status', 'failed')
-            ->assertJsonPath('activity.9.stage', 'failed')
+            ->assertJsonPath('activity.9.stage', 'planning')
+            ->assertJsonPath('activity.10.stage', 'failed')
             ->assertJsonPath('result', null);
         $this->assertNotSoftDeleted($original);
     }
@@ -179,7 +188,8 @@ test('queued generation retries invalid candidates and preserves locked entries 
     'OpenAI' => ['openai', true],
     'Ollama' => ['ollama', true],
     'DeepSeek' => ['deepseek', true],
-    'both attempts conflict' => ['openai', false],
+    'both attempts conflict with no feasible placement' => ['openai', false],
+    'backend repair after two conflicting proposals' => ['openai', true, true],
 ]);
 
 test('an unclaimed generation run expires and reports that the queue stopped responding', function (): void {
@@ -270,3 +280,71 @@ test('preflight identifies an offering with too many locked minutes before calli
         ->assertJsonPath('activity.2.stage', 'inputs_checked')->assertJsonCount(4, 'activity');
     $this->assertNotSoftDeleted($locked);
 });
+
+test('all-types generation saves a conflict-free mixed workload even without usable AI preferences', function (bool $providerFails): void {
+    $this->seed(RolePermissionSeeder::class);
+    Queue::fake();
+    Sanctum::actingAs(User::factory()->create()->assignRole('registrar'));
+    $faculty = User::factory()->create()->assignRole('professor');
+    $lecture = WorkloadType::factory()->create(['type' => 'lecture']);
+    $lab = WorkloadType::factory()->create(['type' => 'laboratory']);
+    $consultation = WorkloadType::factory()->create(['type' => 'consultation']);
+    $extension = WorkloadType::factory()->create(['type' => 'extension']);
+    $labRoom = Room::factory()->create(['room_type_id' => RoomType::factory()->create(['type' => 'laboratory'])->id, 'capacity' => 80]);
+    $course = Course::factory()->create(['lecture_minutes' => 60, 'laboratory_minutes' => 90]);
+    $offering = CourseOffering::factory()->create(['course_id' => $course->id, 'required_room_type_id' => null]);
+    $term = $offering->academic_term_id;
+    DB::table('scheduling_windows')->insert([
+        'academic_term_id' => $term, 'kind' => 'operating', 'day' => 'tue',
+        'time_start' => '07:30:00', 'time_end' => '12:30:00',
+    ]);
+
+    $base = ['academic_term_id' => $term, 'faculty_id' => $faculty->id, 'is_on_site' => false, 'room_id' => null];
+    $locked = WorkloadSchedule::factory()->create($base + [
+        'is_locked' => true, 'day' => 'tue', 'time_start' => '07:30:00', 'time_end' => '08:00:00',
+        'course_id' => $course->id, 'course_offering_id' => $offering->id, 'workload_type_id' => $lecture->id,
+    ]);
+    $movable = collect([$consultation, $extension])->map(fn ($type) => WorkloadSchedule::factory()->create($base + [
+        'is_locked' => false, 'day' => 'mon', 'time_start' => '07:30:00', 'time_end' => '08:00:00',
+        'course_id' => null, 'course_offering_id' => null, 'workload_type_id' => $type->id,
+    ]));
+    $activity = DB::table('research_activities')->insertGetId([
+        'academic_term_id' => $term, 'faculty_id' => $faculty->id,
+        'title' => 'Existing research', 'credited_workload' => 2, 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    $block = DB::table('research_blocks')->insertGetId([
+        'research_activity_id' => $activity, 'day' => 'mon', 'time_start' => '08:00:00', 'time_end' => '08:30:00',
+    ]);
+
+    $provider = Mockery::mock(ScheduleProvider::class);
+    $proposal = $provider->shouldReceive('propose')->once();
+    if ($providerFails) {
+        $proposal->andThrow(new GenerationFailed('Provider test returned blank JSON.'));
+    } else {
+        $proposal->andReturn(['teaching' => [[
+            'course_offering_id' => $offering->id, 'faculty_id' => $faculty->id, 'room_id' => null,
+            'day' => 'mon', 'time_start' => '07:30', 'time_end' => '12:00',
+        ]], 'research' => [], 'unresolved' => []]);
+    }
+    app()->instance(ScheduleProvider::class, $provider);
+
+    $url = "/api/v1/academic-terms/$term/generation-runs";
+    $run = $this->postJson($url, ['request_key' => (string) Str::uuid(), 'workload_type_id' => null])->assertAccepted()->json('id');
+    app()->call([Queue::pushed(GenerateSchedule::class)->first(), 'handle']);
+    $this->getJson("$url/$run")->assertOk()->assertJsonPath('status', 'completed')
+        ->assertJsonPath('result.statistics.placed_minutes', 150)
+        ->assertJsonPath('result.statistics.placed_workload', 2)
+        ->assertJsonPath('result.statistics.placed_research', 1);
+
+    expect(WorkloadSchedule::query()->where('course_offering_id', $offering->id)->where('workload_type_id', $lecture->id)
+        ->get()->sum('duration_minutes'))->toBe(60)
+        ->and(WorkloadSchedule::query()->where('course_offering_id', $offering->id)->where('workload_type_id', $lab->id)
+            ->where('room_id', $labRoom->id)->get()->sum('duration_minutes'))->toBe(90);
+    expect($locked->refresh()->time_start)->toBe('07:30:00');
+    foreach ($movable as $entry) {
+        expect($entry->refresh()->trashed())->toBeFalse()
+            ->and($entry->day)->toBe('tue')
+            ->and($entry->duration_minutes)->toBe(30);
+    }
+    $this->assertDatabaseHas('research_blocks', ['id' => $block, 'day' => 'tue']);
+})->with(['provider failure' => [true], 'conflicting AI preference' => [false]]);

@@ -8,6 +8,8 @@ use App\Exceptions\GenerationFailed;
 use App\Const\RoleRecords;
 use App\Models\CourseOffering;
 use App\Models\Room;
+use App\Models\RoomType;
+use App\Models\WorkloadType;
 use App\Models\User;
 use App\Models\WorkloadSchedule;
 use App\Services\WorkloadPolicies;
@@ -73,7 +75,7 @@ final class ScheduleGeneration
         return $candidate;
     }
 
-    public function inputs(string $termId, ?array $sectionIds = null): array
+    public function inputs(string $termId, ?array $sectionIds = null, bool $allTypes = false): array
     {
         $offerings = CourseOffering::query()->where('academic_term_id', $termId)
             ->when($sectionIds !== null, fn ($query) => $query->whereIn('college_section_id', $sectionIds))
@@ -88,11 +90,26 @@ final class ScheduleGeneration
         ]);
         $sectionByOffering = CourseOffering::query()->where('academic_term_id', $termId)->pluck('college_section_id', 'id');
         $offeringIds = array_fill_keys($offerings->modelKeys(), true);
-        $fixedSchedules = $schedules->filter(fn ($entry) => $entry->is_locked || ! isset($offeringIds[$entry->course_offering_id]));
+        $movable = $allTypes && $sectionIds === null
+            ? $schedules->filter(fn ($entry) => ! $entry->is_locked && $entry->course_offering_id === null
+                && substr($entry->time_start, 5) === ':00' && substr($entry->time_end, 5) === ':00')
+            : collect();
+        $movableIds = array_fill_keys($movable->pluck('id')->all(), true);
+        $fixedSchedules = $schedules->filter(fn ($entry) => $entry->is_locked || ! isset($offeringIds[$entry->course_offering_id]))
+            ->reject(fn ($entry) => isset($movableIds[$entry->id]));
+        $types = $allTypes ? WorkloadType::query()->orderBy('id')->pluck('id', 'type')
+            ->mapWithKeys(fn (string $id, string $name) => [strtolower(trim($name)) => $id]) : collect();
         $policies = WorkloadPolicies::limitsForDesignations($termId, $assignments->values()->all());
 
         return [
             'term_id' => $termId,
+            ...($allTypes ? [
+                'all_types' => true,
+                'teaching_types' => $types->only(['lecture', 'laboratory'])->all(),
+                'laboratory_room_types' => RoomType::query()->whereRaw('LOWER(TRIM(type)) = ?', ['laboratory'])
+                    ->orderBy('id')->pluck('id')->all(),
+                'movable_workload' => $movable->map(fn ($entry) => [...$entry->toArray(), 'duration_minutes' => $entry->duration_minutes])->values()->all(),
+            ] : []),
             'move_research_blocks' => $sectionIds === null,
             'draft_fingerprint' => hash('sha256', $schedules->toJson(JSON_THROW_ON_ERROR)),
             'offerings' => $offerings->map(fn ($entry) => [
@@ -100,6 +117,8 @@ final class ScheduleGeneration
                 'course_code' => $entry->course?->course_code,
                 'section_label' => $entry->collegeSection?->label,
                 'student_count' => $entry->collegeSection?->student_quantity, 'required_minutes' => $entry->required_minutes,
+                'lecture_minutes' => (int) $entry->course?->lecture_minutes,
+                'laboratory_minutes' => (int) $entry->course?->laboratory_minutes,
                 'required_room_type_id' => $entry->required_room_type_id, 'course_units' => $entry->course?->units,
             ])->all(),
             'faculty' => $faculty->map(fn (int $id) => [
@@ -130,8 +149,9 @@ final class ScheduleGeneration
     public function inputIssues(array $input): array
     {
         $issues = [];
-        if ($input['offerings'] === [] && (! $input['move_research_blocks'] || $input['research_blocks'] === [])) {
-            $issues[] = 'Add a course offering or scheduled research block in this scope.';
+        if ($input['offerings'] === [] && empty($input['movable_workload'])
+            && (! $input['move_research_blocks'] || $input['research_blocks'] === [])) {
+            $issues[] = 'Add an offering, scheduled research block, or movable workload entry in this scope.';
         }
         $faculty = array_column($input['faculty'], 'id');
         $facultyEligibility = collect($input['faculty_eligibility'])->groupBy('course_id');

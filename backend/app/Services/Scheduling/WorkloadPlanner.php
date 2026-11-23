@@ -1,0 +1,341 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Scheduling;
+
+use App\Exceptions\GenerationFailed;
+
+final class WorkloadPlanner
+{
+    private const array DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+    public function plan(array $input, array $hints = [], ?string $singleType = null): array
+    {
+        $reserved = [];
+        foreach ($input['fixed_entries'] as $entry) {
+            self::reserve($reserved, $entry['day'], self::resources($entry['faculty_id'], $entry['room_id'], $entry['section_id']),
+                self::minute($entry['time_start']), self::minute($entry['time_end'], roundUp: true));
+        }
+
+        $activityFaculty = array_column($input['research_activities'], 'faculty_id', 'id');
+        $researchHints = array_column($hints['research'] ?? [], null, 'research_block_id');
+        $flexible = [];
+        foreach ($input['research_blocks'] as $block) {
+            $faculty = $activityFaculty[$block->research_activity_id];
+            if (! $input['move_research_blocks']) {
+                self::reserve($reserved, $block->day, self::resources($faculty, null, null),
+                    self::minute($block->time_start), self::minute($block->time_end, roundUp: true));
+
+                continue;
+            }
+            $flexible[] = self::fixedResourceTask('research', (array) $block, $faculty, $researchHints[$block->id] ?? (array) $block);
+        }
+        foreach (($input['movable_workload'] ?? []) as $entry) {
+            $flexible[] = self::fixedResourceTask('workload', $entry, $entry['faculty_id'], $entry);
+        }
+
+        $windows = ['operating' => [], 'available' => [], 'unavailable' => []];
+        foreach ($input['windows'] as $window) {
+            $interval = [self::minute($window->time_start, roundUp: $window->kind !== 'unavailable'),
+                self::minute($window->time_end, roundUp: $window->kind === 'unavailable')];
+            if ($window->kind === 'operating') {
+                $windows['operating'][$window->day][] = $interval;
+            } else {
+                $resource = $window->faculty_id !== null ? 'faculty:'.$window->faculty_id : 'room:'.$window->room_id;
+                $windows[$window->kind][$resource][$window->day][] = $interval;
+            }
+        }
+
+        // Try different block sizes and placement priorities before giving up on a dense term.
+        foreach ([[120, 180, true], [90, 120, false], [60, 90, false]] as [$lectureSize, $labSize, $preferHints]) {
+            $occupied = $reserved;
+            $tasks = [...$flexible, ...$this->teachingTasks($input, $hints['teaching'] ?? [], $lectureSize, $labSize, $singleType)];
+            usort($tasks, fn ($a, $b) => [count($a['faculty']) * count($a['rooms']), -$a['duration']]
+                <=> [count($b['faculty']) * count($b['rooms']), -$b['duration']]);
+
+            $placements = [];
+            foreach ($tasks as $task) {
+                $placement = $this->placements($task, $windows, $occupied, $preferHints)[0] ?? null;
+                if ($placement === null) {
+                    $failed = $task['label'];
+
+                    continue 2;
+                }
+
+                [$day, $start, , , $resources] = $placement;
+                self::reserve($occupied, $day, $resources, $start, $start + $task['duration']);
+                $placements[] = $placement;
+            }
+
+            return self::candidate($tasks, $placements);
+        }
+
+        // Revisit earlier decisions in hard cases, within a bounded search budget.
+        $budget = 240;
+        if (count($tasks) <= 120 && ($placements = $this->search($tasks, 0, $windows, $reserved, $budget)) !== null) {
+            return self::candidate($tasks, $placements);
+        }
+
+
+        throw new GenerationFailed("No conflict-free placement was found for {$failed}. Review its availability, eligible rooms, and locked entries.");
+    }
+
+    private static function candidate(array $tasks, array $placements): array
+    {
+        $candidate = ['teaching' => [], 'research' => [], 'workload' => [], 'unresolved' => []];
+        foreach ($placements as $index => [$day, $start, $faculty, $room]) {
+            $task = $tasks[$index];
+            $times = ['day' => $day, 'time_start' => self::clock($start), 'time_end' => self::clock($start + $task['duration'])];
+            $candidate[$task['kind']][] = $times + match ($task['kind']) {
+                'teaching' => ['course_offering_id' => $task['id'], 'faculty_id' => $faculty,
+                    'room_id' => $room, 'workload_type_id' => $task['type_id']],
+                'research' => ['research_block_id' => $task['id']],
+                'workload' => ['entry_id' => $task['id']],
+            };
+        }
+
+        return $candidate;
+    }
+
+    private function search(array $tasks, int $index, array $windows, array $occupied, int &$budget): ?array
+    {
+        if ($index === count($tasks)) {
+            return [];
+        }
+        if (--$budget < 0) {
+            return null;
+        }
+
+        $task = $tasks[$index];
+        foreach ($this->placements($task, $windows, $occupied, false, limit: 4) as $placement) {
+            [$day, $start, , , $resources] = $placement;
+            $next = $occupied;
+            self::reserve($next, $day, $resources, $start, $start + $task['duration']);
+            $rest = $this->search($tasks, $index + 1, $windows, $next, $budget);
+            if ($rest !== null) {
+                return [$placement, ...$rest];
+            }
+            if ($budget <= 0) {
+                break;
+            }
+        }
+
+        return null;
+    }
+
+
+    private function teachingTasks(array $input, array $hints, int $lectureSize, int $labSize, ?string $singleType): array
+    {
+        $types = $singleType === null ? $input['teaching_types'] : ['selected type' => $singleType];
+        $locked = collect($input['fixed_entries'])->where('is_locked', true)->groupBy('course_offering_id');
+        $facultyRules = collect($input['faculty_eligibility'])->groupBy('course_id');
+        $roomRules = collect($input['room_eligibility'])->groupBy('course_id');
+        $preferences = collect($hints)->groupBy('course_offering_id');
+        $facultyIds = array_column($input['faculty'], 'id');
+        $tasks = [];
+        foreach ($input['offerings'] as $offering) {
+            $id = $offering['id'];
+            $label = implode(' / ', array_filter([$offering['course_code'], $offering['section_label']])) ?: $id;
+            $required = $singleType === null
+                ? ['lecture' => $offering['lecture_minutes'], 'laboratory' => $offering['laboratory_minutes']]
+                : ['selected type' => $offering['required_minutes']];
+            $untypedMinutes = 0;
+            foreach ($locked->get($id, []) as $entry) {
+                $type = array_search($entry['workload_type_id'], $types, strict: true);
+                if ($type === false) {
+                    $untypedMinutes += $entry['duration_minutes'];
+                } else {
+                    $required[$type] -= $entry['duration_minutes'];
+                }
+            }
+            $eligibleFaculty = $facultyRules->get($offering['course_id']);
+            $faculty = $eligibleFaculty === null ? $facultyIds : array_values(array_intersect(
+                $facultyIds, $eligibleFaculty->whereNull('deleted_at')->pluck('faculty_id')->all(),
+            ));
+            $eligibleRooms = $roomRules->get($offering['course_id'])?->whereNull('deleted_at')->pluck('room_id')->all();
+            foreach ($required as $type => $minutes) {
+                if ($minutes < 0) {
+                    throw new GenerationFailed("{$label} has more locked {$type} minutes than required. Edit or unlock those entries.", retryable: false);
+                }
+                $covered = min($untypedMinutes, $minutes);
+                $untypedMinutes -= $covered;
+                $minutes -= $covered;
+                if ($minutes === 0) {
+                    continue;
+                }
+                if (! isset($types[$type])) {
+                    throw new GenerationFailed("Add the {$type} workload type in Workload Settings before generating {$label}.", retryable: false);
+                }
+                $roomType = $offering['required_room_type_id'];
+                $roomTypes = $roomType !== null ? [$roomType] : ($type === 'laboratory' ? $input['laboratory_room_types'] : null);
+                $rooms = [];
+                foreach ($input['rooms'] as $room) {
+                    if (($eligibleRooms === null || in_array($room['id'], $eligibleRooms, true))
+                        && ($roomTypes === null || in_array($room['room_type_id'], $roomTypes, true))
+                        && ($room['capacity'] === null || $room['capacity'] >= $offering['student_count'])) {
+                        $rooms[] = $room['id'];
+                    }
+                }
+                if ($roomTypes === null) {
+                    $rooms[] = null;
+                }
+                if ($faculty === [] || $rooms === []) {
+                    throw new GenerationFailed("{$label} has no eligible faculty or room for its {$type} workload.", retryable: false);
+                }
+
+                $count = (int) ceil($minutes / ($type === 'laboratory' ? $labSize : $lectureSize));
+                $offeringHints = $preferences->get($id, collect())->values();
+                for ($block = 0; $block < $count; $block++) {
+                    $duration = (int) ceil($minutes / ($count - $block));
+                    $minutes -= $duration;
+                    $tasks[] = ['kind' => 'teaching', 'id' => $id, 'label' => "$label ($type, {$duration} min)",
+                        'type_id' => $types[$type], 'duration' => $duration, 'faculty' => $faculty, 'rooms' => $rooms,
+                        'section' => $offering['section_id'], 'hint' => $offeringHints->get($block, [])];
+                }
+            }
+        }
+
+        return $tasks;
+    }
+
+    private static function fixedResourceTask(string $kind, array $entry, int $faculty, array $hint): array
+    {
+        $duration = self::minute($entry['time_end']) - self::minute($entry['time_start']);
+
+        return ['kind' => $kind, 'id' => $entry['id'], 'label' => "{$kind} block {$entry['id']} ({$duration} min)",
+            'duration' => $duration, 'faculty' => [$faculty], 'rooms' => [$entry['room_id'] ?? null],
+            'section' => null, 'hint' => $hint];
+    }
+
+    private function placements(array $task, array $windows, array $occupied, bool $preferHints, int $limit = 1): array
+    {
+        $hint = $task['hint'];
+        $best = [];
+        if ($task['duration'] <= 0) {
+            return [];
+        }
+
+        foreach ($task['faculty'] as $faculty) {
+            foreach ($task['rooms'] as $room) {
+                $resources = self::resources($faculty, $room, $task['section']);
+                foreach (self::DAYS as $dayIndex => $day) {
+                    $gaps = $windows['operating'] === [] ? [[0, 1439]] : ($windows['operating'][$day] ?? []);
+                    foreach ($resources as $resource) {
+                        if (isset($windows['available'][$resource])) {
+                            $allowed = $windows['available'][$resource][$day] ?? [];
+                            $gaps = self::intersect($gaps, $allowed);
+                        }
+                        $gaps = self::subtract($gaps, [
+                            ...($windows['unavailable'][$resource][$day] ?? []),
+                            ...($occupied[$resource][$day] ?? []),
+                        ]);
+                    }
+
+                    foreach ($gaps as [$from, $to]) {
+                        $lastStart = $to - $task['duration'];
+                        if ($lastStart < $from) {
+                            continue;
+                        }
+                        $start = min(max(450, $from), $lastStart);
+                        $sameDay = ($hint['day'] ?? null) === $day;
+                        if ($sameDay && ($preferHints || $task['kind'] !== 'teaching')) {
+                            $wanted = self::minute($hint['time_start']);
+                            if ($wanted >= $from && $wanted <= $lastStart) {
+                                $start = $wanted;
+                            }
+                        }
+
+                        $starts = $limit === 1 ? [$start] : array_unique([$start, $lastStart, $from]);
+                        foreach ($starts as $option) {
+                            $afterHours = $option < 450 || $option + $task['duration'] > 1080;
+                            $score = ($afterHours && $windows['operating'] === [] ? 250 : 0)
+                                + ($dayIndex > 4 ? 160 : 0) + $dayIndex * 4 + intdiv($option, 15)
+                                + ($room === null && $task['kind'] === 'teaching' ? 100 : 0)
+                                + count($occupied['faculty:'.$faculty][$day] ?? []) * 6;
+                            if ($preferHints || $task['kind'] !== 'teaching') {
+                                $score -= ($sameDay && $option === self::minute($hint['time_start']) ? 200 : 0)
+                                    + ((int) ($hint['faculty_id'] ?? -1) === $faculty ? 18 : 0)
+                                    + ($room !== null && ($hint['room_id'] ?? null) === $room ? 12 : 0);
+                            }
+
+                            if (count($best) >= $limit && $score >= end($best)[0]) {
+                                continue;
+                            }
+                            $best[] = [$score, [$day, $option, $faculty, $room, $resources]];
+                            usort($best, fn ($a, $b) => $a[0] <=> $b[0]);
+                            if (count($best) > $limit) {
+                                array_pop($best);
+                            }
+                        }
+
+                    }
+                }
+            }
+        }
+
+        return array_column($best, 1);
+    }
+
+    private static function intersect(array $left, array $right): array
+    {
+        $result = [];
+        foreach ($left as [$start, $end]) {
+            foreach ($right as [$allowedStart, $allowedEnd]) {
+                $from = max($start, $allowedStart);
+                $to = min($end, $allowedEnd);
+                if ($from < $to) {
+                    $result[] = [$from, $to];
+                }
+            }
+        }
+
+        return $result;
+    }
+
+    private static function subtract(array $gaps, array $blocked): array
+    {
+        foreach ($blocked as [$start, $end]) {
+            $next = [];
+            foreach ($gaps as [$from, $to]) {
+                if ($end <= $from || $start >= $to) {
+                    $next[] = [$from, $to];
+
+                    continue;
+                }
+                if ($from < $start) {
+                    $next[] = [$from, $start];
+                }
+                if ($end < $to) {
+                    $next[] = [$end, $to];
+                }
+            }
+            $gaps = $next;
+        }
+
+        return $gaps;
+    }
+
+    private static function resources(int $faculty, ?string $room, ?string $section): array
+    {
+        return array_filter(['faculty:'.$faculty, $room === null ? null : 'room:'.$room, $section === null ? null : 'section:'.$section]);
+    }
+
+    private static function reserve(array &$occupied, string $day, array $resources, int $start, int $end): void
+    {
+        foreach ($resources as $resource) {
+            $occupied[$resource][$day][] = [$start, $end];
+        }
+    }
+
+    private static function minute(string $time, bool $roundUp = false): int
+    {
+        return (int) substr($time, 0, 2) * 60 + (int) substr($time, 3, 2)
+            + ($roundUp && (int) substr($time, 6, 2) > 0 ? 1 : 0);
+    }
+
+    private static function clock(int $minute): string
+    {
+        return sprintf('%02d:%02d', intdiv($minute, 60), $minute % 60);
+    }
+}

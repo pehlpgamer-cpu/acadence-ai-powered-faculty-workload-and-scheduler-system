@@ -25,10 +25,11 @@ final class PersistGeneratedSchedule
             if ($term->isArchived() || $current?->id !== $run->schedule_version_id || $current->status !== 'draft') {
                 throw new GenerationFailed('The draft changed while generation was running. Start a new run.', retryable: false);
             }
-            if (self::fingerprint($this->generation->inputs($term->id, $settings['section_ids'] ?? null)) !== self::fingerprint($input)) {
+            $allTypes = $input['all_types'] ?? false;
+            if (self::fingerprint($this->generation->inputs($term->id, $settings['section_ids'] ?? null, $allTypes)) !== self::fingerprint($input)) {
                 throw new GenerationFailed('Scheduling inputs changed while generation was running. Start a new run.', retryable: false);
             }
-            if (! WorkloadType::query()->whereKey($settings['workload_type_id'])->exists()) {
+            if (! $allTypes && ! WorkloadType::query()->whereKey($settings['workload_type_id'])->exists()) {
                 throw new GenerationFailed('The selected workload type was removed. Select an active type and start a new run.', retryable: false);
             }
 
@@ -39,6 +40,16 @@ final class PersistGeneratedSchedule
             $blocks = collect($input['research_blocks'])->keyBy('id');
             $researchFaculty = collect($input['research_activities'])->pluck('faculty_id', 'id');
             $sectionScoped = ($settings['section_ids'] ?? null) !== null;
+            $movableIds = array_column($input['movable_workload'] ?? [], 'id');
+            $workload = $candidate['workload'] ?? [];
+            $moves = collect($workload)->keyBy('entry_id');
+            if ($moves->count() !== count($workload) || $moves->count() !== count($movableIds) || $moves->keys()->diff($movableIds)->isNotEmpty()) {
+                throw new GenerationFailed('The candidate must place each movable workload entry exactly once.');
+            }
+            if ($movableIds !== []) {
+                (clone $entries)->whereIn('id', $movableIds)->delete();
+            }
+            $movableEntries = (clone $entries)->onlyTrashed()->whereIn('id', $movableIds)->get();
 
             // Validate the new draft against retained entries and each entry already inserted.
             (clone $entries)->where('is_locked', false)->whereIn('course_offering_id', $offerings->keys())->delete();
@@ -81,7 +92,7 @@ final class PersistGeneratedSchedule
                     ...self::times($row),
                     'academic_term_id' => $term->id,
                     'course_id' => $offering['course_id'],
-                    'workload_type_id' => $settings['workload_type_id'],
+                    'workload_type_id' => $allTypes ? $row['workload_type_id'] : $settings['workload_type_id'],
                     'is_on_site' => $row['room_id'] !== null,
                 ]);
                 $this->validatePlacement($entry, 'Teaching placement for offering '.$offering['id']);
@@ -102,6 +113,18 @@ final class PersistGeneratedSchedule
                 DB::table('research_blocks')->insert([
                     ...$timing, 'id' => $block->id, 'research_activity_id' => $block->research_activity_id,
                 ]);
+            }
+
+            foreach ($movableEntries as $entry) {
+                $move = $moves->get($entry->id);
+                $times = self::times($move);
+                if (strtotime($times['time_end']) - strtotime($times['time_start'])
+                    !== strtotime($entry->time_end) - strtotime($entry->time_start)) {
+                    throw new GenerationFailed('A proposal changed the duration of an existing workload entry.');
+                }
+                $entry->fill($times);
+                $this->validatePlacement($entry, 'Existing workload entry '.$entry->id);
+                $entry->restore();
             }
 
             $minutes = (clone $entries)->whereIn('course_offering_id', $offerings->keys())->get()
@@ -127,6 +150,7 @@ final class PersistGeneratedSchedule
                 'placed_minutes' => $minutes->sum(),
                 'generated_teaching' => count($candidate['teaching']),
                 'retained_entries' => $retainedEntries->count(),
+                'placed_workload' => $movableEntries->count(),
                 'placed_research' => count($candidate['research']),
                 'retained_research' => $sectionScoped ? $blocks->count() : 0,
                 'faculty_over_limit' => $warnings->count(),
