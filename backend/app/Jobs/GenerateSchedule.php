@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Exceptions\GenerationFailed;
+use App\Services\Scheduling\DeepSeekScheduleProvider;
 use App\Services\Scheduling\GenerationProvider;
 use App\Services\Scheduling\OllamaScheduleProvider;
 use App\Services\Scheduling\PersistGeneratedSchedule;
 use App\Services\Scheduling\ScheduleGeneration;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -25,11 +28,22 @@ final class GenerateSchedule implements ShouldQueue
 
     public bool $failOnTimeout = true;
 
-    public function __construct(public string $runId, GenerationProvider $provider = GenerationProvider::OpenAi)
-    {
-        if ($provider === GenerationProvider::Ollama) {
-            $this->timeout = 2 * OllamaScheduleProvider::REQUEST_TIMEOUT + 30;
+    private ?string $encryptedApiKey = null;
+
+    public function __construct(
+        public string $runId,
+        GenerationProvider $provider = GenerationProvider::OpenAi,
+        #[\SensitiveParameter] ?string $apiKey = null,
+    ) {
+        if ($provider === GenerationProvider::DeepSeek && $apiKey !== null) {
+            $this->encryptedApiKey = Crypt::encryptString($apiKey);
         }
+
+        $this->timeout = match ($provider) {
+            GenerationProvider::Ollama => 2 * OllamaScheduleProvider::REQUEST_TIMEOUT + 30,
+            GenerationProvider::DeepSeek => 2 * DeepSeekScheduleProvider::REQUEST_TIMEOUT + 30,
+            GenerationProvider::OpenAi => $this->timeout,
+        };
     }
 
     public function handle(ScheduleGeneration $generation, PersistGeneratedSchedule $persist, OllamaScheduleProvider $ollama): void
@@ -41,9 +55,12 @@ final class GenerateSchedule implements ShouldQueue
 
         $run = $runs->first();
         $settings = json_decode($run->settings, true, flags: JSON_THROW_ON_ERROR);
-        $provider = ($settings['provider'] ?? null) === GenerationProvider::Ollama->value ? $ollama : null;
-
         try {
+            $provider = match ($settings['provider'] ?? null) {
+                GenerationProvider::Ollama->value => $ollama,
+                GenerationProvider::DeepSeek->value => new DeepSeekScheduleProvider($this->deepSeekKey()),
+                default => null,
+            };
             $input = $generation->inputs($run->academic_term_id, $settings['section_ids'] ?? null);
             $issues = $generation->inputIssues($input);
             if ($issues !== []) {
@@ -74,6 +91,19 @@ final class GenerateSchedule implements ShouldQueue
     public function failed(?Throwable $exception): void
     {
         $this->recordFailure('Generation stopped unexpectedly. Check the queue worker and retry.');
+    }
+
+    private function deepSeekKey(): string
+    {
+        if ($this->encryptedApiKey === null) {
+            throw new GenerationFailed('Start a new DeepSeek run and enter an API key.');
+        }
+
+        try {
+            return Crypt::decryptString($this->encryptedApiKey);
+        } catch (DecryptException) {
+            throw new GenerationFailed('The DeepSeek API key could not be loaded. Start a new run.');
+        }
     }
 
     private function recordFailure(string $error): void

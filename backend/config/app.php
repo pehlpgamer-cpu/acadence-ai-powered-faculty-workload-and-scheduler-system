@@ -102,7 +102,11 @@ return [
 
     'cipher' => 'AES-256-CBC',
 
-    'key' => env('APP_KEY'),
+    // A running Compose dev container can retain the blank key it inherited at startup.
+    // Read the mounted .env in that case so key:generate works without recreating it.
+    'key' => env('APP_KEY') ?: (env('APP_ENV') === 'local'
+        ? (Dotenv\Dotenv::createArrayBacked(base_path())->safeLoad()['APP_KEY'] ?? null)
+        : null),
 
     'previous_keys' => [
         ...array_filter(

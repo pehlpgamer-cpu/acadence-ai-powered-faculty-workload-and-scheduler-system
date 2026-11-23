@@ -56,9 +56,28 @@ test('queued generation retries invalid candidates and preserves locked entries 
         ]);
     }
 
+    if ($mode === 'deepseek') {
+        $settings['provider'] = 'deepseek';
+        $this->postJson($url, $settings)->assertUnprocessable()->assertJsonValidationErrors('api_key');
+        $settings['api_key'] = 'test-deepseek-key';
+        config(['app.key' => null]);
+        $this->getJson("$term/generation-preflight")->assertOk()
+            ->assertJsonFragment(['id' => 'deepseek', 'configured' => false])
+            ->assertSee('Laravel APP_KEY');
+        $this->postJson($url, $settings)->assertUnprocessable()->assertJsonValidationErrors('provider')
+            ->assertSee('Laravel APP_KEY');
+        config([
+            'app.key' => 'base64:'.base64_encode(random_bytes(32)),
+            'services.schedule_generation.deepseek_model' => 'deepseek-flash',
+        ]);
+        $this->getJson("$term/generation-preflight")->assertOk()->assertJsonFragment([
+            'id' => 'deepseek', 'label' => 'AI API (DeepSeek)', 'configured' => true,
+        ])->assertDontSee('test-deepseek-key');
+    }
+
     $id = $this->postJson($url, $settings)->assertAccepted()->json('id');
     $this->postJson($url, $settings)->assertAccepted()->assertJsonPath('id', $id);
-    $this->getJson("$url/$id")->assertOk()->assertJsonPath('status', 'queued')->assertJsonPath('settings.provider', $mode);
+    $this->getJson("$url/$id")->assertOk()->assertJsonPath('status', 'queued')->assertJsonPath('settings.provider', $mode)->assertJsonMissingPath('settings.api_key');
     Queue::assertPushed(GenerateSchedule::class, 1);
 
     $entry = [
@@ -75,6 +94,18 @@ test('queued generation retries invalid candidates and preserves locked entries 
             ->push(['done' => true, 'message' => ['content' => json_encode([
                 'teaching' => [$entry], 'research' => [], 'unresolved' => [],
             ], JSON_THROW_ON_ERROR)]])]);
+    } elseif ($mode === 'deepseek') {
+        $endpoint = 'https://api.deepseek.com/chat/completions';
+        $completion = fn (array $placement) => ['choices' => [[
+            'finish_reason' => 'stop',
+            'message' => ['content' => json_encode([
+                'teaching' => [$placement], 'research' => [], 'unresolved' => [],
+            ], JSON_THROW_ON_ERROR)],
+        ]]];
+        Http::preventStrayRequests();
+        Http::fake([$endpoint => Http::sequence()
+            ->push($completion([...$entry, 'faculty_id' => 999]))
+            ->push($completion($entry))]);
     } else {
         $provider = Mockery::mock(ScheduleProvider::class);
         $provider->shouldReceive('propose')->once()->with(Mockery::on(fn (array $input) => $input['previous_errors'] === []))
@@ -83,7 +114,10 @@ test('queued generation retries invalid candidates and preserves locked entries 
             ->andReturn(['teaching' => [$entry], 'research' => [], 'unresolved' => []]);
         app()->instance(ScheduleProvider::class, $provider);
     }
-    app()->call([(new GenerateSchedule($id)), 'handle']);
+    $job = Queue::pushed(GenerateSchedule::class)->first();
+    $payload = serialize($job);
+    expect($payload)->not->toContain('test-deepseek-key');
+    app()->call([unserialize($payload), 'handle']);
 
     if ($mode === 'ollama') {
         Http::assertSentCount(2);
@@ -93,9 +127,18 @@ test('queued generation retries invalid candidates and preserves locked entries 
             && $request['format']['required'] === ['teaching', 'research', 'unresolved']);
     }
 
+    if ($mode === 'deepseek') {
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($request) => $request->url() === $endpoint
+            && $request->hasHeader('Authorization', 'Bearer test-deepseek-key')
+            && $request['model'] === 'deepseek-flash'
+            && $request['response_format'] === ['type' => 'json_object']
+            && json_decode($request['messages'][1]['content'], true)['previous_errors'] !== []);
+    }
+
     $this->getJson("$url/$id")->assertOk()->assertJsonPath('status', 'completed')
         ->assertJsonPath('result.warnings.0.teaching_assessment.excess', '1.00');
     $this->assertNotSoftDeleted($locked);
     $this->assertDatabaseCount('workload_schedules', 2);
     $this->assertDatabaseHas('schedule_versions', ['academic_term_id' => $offering->academic_term_id, 'status' => 'draft']);
-})->with(['openai', 'ollama']);
+})->with(['openai', 'ollama', 'deepseek']);

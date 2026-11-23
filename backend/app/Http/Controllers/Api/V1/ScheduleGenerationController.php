@@ -45,6 +45,7 @@ final class ScheduleGenerationController
                 'id' => $provider->value,
                 'label' => $provider->label(),
                 'configured' => $provider->isConfigured(),
+                'unavailable_reason' => $provider->unavailableReason(),
             ], GenerationProvider::cases()),
             'offerings' => count($input['offerings']),
             'faculty' => count($input['faculty']),
@@ -56,7 +57,7 @@ final class ScheduleGenerationController
     {
         $selected = $request->validated('provider');
         $provider = $selected === null ? GenerationProvider::OpenAi : GenerationProvider::from($selected);
-        $settings = [...$request->safe()->except('request_key'), 'provider' => $provider->value];
+        $settings = [...$request->safe()->except(['request_key', 'api_key']), 'provider' => $provider->value];
 
         $id = DB::transaction(function () use ($request, $academicTerm, $provider, $selected, $settings): string {
             $actor = $request->user()->id;
@@ -76,8 +77,8 @@ final class ScheduleGenerationController
             }
 
             // Legacy clients that omit the option retain the existing OpenAI behavior.
-            if ($selected !== null && ! $provider->isConfigured()) {
-                throw ValidationException::withMessages(['provider' => $provider->label().' is not configured.']);
+            if ($selected !== null && ($reason = $provider->unavailableReason()) !== null) {
+                throw ValidationException::withMessages(['provider' => $reason]);
             }
 
             DB::table('schedule_generation_runs')->where('academic_term_id', $term->id)
@@ -89,8 +90,9 @@ final class ScheduleGenerationController
                 throw ValidationException::withMessages(['generation' => 'A generation run is already active for this term.']);
             }
 
-            $version = ScheduleVersions::draft($term, $actor);
             $id = (string) Str::uuid();
+            $job = new GenerateSchedule($id, $provider, $request->validated('api_key'));
+            $version = ScheduleVersions::draft($term, $actor);
             DB::table('schedule_generation_runs')->insert([
                 'id' => $id, 'academic_term_id' => $term->id, 'schedule_version_id' => $version,
                 'requested_by' => $actor, 'request_key' => $request->validated('request_key'), 'status' => 'queued',
@@ -100,9 +102,9 @@ final class ScheduleGenerationController
             AuditLog::record('schedule_generation.requested', 'schedule_generation_run', $id, new: $settings, context: [
                 'schedule_version_id' => $version,
             ], termId: $term->id);
-            DB::afterCommit(function () use ($id, $provider): void {
+            DB::afterCommit(function () use ($id, $job): void {
                 try {
-                    Bus::dispatch(new GenerateSchedule($id, $provider));
+                    Bus::dispatch($job);
                 } catch (Throwable) {
                     DB::table('schedule_generation_runs')->where('id', $id)->where('status', 'queued')
                         ->update(['status' => 'failed', 'error' => 'Generation could not be sent to the queue.', 'updated_at' => now()]);

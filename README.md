@@ -28,9 +28,11 @@ Switching from a local SQLite database leaves `backend/database/database.sqlite`
 
 ## Schedule generation providers
 
-On **Generate Schedule**, choose **AI API (OpenAI)** or **Local LLM (Ollama)**. The API accepts optional `provider: "openai"` or `provider: "ollama"` on `POST /api/v1/academic-terms/{term}/generation-runs`. Existing clients that omit `provider` use OpenAI. The provider is stored with the run and is available in the run detail. Both options create a draft using the same schedule validation and overload warnings.
+On **Generate Workload**, select **AI API (OpenAI)**, **AI API (DeepSeek)**, or **Local LLM (Ollama)**. The generation endpoint accepts `provider` values `openai`, `deepseek`, and `ollama`. Requests that omit the provider default to OpenAI. Every provider uses the same draft validation and workload-limit warnings.
 
 Configure OpenAI with `SCHEDULE_GENERATION_API_KEY` and `SCHEDULE_GENERATION_MODEL` in `backend/.env`. Configure Ollama with `SCHEDULE_GENERATION_OLLAMA_MODEL` and `SCHEDULE_GENERATION_OLLAMA_URL`. An empty model leaves that option unavailable. Use `http://127.0.0.1:11434` when Laravel and Ollama run directly on the same host, or `http://ollama:11434` for the Compose service.
+
+For DeepSeek, select **AI API (DeepSeek)** and enter an API key for each run. Laravel encrypts the key for the queue using the deployment's APP_KEY. Use the same APP_KEY in the API and queue worker. The default model is `deepseek-flash`, configurable with `DEEPSEEK_MODEL` in `backend/.env`.
 
 From `backend`, start the optional service and pull the same model tag you entered in `SCHEDULE_GENERATION_OLLAMA_MODEL`:
 

@@ -1,5 +1,7 @@
 import { confirmAction } from '#/lib/alerts'
 import { useEffect, useState } from 'react'
+import { isAxiosError } from 'axios'
+import { Input } from '#/components/ui/input'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { TermScope } from '#/components/academic-terms/TermScope'
@@ -20,8 +22,9 @@ export const Route = createFileRoute('/_app/generate-schedule')({
   component: GeneratePage,
 })
 
-type ProviderId = 'openai' | 'ollama'
-type GenerationProvider = { id: ProviderId; label: string; configured: boolean }
+type ProviderId = 'openai' | 'ollama' | 'deepseek'
+const providerLabels: Record<ProviderId, string> = { openai: 'AI API (OpenAI)', ollama: 'Local LLM (Ollama)', deepseek: 'AI API (DeepSeek)' }
+type GenerationProvider = { id: ProviderId; label: string; configured: boolean; unavailable_reason?: string | null }
 type Run = { id: string; status: 'queued' | 'running' | 'completed' | 'failed'; error: string | null; schedule_version_id: number; settings?: { provider?: ProviderId } }
 type Version = { id: number; version: number; status: 'draft' | 'published' | 'archived' }
 type TimetableRow = {
@@ -67,6 +70,7 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
   const [sectionIds, setSectionIds] = useState<string[]>([])
   const [workloadType, setWorkloadType] = useState('')
   const [providerChoice, setProviderChoice] = useState<string>()
+  const [deepSeekKey, setDeepSeekKey] = useState('')
   const [runId, setRunId] = useState<string>()
   const [requestKey, setRequestKey] = useState<string>()
   const client = useQueryClient()
@@ -112,12 +116,28 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
   const configuredProviders = providers.filter((option) => option.configured)
   const provider = providers.find((option) => option.id === providerChoice)
     ?? (configuredProviders.length === 1 ? configuredProviders[0] : undefined)
+    ?? (configuredProviders.length === 0 ? providers.find((option) => option.id === 'deepseek') : undefined)
   const start = useMutation({
     meta: { successMessage: 'Workload generation requested' },
-    mutationFn: async (key: string) => (await api.post<{ id: string }>(runsUrl, {
-      request_key: key, workload_type_id: workloadType, section_ids: selected, provider: provider?.id,
-    })).data,
+    mutationFn: async (key: string) => {
+      try {
+        return (await api.post<{ id: string }>(runsUrl, {
+          request_key: key,
+          workload_type_id: workloadType,
+          section_ids: selected,
+          provider: provider?.id,
+          ...(provider?.id === 'deepseek' ? { api_key: deepSeekKey.trim() } : {}),
+        })).data
+      } catch (error) {
+        // Axios errors can retain the serialized request body in the mutation cache.
+        if (provider?.id === 'deepseek' && isAxiosError(error) && error.config) {
+          delete error.config.data
+        }
+        throw error
+      }
+    },
     onSuccess: async ({ id }) => {
+      setDeepSeekKey('')
       setRequestKey(undefined)
       setRunId(id)
       await client.invalidateQueries({ queryKey: ['generation-runs', termId, 'history'] })
@@ -197,16 +217,35 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
                     }))}
                     onChange={(event) => {
                       setProviderChoice(event.target.value)
+                      setDeepSeekKey('')
                       setRequestKey(undefined)
                       start.reset()
                     }}
                     error={fieldErrors(start.error).provider}
                   />
-                  {provider?.id === 'openai' && provider.configured && (
-                    <p className="text-sm text-muted-foreground">Workload inputs will be sent to OpenAI for this run.</p>
+                  {provider?.id === 'deepseek' && provider.configured && (
+                    <div className="grid max-w-md gap-1">
+                      <label htmlFor="deepseek-api-key" className="text-sm font-medium">DeepSeek API key</label>
+                      <Input id="deepseek-api-key" type="password" autoComplete="off" spellCheck={false}
+                        maxLength={512} value={deepSeekKey} disabled={start.isPending || busy}
+                        aria-invalid={!!fieldErrors(start.error).api_key}
+                        aria-describedby="deepseek-api-key-help"
+                        onChange={(event) => {
+                          setDeepSeekKey(event.target.value)
+                          setRequestKey(undefined)
+                          start.reset()
+                        }}
+                      />
+                      <p id="deepseek-api-key-help" className="text-sm text-muted-foreground">
+                        {fieldErrors(start.error).api_key ?? 'The key is used for this generation run only.'}
+                      </p>
+                    </div>
                   )}
-                  {!input.providers.some((option) => option.configured) && (
-                    <FormAlert message="Configure OpenAI or Ollama on the server to generate a workload draft." />
+                  {provider?.configured && provider.id !== 'ollama' && (
+                    <p className="text-sm text-muted-foreground">Workload inputs will be sent to {provider.id === 'deepseek' ? 'DeepSeek' : 'OpenAI'} for this run.</p>
+                  )}
+                  {provider && !provider.configured && (
+                    <FormAlert message={provider.unavailable_reason ?? `${provider.label} is unavailable on this server.`} />
                   )}
                   {input.issues.length > 0 && (
                     <div role="alert" className="rounded-md border border-destructive p-3">
@@ -219,7 +258,7 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
             </QueryContent>
           )}
           {start.error && <FormAlert message={errorMessage(start.error)} />}
-          <Button disabled={!selectable || !provider?.configured || !workloadType || !preflight.isSuccess || !!preflight.data.issues.length || start.isPending || busy}
+          <Button disabled={!selectable || !provider?.configured || (provider.id === 'deepseek' && !deepSeekKey.trim()) || !workloadType || !preflight.isSuccess || !!preflight.data.issues.length || start.isPending || busy}
             onClick={() => {
               const key = requestKey ?? crypto.randomUUID()
               setRequestKey(key)
@@ -241,7 +280,7 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
             {(data) => (
               <>
                 <p role="status">Generation status <Badge variant="secondary" className="capitalize">{data.status}</Badge></p>
-                <p>Provider: {data.settings?.provider === 'ollama' ? 'Local LLM (Ollama)' : 'AI API (OpenAI)'}</p>
+                <p>Provider: {providerLabels[data.settings?.provider ?? 'openai']}</p>
                 {data.error && <FormAlert message={data.error} />}
               </>
             )}
