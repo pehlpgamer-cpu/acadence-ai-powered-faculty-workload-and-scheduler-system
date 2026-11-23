@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 
 /**
  * Runs the real migration set against the configured test connection.
- * phpunit.xml uses SQLite; phpunit.pgsql.xml proves PostgreSQL ordering.
+ * Both PHPUnit configurations use the dedicated PostgreSQL test database.
  */
 function foreignKeyColumns(string $table): array
 {

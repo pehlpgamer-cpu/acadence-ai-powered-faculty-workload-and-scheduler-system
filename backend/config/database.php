@@ -17,7 +17,7 @@ return [
     |
     */
 
-    'default' => env('DB_CONNECTION', 'sqlite'),
+    'default' => env('DB_CONNECTION', 'pgsql'),
 
     /*
     |--------------------------------------------------------------------------
@@ -99,7 +99,7 @@ return [
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
-        // PostgreSQL integration tests (phpunit.pgsql.xml). Separate DB_TEST_* variables
+        // The test suite uses PostgreSQL. Separate DB_TEST_* variables
         // keep this connection away from the development database configured in .env.
         // Defaults target the host machine; compose.dev.yaml overrides them in containers.
         'pgsql_testing' => [

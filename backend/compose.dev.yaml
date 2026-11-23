@@ -36,6 +36,8 @@ services:
       # Load the environment variables from the Laravel application
       - .env
     environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
       # Reach the test database by service name inside the compose network.
       - DB_TEST_HOST=postgres-testing
       - DB_TEST_PORT=5432
@@ -68,6 +70,8 @@ services:
     env_file:
       - .env
     environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
       # Reach the test database by service name inside the compose network.
       - DB_TEST_HOST=postgres-testing
       - DB_TEST_PORT=5432
