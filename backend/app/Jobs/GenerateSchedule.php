@@ -114,12 +114,16 @@ final class GenerateSchedule implements ShouldQueue
                         ? array_merge(...array_values($exception->errors()))
                         : [$exception->getMessage()];
                     $errors = array_map(fn (string $message) => mb_substr($message, 0, 500), array_slice($messages, 0, 10));
+                    $retry = $attempt === 1 && (! ($exception instanceof GenerationFailed) || $exception->retryable);
                     GenerationRunProgress::record($run->id, GenerationRunProgress::event(
                         'rejected',
-                        $attempt === 1 ? 'Attempt rejected. Retrying with the issues below.' : 'Attempt rejected. The draft was left unchanged.',
+                        $retry ? 'Attempt rejected. Retrying with the issues below.' : 'Attempt rejected. The draft was left unchanged.',
                         $attempt,
                         $errors,
                     ));
+                    if (! $retry) {
+                        break;
+                    }
                 }
             }
 

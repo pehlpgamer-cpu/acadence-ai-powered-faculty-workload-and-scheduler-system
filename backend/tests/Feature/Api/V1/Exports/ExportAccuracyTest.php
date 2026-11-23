@@ -225,7 +225,9 @@ test('many sections and clashing or awkward names still get unique, valid sheet 
     foreach ($index->getRowIterator(7) as $row) {
         $cell = $index->getCell('D'.$row->getRowIndex());
         if ($cell->hasHyperlink()) {
-            $links[$index->getCell('A'.$row->getRowIndex())->getValue().' '.$index->getCell('B'.$row->getRowIndex())->getValue()] = $cell->getHyperlink()->getUrl();
+            // PhpSpreadsheet cell handles are only valid until the next cell lookup.
+            $target = $cell->getHyperlink()->getUrl();
+            $links[$index->getCell('A'.$row->getRowIndex())->getValue().' '.$index->getCell('B'.$row->getRowIndex())->getValue()] = $target;
         }
     }
     expect($links['Section BSIT 1-A1'])->toBe("sheet://'BSIT 1-A1 (2)'!A1")

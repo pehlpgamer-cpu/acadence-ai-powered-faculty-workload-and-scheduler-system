@@ -23,13 +23,13 @@ final class PersistGeneratedSchedule
             $term = AcademicTerm::query()->lockForUpdate()->findOrFail($run->academic_term_id);
             $current = ScheduleVersions::current($term->id);
             if ($term->isArchived() || $current?->id !== $run->schedule_version_id || $current->status !== 'draft') {
-                throw new GenerationFailed('The draft changed while generation was running. Start a new run.');
+                throw new GenerationFailed('The draft changed while generation was running. Start a new run.', retryable: false);
             }
             if (self::fingerprint($this->generation->inputs($term->id, $settings['section_ids'] ?? null)) !== self::fingerprint($input)) {
-                throw new GenerationFailed('Scheduling inputs changed while generation was running. Start a new run.');
+                throw new GenerationFailed('Scheduling inputs changed while generation was running. Start a new run.', retryable: false);
             }
             if (! WorkloadType::query()->whereKey($settings['workload_type_id'])->exists()) {
-                throw new GenerationFailed('The selected workload type was removed. Select an active type and start a new run.');
+                throw new GenerationFailed('The selected workload type was removed. Select an active type and start a new run.', retryable: false);
             }
 
             $offerings = collect($input['offerings'])->keyBy('id');

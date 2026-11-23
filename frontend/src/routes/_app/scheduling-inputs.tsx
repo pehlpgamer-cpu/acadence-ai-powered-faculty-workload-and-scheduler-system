@@ -148,6 +148,7 @@ function CatalogPanel({ catalog, permissions, termId, readOnly = false }: {
       client.invalidateQueries({ queryKey: ['scheduling-inputs'] }),
       client.invalidateQueries({ queryKey: ['faculty-designations'] }),
       client.invalidateQueries({ queryKey: ['room-types'] }),
+      client.invalidateQueries({ queryKey: ['generation-preflight'] }),
     ])
   }
   const save = useMutation({

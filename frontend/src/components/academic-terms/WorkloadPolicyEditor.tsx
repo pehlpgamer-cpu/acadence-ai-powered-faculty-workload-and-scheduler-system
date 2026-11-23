@@ -80,7 +80,12 @@ function PolicyForm({ url, current }: { url: string; current?: Revision }) {
   const client = useQueryClient()
   const save = useMutation({
     mutationFn: (fields: FormData) => api.put(url, Object.fromEntries(fields)),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['faculty-designations'] }),
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: ['faculty-designations'] }),
+      client.invalidateQueries({ queryKey: ['workload-calendar'] }),
+      client.invalidateQueries({ queryKey: ['dashboard'] }),
+      client.invalidateQueries({ queryKey: ['generation-review'] }),
+    ]),
   })
 
   return (

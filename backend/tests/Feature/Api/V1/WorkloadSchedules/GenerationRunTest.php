@@ -199,3 +199,74 @@ test('an unclaimed generation run expires and reports that the queue stopped res
     app()->call([Queue::pushed(GenerateSchedule::class)->first(), 'handle']);
     $this->getJson("$url/$id")->assertOk()->assertJsonCount(2, 'activity');
 });
+
+
+test('generation stops if a workload entry changes type while the provider is running', function (): void {
+    $this->seed(RolePermissionSeeder::class);
+    Queue::fake();
+    Sanctum::actingAs(User::factory()->create()->assignRole('registrar'));
+
+    $faculty = User::factory()->create()->assignRole('professor');
+    $course = Course::factory()->create(['lecture_minutes' => 60, 'laboratory_minutes' => 0]);
+    $offering = CourseOffering::factory()->create(['course_id' => $course->id]);
+    $entry = WorkloadSchedule::factory()->create([
+        'academic_term_id' => $offering->academic_term_id, 'course_id' => $course->id,
+        'course_offering_id' => $offering->id, 'faculty_id' => $faculty->id,
+        'is_on_site' => false, 'is_locked' => false, 'room_id' => null,
+        'day' => 'mon', 'time_start' => '08:00:00', 'time_end' => '09:00:00',
+    ]);
+    $newType = WorkloadType::factory()->create();
+    $url = "/api/v1/academic-terms/{$offering->academic_term_id}/generation-runs";
+    $id = $this->postJson($url, [
+        'request_key' => (string) Str::uuid(), 'workload_type_id' => $entry->workload_type_id,
+    ])->assertAccepted()->json('id');
+
+    $provider = Mockery::mock(ScheduleProvider::class);
+    $provider->shouldReceive('propose')->once()->andReturnUsing(function () use ($entry, $newType, $offering, $faculty) {
+        $entry->update(['workload_type_id' => $newType->id]);
+
+        return ['teaching' => [[
+            'course_offering_id' => $offering->id, 'faculty_id' => $faculty->id, 'room_id' => null,
+            'day' => 'mon', 'time_start' => '08:00', 'time_end' => '09:00',
+        ]], 'research' => [], 'unresolved' => []];
+    });
+    app()->instance(ScheduleProvider::class, $provider);
+    app()->call([Queue::pushed(GenerateSchedule::class)->first(), 'handle']);
+
+    $this->getJson("$url/$id")->assertOk()->assertJsonPath('status', 'failed')
+        ->assertSee('Scheduling inputs changed')->assertJsonCount(7, 'activity');
+    $this->assertNotSoftDeleted($entry);
+    $this->assertDatabaseHas('workload_schedules', ['id' => $entry->id, 'workload_type_id' => $newType->id]);
+});
+
+test('preflight identifies an offering with too many locked minutes before calling the provider', function (): void {
+    $this->seed(RolePermissionSeeder::class);
+    Queue::fake();
+    Sanctum::actingAs(User::factory()->create()->assignRole('registrar'));
+
+    $faculty = User::factory()->create()->assignRole('professor');
+    $course = Course::factory()->create(['lecture_minutes' => 60, 'laboratory_minutes' => 0, 'course_code' => 'LOCKED101']);
+    $offering = CourseOffering::factory()->create(['course_id' => $course->id]);
+    $locked = WorkloadSchedule::factory()->create([
+        'academic_term_id' => $offering->academic_term_id, 'course_id' => $course->id,
+        'course_offering_id' => $offering->id, 'faculty_id' => $faculty->id,
+        'is_on_site' => false, 'is_locked' => true, 'room_id' => null,
+        'day' => 'mon', 'time_start' => '08:00:00', 'time_end' => '09:30:00',
+    ]);
+    $term = "/api/v1/academic-terms/{$offering->academic_term_id}";
+    $this->getJson("$term/generation-preflight")->assertOk()
+        ->assertSee('LOCKED101')->assertSee('90 locked minutes but requires 60');
+
+    $id = $this->postJson("$term/generation-runs", [
+        'request_key' => (string) Str::uuid(), 'workload_type_id' => $locked->workload_type_id,
+    ])->assertAccepted()->json('id');
+
+    $provider = Mockery::mock(ScheduleProvider::class);
+    $provider->shouldNotReceive('propose');
+    app()->instance(ScheduleProvider::class, $provider);
+    app()->call([Queue::pushed(GenerateSchedule::class)->first(), 'handle']);
+
+    $this->getJson("$term/generation-runs/$id")->assertOk()->assertJsonPath('status', 'failed')
+        ->assertJsonPath('activity.2.stage', 'inputs_checked')->assertJsonCount(4, 'activity');
+    $this->assertNotSoftDeleted($locked);
+});

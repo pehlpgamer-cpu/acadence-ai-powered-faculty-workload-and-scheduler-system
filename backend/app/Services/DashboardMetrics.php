@@ -66,8 +66,8 @@ final class DashboardMetrics
     private static function workload(AcademicTerm $term, ?object $version): array
     {
 
-        $workloads = collect($version === null
-            ? json_decode(json_encode(ScheduleVersions::snapshot($term->id, validate: false), JSON_THROW_ON_ERROR), true)['faculty_workloads']
+        $workloads = collect($version === null || $version->status === 'draft'
+            ? ScheduleVersions::snapshot($term->id, validate: false)['faculty_workloads']
             : ScheduleVersions::contents($term->id, ScheduleVersions::forTerm($term->id)->where('id', $version->id)->first(['id', 'status', 'snapshot']))['faculty_workloads']);
 
         $unconfiguredInTerm = $workloads->whereNull('policy')->count();

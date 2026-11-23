@@ -109,13 +109,17 @@ final class ScheduleVersions
 
         $assignments = DB::table('faculty_designation_assignments')
             ->where('academic_term_id', $termId)->get()->keyBy('faculty_id');
-        $researchFaculty = DB::table('research_activities')->where('academic_term_id', $termId)->pluck('faculty_id');
-        $faculty = $entries->pluck('faculty_id')->concat($assignments->keys())->concat($researchFaculty)->unique()->values();
+        $researchSummaries = ResearchActivities::summaries($termId);
+        $faculty = $entries->pluck('faculty_id')->concat($assignments->keys())->concat($researchSummaries->keys())->unique()->values();
         $names = DB::table('users')->whereIn('id', $faculty)->pluck('name', 'id');
-        $workloads = $faculty->map(function (int $id) use ($termId, $assignments, $names, $schedules, $validate): array {
+
+        $policies = WorkloadPolicies::limitsForDesignations($termId, $assignments->pluck('faculty_designation_id')->all());
+        $teachingEntries = $entries->whereNotNull('course_offering_id')->load('course:id,units');
+        $teachingByFaculty = $teachingEntries->groupBy('faculty_id');
+        $workloads = $faculty->map(function (int $id) use ($termId, $assignments, $names, $policies, $researchSummaries, $teachingByFaculty, $validate): array {
             $assignment = $assignments->get($id);
-            $policy = WorkloadPolicies::limits($termId, $assignment?->faculty_designation_id);
-            $research = ResearchActivities::summary($termId, $id);
+            $policy = $policies->get($assignment?->faculty_designation_id);
+            $research = $researchSummaries->get($id, ['credited_workload' => '0.00', 'activities' => collect()]);
             if ($validate) {
                 foreach ($research['activities'] as $activity) {
                     foreach ($activity['blocks'] as $block) {
@@ -128,7 +132,7 @@ final class ScheduleVersions
                     }
                 }
             }
-            $teaching = $policy === null ? null : WorkloadPolicies::assessTeaching((clone $schedules)->where('faculty_id', $id), $policy);
+            $teaching = $policy === null ? null : WorkloadPolicies::assessTeachingEntries($teachingByFaculty->get($id, collect()), $policy);
 
             return [
                 'faculty_id' => $id,
@@ -141,6 +145,9 @@ final class ScheduleVersions
                     : WorkloadPolicies::assess($research['credited_workload'], (string) $policy->research_limit),
             ];
         });
+
+        // The calculation-only course relation is excluded from the snapshot.
+        $teachingEntries->each(fn (WorkloadSchedule $entry) => $entry->unsetRelation('course'));
 
         return ['entries' => $entries, 'faculty_workloads' => $workloads];
     }

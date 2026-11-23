@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\AuditLog;
 use App\Services\ScheduleVersions;
 use Dedoc\Scramble\Attributes\QueryParameter;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class ScheduleExportController

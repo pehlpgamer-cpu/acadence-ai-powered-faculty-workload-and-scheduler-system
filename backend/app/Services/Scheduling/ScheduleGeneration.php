@@ -77,17 +77,19 @@ final class ScheduleGeneration
     {
         $offerings = CourseOffering::query()->where('academic_term_id', $termId)
             ->when($sectionIds !== null, fn ($query) => $query->whereIn('college_section_id', $sectionIds))
-            ->with(['course', 'collegeSection'])->orderBy('id')->get();
+            ->with(['course', 'collegeSection.program'])->orderBy('id')->get();
         $faculty = User::role(RoleRecords::ROLES['professor']['name'])->orderBy('id')->pluck('id');
         $assignments = DB::table('faculty_designation_assignments')->where('academic_term_id', $termId)
             ->whereIn('faculty_id', $faculty)->pluck('faculty_designation_id', 'faculty_id');
         $rooms = Room::query()->orderBy('id')->get(['id', 'room_type_id', 'capacity']);
         $courseIds = $offerings->pluck('course_id')->unique();
         $schedules = WorkloadSchedule::query()->where('academic_term_id', $termId)->orderBy('id')->get([
-            'id', 'day', 'time_start', 'time_end', 'is_on_site', 'is_locked', 'faculty_id', 'room_id', 'course_offering_id',
+            'id', 'day', 'time_start', 'time_end', 'is_on_site', 'is_locked', 'faculty_id', 'room_id', 'course_offering_id', 'workload_type_id', 'course_id',
         ]);
         $sectionByOffering = CourseOffering::query()->where('academic_term_id', $termId)->pluck('college_section_id', 'id');
-        $fixedSchedules = $schedules->filter(fn ($entry) => $entry->is_locked || ! $offerings->contains('id', $entry->course_offering_id));
+        $offeringIds = array_fill_keys($offerings->modelKeys(), true);
+        $fixedSchedules = $schedules->filter(fn ($entry) => $entry->is_locked || ! isset($offeringIds[$entry->course_offering_id]));
+        $policies = WorkloadPolicies::limitsForDesignations($termId, $assignments->values()->all());
 
         return [
             'term_id' => $termId,
@@ -95,11 +97,13 @@ final class ScheduleGeneration
             'draft_fingerprint' => hash('sha256', $schedules->toJson(JSON_THROW_ON_ERROR)),
             'offerings' => $offerings->map(fn ($entry) => [
                 'id' => $entry->id, 'course_id' => $entry->course_id, 'section_id' => $entry->college_section_id,
+                'course_code' => $entry->course?->course_code,
+                'section_label' => $entry->collegeSection?->label,
                 'student_count' => $entry->collegeSection?->student_quantity, 'required_minutes' => $entry->required_minutes,
                 'required_room_type_id' => $entry->required_room_type_id, 'course_units' => $entry->course?->units,
             ])->all(),
             'faculty' => $faculty->map(fn (int $id) => [
-                'id' => $id, 'workload_targets' => WorkloadPolicies::limits($termId, $assignments->get($id)),
+                'id' => $id, 'workload_targets' => $policies->get($assignments->get($id)),
             ])->all(),
             'rooms' => $rooms->toArray(),
             'faculty_eligibility' => DB::table('faculty_courses')->whereIn('course_id', $courseIds)
@@ -110,7 +114,9 @@ final class ScheduleGeneration
                 'kind', 'faculty_id', 'room_id', 'day', 'time_start', 'time_end',
             ])->all(),
             'fixed_entries' => $fixedSchedules->map(fn ($entry) => [
-                ...$entry->toArray(), 'section_id' => $sectionByOffering->get($entry->course_offering_id),
+                ...$entry->toArray(),
+                'section_id' => $sectionByOffering->get($entry->course_offering_id),
+                'duration_minutes' => $entry->duration_minutes,
             ])->values()->all(),
             'research_activities' => DB::table('research_activities')->where('academic_term_id', $termId)->orderBy('id')
                 ->get(['id', 'faculty_id', 'credited_workload'])->all(),
@@ -130,14 +136,23 @@ final class ScheduleGeneration
         $faculty = array_column($input['faculty'], 'id');
         $facultyEligibility = collect($input['faculty_eligibility'])->groupBy('course_id');
         $roomEligibility = collect($input['room_eligibility'])->groupBy('course_id');
+        $lockedMinutes = collect($input['fixed_entries'])->where('is_locked', true)
+            ->whereNotNull('course_offering_id')->groupBy('course_offering_id')
+            ->map(fn ($entries) => $entries->sum('duration_minutes'));
         foreach ($input['offerings'] as $offering) {
+            $label = collect([$offering['course_code'], $offering['section_label']])->filter()->join(' / ');
+            $label = $label !== '' ? $label : "Offering {$offering['id']}";
+            $locked = $lockedMinutes->get($offering['id'], 0);
+            if ($locked > $offering['required_minutes']) {
+                $issues[] = "{$label} has {$locked} locked minutes but requires {$offering['required_minutes']}. Edit or unlock an entry before generating.";
+            }
             $eligible = $facultyEligibility->get($offering['course_id']);
             if ($offering['course_units'] === null || $offering['student_count'] === null) {
-                $issues[] = "Offering {$offering['id']} is missing its course or section.";
+                $issues[] = "{$label} is missing its course or section.";
             }
             if ($faculty === [] || ($eligible !== null &&
                 $eligible->whereNull('deleted_at')->whereIn('faculty_id', $faculty)->isEmpty())) {
-                $issues[] = "Offering {$offering['id']} has no eligible faculty.";
+                $issues[] = "{$label} has no eligible faculty.";
             }
             if ($offering['required_room_type_id'] !== null) {
                 $roomIds = $roomEligibility->get($offering['course_id'])?->whereNull('deleted_at')->pluck('room_id');
@@ -145,7 +160,7 @@ final class ScheduleGeneration
                     ->contains(fn (array $room) => ($roomIds === null || $roomIds->contains($room['id']))
                         && ($room['capacity'] === null || $room['capacity'] >= $offering['student_count']));
                 if (! $suitable) {
-                    $issues[] = "Offering {$offering['id']} has no suitable room.";
+                    $issues[] = "{$label} has no suitable room.";
                 }
             }
         }

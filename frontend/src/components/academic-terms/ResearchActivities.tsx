@@ -78,7 +78,11 @@ export function ResearchActivities({
       await client.invalidateQueries({ queryKey: ['faculty-designations'] })
       await client.invalidateQueries({ queryKey: ['schedule-versions'] })
       await client.invalidateQueries({ queryKey: ['dashboard'] })
-      await client.invalidateQueries({ queryKey: ['workload-calendar'] })
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['workload-calendar'] }),
+        client.invalidateQueries({ queryKey: ['generation-preflight'] }),
+        client.invalidateQueries({ queryKey: ['generation-review'] }),
+      ])
     },
   })
   const [title, setTitle] = useState(initial?.title ?? '')
@@ -108,7 +112,11 @@ export function ResearchActivities({
       await client.invalidateQueries({ queryKey: ['faculty-designations'] })
       await client.invalidateQueries({ queryKey: ['schedule-versions'] })
       await client.invalidateQueries({ queryKey: ['dashboard'] })
-      await client.invalidateQueries({ queryKey: ['workload-calendar'] })
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['workload-calendar'] }),
+        client.invalidateQueries({ queryKey: ['generation-preflight'] }),
+        client.invalidateQueries({ queryKey: ['generation-review'] }),
+      ])
     },
   })
   const edit = async (activity: Activity | null) => {

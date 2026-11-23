@@ -6,10 +6,15 @@ namespace App\Services;
 
 use Illuminate\Database\Eloquent\Builder as ScheduleQuery;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 final class WorkloadPolicies
 {
+    private const array LIMIT_FIELDS = [
+        'id', 'teaching_limit', 'research_limit', 'teaching_unit', 'research_unit',
+        'teaching_per_scheduled_hour', 'teaching_per_course_unit',
+    ];
     public static function revisions(string $termId, string $designationId): Builder
     {
         return DB::table('workload_policy_revisions')
@@ -25,10 +30,24 @@ final class WorkloadPolicies
         }
 
         return self::revisions($termId, $designationId)
-            ->first([
-                'id', 'teaching_limit', 'research_limit', 'teaching_unit', 'research_unit',
-                'teaching_per_scheduled_hour', 'teaching_per_course_unit',
-            ]);
+            ->first(self::LIMIT_FIELDS);
+    }
+
+    /** Latest policy per designation in one query, with the same fields as limits(). */
+    public static function limitsForDesignations(string $termId, array $designationIds): Collection
+    {
+        $latest = DB::table('workload_policy_revisions')->where('academic_term_id', $termId)
+            ->whereIn('faculty_designation_id', array_unique($designationIds))
+            ->selectRaw('MAX(id)')->groupBy('faculty_designation_id');
+
+        return DB::table('workload_policy_revisions')->whereIn('id', $latest)
+            ->get(['faculty_designation_id', ...self::LIMIT_FIELDS])
+            ->keyBy('faculty_designation_id')
+            ->map(function (object $row): object {
+                unset($row->faculty_designation_id);
+
+                return $row;
+            });
     }
 
     public static function assessTeaching(ScheduleQuery $schedules, object $policy, ?\App\Models\WorkloadSchedule $proposed = null): ?array
@@ -43,6 +62,16 @@ final class WorkloadPolicies
         if ($proposed?->course_offering_id !== null) {
             $entries->push($proposed->load('course'));
         }
+        return self::assessTeachingEntries($entries, $policy);
+    }
+
+    /** Entries are course-linked and already have their course relation loaded. */
+    public static function assessTeachingEntries(Collection $entries, object $policy): ?array
+    {
+        if ($policy->teaching_per_scheduled_hour === null && $policy->teaching_per_course_unit === null) {
+            return null;
+        }
+
         $hours = $entries->sum('duration_minutes') / 60;
         $units = $entries->unique('course_offering_id')->sum('course.units');
         $actual = $hours * (float) $policy->teaching_per_scheduled_hour

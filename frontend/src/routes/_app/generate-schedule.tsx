@@ -79,6 +79,7 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
   const runsUrl = `${termUrl}/generation-runs`
   const selected = scope === 'sections' ? sectionIds : null
   const canPublish = useCan(Abilities.SCHEDULE_VERSIONS_PUBLISH)
+  const canViewCalendar = useCan(Abilities.WORKLOAD_SCHEDULES_INDEX)
   const sections = useQuery(collegeSectionOptionsQueryOptions(termId))
   const types = useQuery({
     queryKey: ['generation-workload-types'],
@@ -253,8 +254,9 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
                   )}
                   {input.issues.length > 0 && (
                     <div role="alert" className="rounded-md border border-destructive p-3">
-                      <h3 className="font-medium">Missing workload inputs</h3>
+                      <h3 className="font-medium">Resolve before generating</h3>
                       <ul className="list-disc pl-5">{input.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
+                      {canViewCalendar && <Link to="/manual-schedule" search={{ term: termId }} className="mt-2 inline-block underline">Open workload calendar</Link>}
                     </div>
                   )}
                 </>

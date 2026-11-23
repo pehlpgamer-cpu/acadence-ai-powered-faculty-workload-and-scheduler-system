@@ -81,3 +81,47 @@ test('the dashboard runs a fixed number of queries however many entries exist', 
 
     expect($countQueries())->toBe($before);
 });
+
+
+test('dashboard snapshot queries stay bounded as faculty, designations, and research activity grow', function (): void {
+    $registrar = User::factory()->create()->assignRole('registrar');
+    Sanctum::actingAs($registrar);
+    $termId = $this->term->id;
+
+    $addMember = function (User $member) use ($registrar, $termId): void {
+        $designation = FacultyDesignation::factory()->create();
+        DB::table('faculty_designation_assignments')->updateOrInsert(
+            ['academic_term_id' => $termId, 'faculty_id' => $member->id],
+            ['faculty_designation_id' => $designation->id, 'designation_name' => $designation->name],
+        );
+        DB::table('workload_policy_revisions')->insert([
+            'academic_term_id' => $termId, 'faculty_designation_id' => $designation->id,
+            'changed_by' => $registrar->id, 'teaching_unit' => 'credits', 'research_unit' => 'credits',
+            'teaching_limit' => 6, 'research_limit' => 2, 'teaching_per_course_unit' => 1, 'created_at' => now(),
+        ]);
+        $activity = DB::table('research_activities')->insertGetId([
+            'academic_term_id' => $termId, 'faculty_id' => $member->id,
+            'title' => 'Capacity research fixture', 'credited_workload' => 3, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('research_blocks')->insert([
+            'research_activity_id' => $activity, 'day' => 'fri', 'time_start' => '13:00', 'time_end' => '14:00',
+        ]);
+    };
+    $countQueries = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->getJson($this->url)->assertOk();
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    };
+
+    $addMember($this->ana);
+    $before = $countQueries();
+    foreach (range(1, 4) as $_) {
+        $addMember(User::factory()->create()->assignRole('professor'));
+    }
+
+    expect($countQueries())->toBeLessThanOrEqual($before);
+    $this->getJson($this->url)->assertOk()->assertJsonPath('workload.research_exceeded', 5);
+});

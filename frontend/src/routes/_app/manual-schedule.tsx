@@ -193,6 +193,8 @@ function TermSchedule({
       client.invalidateQueries({ queryKey: ['schedule-versions', termId] }),
       client.invalidateQueries({ queryKey: ['faculty-designations'] }),
       client.invalidateQueries({ queryKey: ['course-offerings'] }),
+      client.invalidateQueries({ queryKey: ['generation-preflight', termId] }),
+      client.invalidateQueries({ queryKey: ['generation-review'] }),
     ])
   }
   const remove = useMutation({

@@ -160,7 +160,12 @@ function FacultyTerm({ termId, userId, canAssign, readOnly, designations }: {
     mutationFn: () => api.put(`${url}/${facultyId}/designation`, { faculty_designation_id: designationId }),
     onSuccess: async () => {
       setDesignationId('')
-      await client.invalidateQueries({ queryKey: queryRoot })
+      await Promise.all([
+        client.invalidateQueries({ queryKey: queryRoot }),
+        client.invalidateQueries({ queryKey: ['workload-calendar'] }),
+        client.invalidateQueries({ queryKey: ['dashboard'] }),
+        client.invalidateQueries({ queryKey: ['generation-review'] }),
+      ])
     },
   })
 
