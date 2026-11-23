@@ -116,7 +116,7 @@ test('queued generation retries invalid candidates and preserves locked entries 
         Http::preventStrayRequests();
         Http::fake([$endpoint => Http::sequence()
             ->push($completion($conflicting))
-            ->push($completion($entry))]);
+            ->push($completion([...$entry, 'time_start' => '9:00:00', 'time_end' => '10:00:00']))]);
     } else {
         $provider = Mockery::mock(ScheduleProvider::class);
         $provider->shouldReceive('propose')->once()->with(Mockery::on(fn (array $input) => $input['previous_errors'] === []))
@@ -147,6 +147,8 @@ test('queued generation retries invalid candidates and preserves locked entries 
         Http::assertSent(fn ($request) => $request->url() === $endpoint
             && $request->hasHeader('Authorization', 'Bearer test-deepseek-key')
             && $request['model'] === 'deepseek-flash'
+            && $request['max_tokens'] === 16384
+            && str_contains($request['messages'][0]['content'], 'HH:MM')
             && $request['response_format'] === ['type' => 'json_object']
             && json_decode($request['messages'][1]['content'], true)['previous_errors'] !== []);
     }

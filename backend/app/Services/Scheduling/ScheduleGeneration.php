@@ -45,12 +45,32 @@ final class ScheduleGeneration
             $rules["$kind.*.time_end"][] = "after:$kind.*.time_start";
         }
 
-        $validator = Validator::make($candidate, $rules);
+        $validator = Validator::make(self::normalizeTimes($candidate), $rules);
         if ($validator->fails()) {
             throw new GenerationFailed('Invalid schedule candidate. '.$validator->errors()->first());
         }
 
         return $validator->validated();
+    }
+
+    private static function normalizeTimes(array $candidate): array
+    {
+        foreach (['teaching', 'research'] as $kind) {
+            if (! is_array($candidate[$kind] ?? null)) {
+                continue;
+            }
+
+            foreach ($candidate[$kind] as $index => $row) {
+                foreach (['time_start', 'time_end'] as $field) {
+                    $time = is_array($row) ? ($row[$field] ?? null) : null;
+                    if (is_string($time) && preg_match('/\A([01]?\d|2[0-3]):([0-5]\d)(?::00)?\z/', trim($time), $parts)) {
+                        $candidate[$kind][$index][$field] = str_pad($parts[1], 2, '0', STR_PAD_LEFT).':'.$parts[2];
+                    }
+                }
+            }
+        }
+
+        return $candidate;
     }
 
     public function inputs(string $termId, ?array $sectionIds = null): array
