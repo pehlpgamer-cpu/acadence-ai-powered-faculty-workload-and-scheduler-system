@@ -20,6 +20,7 @@ export type WorkloadSchedule = {
   /** "HH:MM:SS" */
   time_end: string
   day: ScheduleDay
+  workload_type?: { type: string } | null
   workload_type_id: string
   /** Integer users.id, same type as CurrentUser.id. */
   faculty_id: number

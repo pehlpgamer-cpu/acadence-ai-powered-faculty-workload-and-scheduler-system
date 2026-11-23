@@ -145,7 +145,7 @@ export function ResearchActivities({
       )}
       {editable && (
         <Button variant="outline" onClick={() => edit(null)}>
-          Add research activity
+          Add research workload
         </Button>
       )}
       {remove.error && <FormAlert message={errorMessage(remove.error)} />}
@@ -187,14 +187,14 @@ export function ResearchActivities({
               </div>
             )}
             {!activity.blocks.length && (
-              <p className="text-muted-foreground">Unscheduled</p>
+              <p className="text-muted-foreground">No time block</p>
             )}
           </li>
         ))}
       </ul>
       {summary.activities.some((activity) => activity.blocks.length > 0) && (
         <div className="space-y-2">
-          <h4 className="font-medium">Research timetable</h4>
+          <h4 className="font-medium">Research workload blocks</h4>
           <table className="w-full text-left text-sm">
             <thead>
               <tr>
@@ -239,7 +239,7 @@ export function ResearchActivities({
           <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
             <DialogHeader>
               <DialogTitle>
-                {editing ? 'Edit research activity' : 'Add research activity'}
+                {editing ? 'Edit research workload' : 'Add research workload'}
               </DialogTitle>
             </DialogHeader>
             <form
@@ -344,7 +344,7 @@ export function ResearchActivities({
                     ])
                   }}
                 >
-                  Add scheduled block
+                  Add time block
                 </Button>
                 {preview.checking && (
                   <span role="status">Checking workload…</span>

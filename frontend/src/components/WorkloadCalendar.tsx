@@ -128,7 +128,8 @@ export function WorkloadCalendar({
           title:
             entry.course_offering?.course?.course_code ??
             entry.course?.course_code ??
-            'Teaching session',
+            entry.workload_type?.type ??
+            'Workload entry',
           detail: [
             entry.faculty?.name,
             entry.course_offering?.college_section?.label,
@@ -232,7 +233,7 @@ export function WorkloadCalendar({
               {data.versions.length > 0 && (
                 <SelectField
                   name="calendar_version"
-                  label="Version"
+                  label="Workload version"
                   value={String(data.version?.id ?? '')}
                   options={data.versions.map((v) => ({
                     value: String(v.id),
@@ -251,7 +252,7 @@ export function WorkloadCalendar({
               )}
               {canAdd && data.live && (
                 <Button onClick={() => add('mon', 450)}>
-                  Add teaching session
+                  Add workload entry
                 </Button>
               )}
             </div>
@@ -298,7 +299,7 @@ export function WorkloadCalendar({
                         type="button"
                         key={t}
                         disabled={!canAdd || !data.live}
-                        aria-label={`Add activity ${day} ${clock(t)}`}
+                        aria-label={`Add workload entry ${day} ${clock(t)}`}
                         className="block h-10 w-full border-t hover:bg-accent/50"
                         onClick={() => add(day, t)}
                       />
@@ -341,7 +342,7 @@ export function WorkloadCalendar({
                 {selected.end.slice(0, 5)}
                 {data.live && canEdit && selected.entry && (
                   <Button onClick={() => onEdit(selected.entry!)}>
-                    Edit session
+                    Edit workload entry
                   </Button>
                 )}
                 {data.live && canRemove && selected.entry && (
@@ -349,7 +350,7 @@ export function WorkloadCalendar({
                     variant="outline"
                     onClick={() => onRemove(selected.entry!)}
                   >
-                    Remove session
+                    Remove workload entry
                   </Button>
                 )}
                 {data.live && canResearch && selected.activity && (
@@ -358,7 +359,7 @@ export function WorkloadCalendar({
                       onResearch(data.resource, selected.activity!)
                     }
                   >
-                    Edit research block
+                    Edit research workload
                   </Button>
                 )}
                 <Button variant="ghost" onClick={() => setDetail(undefined)}>
@@ -371,7 +372,7 @@ export function WorkloadCalendar({
               .map((a) => (
                 <p key={a.id}>
                   {a.title} · {a.credited_workload}{' '}
-                  {data.faculty?.policy?.research_unit} · Unscheduled research
+                  {data.faculty?.policy?.research_unit} · Research without a time block
                 </p>
               ))}
           </section>

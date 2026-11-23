@@ -8,6 +8,6 @@ export function ContactTimeStatus({ required, scheduled }: Props) {
   if (required === 0) return <Badge variant="outline">No contact time</Badge>
   const difference = scheduled - required
   if (difference === 0) return <Badge variant="secondary">Complete</Badge>
-  if (difference < 0) return <Badge variant="outline">{formatMinutes(-difference)} to schedule</Badge>
+  if (difference < 0) return <Badge variant="outline">{formatMinutes(-difference)} remaining</Badge>
   return <Badge variant="destructive">{formatMinutes(difference)} over</Badge>
 }

@@ -29,7 +29,7 @@ const columns: Column<CourseOffering>[] = [
   },
   { key: 'section', header: 'Section', className: 'whitespace-nowrap', cell: (o) => o.college_section.label },
   { key: 'required', header: 'Required/wk', cell: (o) => formatMinutes(o.required_minutes) },
-  { key: 'scheduled', header: 'Scheduled/wk', cell: (o) => formatMinutes(o.scheduled_minutes) },
+  { key: 'scheduled', header: 'Allocated/wk', cell: (o) => formatMinutes(o.scheduled_minutes) },
   {
     key: 'status',
     header: 'Status',

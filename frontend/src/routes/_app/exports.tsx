@@ -20,14 +20,14 @@ function ExportsPage() {
   const canExportOwn = useCan(Abilities.SCHEDULE_EXPORTS_OWNER_FACULTY)
   const canExportSections = useCan(Abilities.SCHEDULE_EXPORTS_SECTIONS)
   if (!canExportComplete && !canExportFaculty && !canExportOwn && !canExportSections) {
-    return <FormAlert message="You do not have permission to export timetables." />
+    return <FormAlert message="You do not have permission to export workload." />
   }
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Workload Exports"
-        description="Download timetables as Excel workbooks for the term picked in the header."
+        description="Download workload as Excel workbooks for the term picked in the header."
       />
       <TermScope>
         {(term) => (

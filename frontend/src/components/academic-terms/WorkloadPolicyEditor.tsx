@@ -60,7 +60,7 @@ export function WorkloadPolicyEditor({ termId, designations, readOnly }: {
                       <li key={revision.id} className="py-2">
                         <p>{revision.created_at} · User #{revision.changed_by}</p>
                         <p>Teaching {revision.teaching_limit} {revision.teaching_unit} · Research {revision.research_limit} {revision.research_unit}</p>
-                        {revision.teaching_per_scheduled_hour !== null && <p>{revision.teaching_per_scheduled_hour} {revision.teaching_unit} per scheduled hour</p>}
+                        {revision.teaching_per_scheduled_hour !== null && <p>{revision.teaching_per_scheduled_hour} {revision.teaching_unit} per teaching hour</p>}
                         {revision.teaching_per_course_unit !== null && <p>{revision.teaching_per_course_unit} {revision.teaching_unit} per course unit</p>}
                         {revision.credit_conversion_rules && <p className="whitespace-pre-wrap">{revision.credit_conversion_rules}</p>}
                       </li>
@@ -111,7 +111,7 @@ function PolicyForm({ url, current }: { url: string; current?: Revision }) {
         <legend className="font-medium">Teaching credit conversion</legend>
         <p className="sm:col-span-2 text-sm text-muted-foreground">The rates are added together. Course units count once per offering. Leave both rates blank to disable teaching assessment.</p>
         <label className="grid gap-1">
-          Credit per scheduled hour
+          Credit per teaching hour
           <Input name="teaching_per_scheduled_hour" type="number" min="0" max="999999.9999" step="0.0001" defaultValue={current?.teaching_per_scheduled_hour ?? ''} />
         </label>
         <label className="grid gap-1">

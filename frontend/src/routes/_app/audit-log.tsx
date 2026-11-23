@@ -23,7 +23,7 @@ function AuditLogPage() {
     <div className="space-y-6">
       <PageHeader
         title="Audit Log"
-        description="Sign-ins, workload-policy changes, schedule edits, generation, publication and exports."
+        description="Sign-ins, workload-policy changes, workload edits, generation, publication and exports."
       />
       <AuditLogList />
     </div>

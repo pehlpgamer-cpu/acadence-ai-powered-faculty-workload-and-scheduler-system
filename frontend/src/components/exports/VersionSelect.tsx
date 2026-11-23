@@ -10,7 +10,7 @@ type Props = {
   onValueChange: (value: string) => void
 }
 
-/** Schedule version to export; empty means the latest published version. */
+/** Workload version to export; empty means the latest published version. */
 export function VersionSelect({ id, termId, value, onValueChange }: Props) {
   const versions = useExportVersions(termId)
 
@@ -18,7 +18,7 @@ export function VersionSelect({ id, termId, value, onValueChange }: Props) {
     <SelectField
       id={id}
       name="version"
-      label="Schedule version"
+      label="Workload version"
       placeholder="Latest published"
       value={value}
       onChange={(event) => onValueChange(event.target.value)}

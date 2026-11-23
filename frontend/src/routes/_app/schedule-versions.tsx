@@ -35,7 +35,7 @@ type FacultyWorkload = {
 
 function ScheduleVersionsPage() {
   const canView = useCan(Abilities.SCHEDULE_VERSIONS_INDEX)
-  if (!canView) return <FormAlert message="You do not have permission to view schedule versions." />
+  if (!canView) return <FormAlert message="You do not have permission to view workload versions." />
 
   return (
     <>
@@ -74,10 +74,10 @@ function TermVersions({ termId, readOnly }: { termId: string; readOnly: boolean 
   return (
     <section className="space-y-4 rounded-lg border p-4">
       {action.error && <FormAlert message={errorMessage(action.error)} />}
-      <QueryContent query={versions} loadingLabel="Loading schedule versions">
+      <QueryContent query={versions} loadingLabel="Loading workload versions">
         {({ data, last_page }) => (
           <>
-            {!data.length && <p>No schedule versions for this term.</p>}
+            {!data.length && <p>No workload versions for this term.</p>}
             {page === 1 && data[0]?.status !== 'draft' && canManage && !readOnly && (
               <Button disabled={action.isPending} onClick={() => action.mutate('')}>Start draft</Button>
             )}
@@ -111,11 +111,11 @@ function TermVersions({ termId, readOnly }: { termId: string; readOnly: boolean 
         )}
       </QueryContent>
       {selected !== undefined && (
-        <QueryContent query={details} loadingLabel="Loading schedule snapshot">
+        <QueryContent query={details} loadingLabel="Loading workload snapshot">
           {(version) => version.snapshot && (
             <section className="space-y-2 border-t pt-3">
               <h2 className="font-semibold">Version {version.version} snapshot</h2>
-              <p>{version.snapshot.entries.length} scheduled entries</p>
+              <p>{version.snapshot.entries.length} workload entries</p>
               <ul className="divide-y">
                 {version.snapshot.faculty_workloads.map((workload) => (
                   <li key={workload.faculty_id} className="py-2">

@@ -92,7 +92,7 @@ function SchedulingInputsPage() {
   )
   const [selected, setSelected] = useState('')
   const catalog = available.find((entry) => entry.resource === selected) ?? available[0]
-  if (!catalog || !user) return <FormAlert message="You do not have permission to view scheduling inputs." />
+  if (!catalog || !user) return <FormAlert message="You do not have permission to view workload inputs." />
 
   return (
     <>

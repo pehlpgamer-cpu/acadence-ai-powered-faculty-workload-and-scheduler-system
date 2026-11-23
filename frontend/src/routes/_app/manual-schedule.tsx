@@ -165,7 +165,7 @@ function TermSchedule({
           <Link to="/schedule-versions" className="underline">
             Workload Versions
           </Link>{' '}
-          to edit this timetable.
+          to edit this workload.
         </p>
       )}
       <WorkloadCalendar
@@ -318,6 +318,7 @@ function EntryForm({
   onClose: () => void
 }) {
   const [dirty, setDirty] = useState(false)
+  const [workloadTypeId, setWorkloadTypeId] = useState(entry?.workload_type_id ?? '')
   useBlocker({
     shouldBlockFn: () =>
       dirty && !window.confirm('Discard unsaved workload changes?'),
@@ -346,11 +347,13 @@ function EntryForm({
       await onSaved()
     },
   })
+  const selectedType = catalogs.data?.types.find((type) => type.id === workloadTypeId)
+  const requiresOffering = ['lecture', 'laboratory'].includes(selectedType?.type.toLowerCase() ?? '')
   const [form, setForm] = useState<HTMLFormElement | null>(null)
   const [input, setInput] = useState<WorkloadScheduleInput | null>(null)
   useEffect(() => {
-    if (form && form.checkValidity()) setInput(entryInput(form))
-  }, [form])
+    setInput(form?.checkValidity() ? entryInput(form) : null)
+  }, [form, workloadTypeId, requiresOffering])
   const preview = useWorkloadPreview<Preview>(
     entry
       ? '/workload-schedules/' + entry.id + '/preview'
@@ -375,10 +378,10 @@ function EntryForm({
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>
-            {entry ? 'Edit teaching session' : 'Add teaching session'}
+            {entry ? 'Edit workload entry' : 'Add workload entry'}
           </DialogTitle>
         </DialogHeader>
-        <QueryContent query={catalogs} loadingLabel="Loading schedule options">
+        <QueryContent query={catalogs} loadingLabel="Loading workload options">
           {({ offerings, rooms, types }) => (
             <form
               ref={setForm}
@@ -418,8 +421,8 @@ function EntryForm({
               <SelectField
                 name="course_offering_id"
                 label="Course and section"
-                placeholder={entry ? 'No offering' : 'Select offering'}
-                required={!entry || !!entry.course_offering_id}
+                placeholder="No course offering"
+                required={requiresOffering}
                 options={offerings
                   .filter(
                     (o) =>
@@ -441,7 +444,8 @@ function EntryForm({
                   value: type.id,
                   label: type.type,
                 }))}
-                defaultValue={entry?.workload_type_id ?? ''}
+                value={workloadTypeId}
+                onChange={(event) => setWorkloadTypeId(event.target.value)}
                 error={fields.workload_type_id}
               />
               <SelectField
@@ -530,7 +534,7 @@ function EntryForm({
                   type="submit"
                   disabled={!preview.ready || save.isPending}
                 >
-                  Save session
+                  Save workload entry
                 </Button>
                 <Button
                   type="button"

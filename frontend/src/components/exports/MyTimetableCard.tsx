@@ -11,14 +11,14 @@ export function MyTimetableCard({ termId }: { termId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>My timetable</CardTitle>
+        <CardTitle>My workload</CardTitle>
         <CardDescription>
-          Your classes, scheduled research and workload summary from the latest published workload.
+          Your workload entries and summary from the latest published workload.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {exporter.isError && <FormAlert message={exportErrorMessage(exporter.error)} />}
-        <DownloadButton label="Download my timetable" pending={exporter.isPending} onClick={() => exporter.mutate({})} />
+        <DownloadButton label="Download my workload" pending={exporter.isPending} onClick={() => exporter.mutate({})} />
       </CardContent>
     </Card>
   )

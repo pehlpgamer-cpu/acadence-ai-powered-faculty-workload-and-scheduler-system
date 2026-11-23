@@ -80,7 +80,7 @@ function CourseOfferingForm({ termId, offering, onSaved }: FormProps) {
           disabled={sections.isPending}
           options={(sections.data ?? []).map((s) => ({ value: s.id, label: s.label }))}
           defaultValue={offering?.college_section_id ?? ''}
-          description={offering ? 'Course and section lock once the offering is scheduled.' : undefined}
+          description={offering ? 'Course and section lock once workload is linked to the offering.' : undefined}
           error={errors.college_section_id}
         />
         <SelectField

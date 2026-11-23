@@ -35,7 +35,7 @@ export function SectionExportCard({ termId }: { termId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Section timetables</CardTitle>
+        <CardTitle>Section workload</CardTitle>
         <CardDescription>
           One sheet per section with its classes, instructors and rooms, plus the course and units
           table. Faculty research and workload sheets are left out.

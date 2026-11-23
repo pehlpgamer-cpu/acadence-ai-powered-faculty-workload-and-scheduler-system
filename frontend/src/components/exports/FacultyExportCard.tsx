@@ -18,9 +18,9 @@ export function FacultyExportCard({ termId }: { termId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Faculty timetables</CardTitle>
+        <CardTitle>Faculty workload</CardTitle>
         <CardDescription>
-          One sheet per selected faculty member with their classes and scheduled research, plus a
+          One sheet per selected faculty member with their workload entries, plus a
           workload summary. Workload warnings never block the export.
         </CardDescription>
       </CardHeader>

@@ -11,7 +11,7 @@ function AboutPage() {
     <PageHeader
       eyebrow="Help"
       title="About Acadence"
-      description="AI-powered faculty workload and scheduler system."
+      description="Faculty workload management and AI-assisted planning."
     />
   )
 }

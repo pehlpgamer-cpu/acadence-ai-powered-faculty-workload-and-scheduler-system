@@ -49,7 +49,7 @@ const active = (run?: Run) => run?.status === 'queued' || run?.status === 'runni
 
 function GeneratePage() {
   const canGenerate = useCan(Abilities.SCHEDULE_GENERATION_RUN)
-  if (!canGenerate) return <FormAlert message="You do not have permission to generate schedules." />
+  if (!canGenerate) return <FormAlert message="You do not have permission to generate workload." />
 
   return (
     <>
@@ -151,7 +151,7 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
       )}
       {canStart && (
         <section className="space-y-3 rounded-lg border p-4">
-          <h2 className="font-semibold">Choose the scheduling scope</h2>
+          <h2 className="font-semibold">Choose the workload scope</h2>
           <SelectField name="scope" label="Scope" value={scope} disabled={start.isPending}
             onChange={(event) => { setScope(event.target.value); setRequestKey(undefined) }}
             options={[{ value: 'term', label: 'Entire term' }, { value: 'sections', label: 'Selected sections' }]} />
@@ -184,7 +184,7 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
             ) : <FormAlert message="Create a workload type in Workload Settings first." />}
           </QueryContent>
           {selectable && (
-            <QueryContent query={preflight} loadingLabel="Checking scheduling inputs">
+            <QueryContent query={preflight} loadingLabel="Checking workload inputs">
               {(input) => (
                 <>
                   <p>{input.offerings} offerings · {input.faculty} faculty · {input.rooms} rooms</p>
@@ -201,14 +201,14 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
                     error={fieldErrors(start.error).provider}
                   />
                   {provider?.id === 'openai' && provider.configured && (
-                    <p className="text-sm text-muted-foreground">Schedule inputs will be sent to OpenAI for this run.</p>
+                    <p className="text-sm text-muted-foreground">Workload inputs will be sent to OpenAI for this run.</p>
                   )}
                   {!input.providers.some((option) => option.configured) && (
-                    <FormAlert message="Configure OpenAI or Ollama on the server to generate a schedule." />
+                    <FormAlert message="Configure OpenAI or Ollama on the server to generate a workload draft." />
                   )}
                   {input.issues.length > 0 && (
                     <div role="alert" className="rounded-md border border-destructive p-3">
-                      <h3 className="font-medium">Missing scheduling inputs</h3>
+                      <h3 className="font-medium">Missing workload inputs</h3>
                       <ul className="list-disc pl-5">{input.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
                     </div>
                   )}
@@ -283,14 +283,14 @@ function ReviewDraft({ termUrl, id, previousId, publishable, onPublished }: {
 
   return (
     <section className="space-y-3 rounded-lg border p-4">
-      <QueryContent query={draft} loadingLabel="Loading candidate timetable">
+      <QueryContent query={draft} loadingLabel="Loading workload draft">
         {(version) => (
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-semibold">Version {version.version} · {version.status}</h2>
               {version.status === 'draft' && (
                 <div className="flex gap-2">
-                  <Button variant="outline" render={<Link to="/manual-schedule" />}>Adjust timetable</Button>
+                  <Button variant="outline" render={<Link to="/manual-schedule" />}>Edit workload</Button>
                   {publishable && <Button disabled={publish.isPending} onClick={() => publish.mutate()}>Publish draft</Button>}
                 </div>
               )}
@@ -354,7 +354,7 @@ function Timetable({ rows, workloads }: { rows: TimetableRow[]; workloads: Workl
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-left text-sm [&_td]:p-2 [&_th]:p-2">
-        <caption className="pb-2 text-left font-semibold">Candidate timetable</caption>
+        <caption className="pb-2 text-left font-semibold">Workload draft</caption>
         <thead><tr><th>Day</th><th>Time</th><th>Activity</th><th>Faculty</th><th>Room</th></tr></thead>
         <tbody className="divide-y">
           {entries.map((entry) => (
@@ -367,7 +367,7 @@ function Timetable({ rows, workloads }: { rows: TimetableRow[]; workloads: Workl
           ))}
         </tbody>
       </table>
-      {!entries.length && <p>No scheduled entries.</p>}
+      {!entries.length && <p>No workload entries.</p>}
     </div>
   )
 }

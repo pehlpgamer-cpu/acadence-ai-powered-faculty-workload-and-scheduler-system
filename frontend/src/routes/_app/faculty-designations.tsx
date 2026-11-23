@@ -207,7 +207,7 @@ function FacultyTerm({ termId, userId, canAssign, readOnly, designations }: {
             <h2 className="text-lg font-semibold">{data.name}</h2>
             <p>Designation: {data.designation?.designation_name ?? 'Unassigned'}</p>
             <h3 className="font-medium">Workload summary</h3>
-            {data.scheduled_sessions !== null && <p>Scheduled sessions: {data.scheduled_sessions}</p>}
+            {data.scheduled_sessions !== null && <p>Workload entries: {data.scheduled_sessions}</p>}
             {data.workload_policy ? (
               <dl className="grid grid-cols-[auto_1fr] gap-x-3">
                 <dt>Teaching limit</dt>

@@ -26,7 +26,7 @@ export function TermDashboard({ termId }: { termId: string }) {
         return (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <StatCard
-              title="Offerings fully scheduled"
+              title="Offerings meeting contact time"
               icon={CalendarCheck}
               value={`${m.offerings.fully_scheduled} / ${m.offerings.total}`}
               progress={percent(m.offerings.fully_scheduled, m.offerings.total)}
@@ -40,7 +40,7 @@ export function TermDashboard({ termId }: { termId: string }) {
               detail={
                 m.workload.not_configured > 0
                   ? `${m.workload.not_configured} without a configured workload policy`
-                  : 'Every scheduled faculty member has a policy'
+                  : 'Every faculty member with workload has a policy'
               }
             />
             <StatCard

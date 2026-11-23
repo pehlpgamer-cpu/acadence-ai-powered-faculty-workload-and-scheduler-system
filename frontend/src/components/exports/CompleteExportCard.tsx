@@ -22,9 +22,9 @@ export function CompleteExportCard({ termId }: { termId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Complete workload schedule</CardTitle>
+        <CardTitle>Complete workload</CardTitle>
         <CardDescription>
-          An index sheet linking every faculty and section timetable, the faculty workload sheet with
+          An index sheet linking each faculty and section workload sheet, the faculty workload sheet with
           limits and warnings, and a filterable list of every assignment.
         </CardDescription>
       </CardHeader>
