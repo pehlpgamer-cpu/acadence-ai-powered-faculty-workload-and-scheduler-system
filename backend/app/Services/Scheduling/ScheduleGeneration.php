@@ -77,7 +77,7 @@ final class ScheduleGeneration
 
     public function inputs(string $termId, ?array $sectionIds = null, bool $allTypes = false): array
     {
-        $offerings = CourseOffering::query()->where('academic_term_id', $termId)
+        $offerings = CourseOffering::query()->forTerm($termId)
             ->when($sectionIds !== null, fn ($query) => $query->whereIn('college_section_id', $sectionIds))
             ->with(['course', 'collegeSection.program'])->orderBy('id')->get();
         $faculty = User::role(RoleRecords::ROLES['professor']['name'])->orderBy('id')->pluck('id');
@@ -85,10 +85,11 @@ final class ScheduleGeneration
             ->whereIn('faculty_id', $faculty)->pluck('faculty_designation_id', 'faculty_id');
         $rooms = Room::query()->orderBy('id')->get(['id', 'room_type_id', 'capacity']);
         $courseIds = $offerings->pluck('course_id')->unique();
-        $schedules = WorkloadSchedule::query()->where('academic_term_id', $termId)->with('course:id,units')->orderBy('id')->get([
-            'id', 'day', 'time_start', 'time_end', 'is_on_site', 'is_locked', 'faculty_id', 'room_id', 'course_offering_id', 'workload_type_id', 'course_id',
+        $schedules = WorkloadSchedule::query()->forTerm($termId)->with(['courseOffering.collegeSection', 'course:id,units'])->orderBy('id')->get([
+            'id', 'day', 'time_start', 'time_end', 'is_on_site', 'is_locked', 'faculty_id', 'room_id', 'course_offering_id', 'workload_type_id', 'standalone_term_id', 'legacy_course_id',
         ]);
-        $sectionByOffering = CourseOffering::query()->where('academic_term_id', $termId)->pluck('college_section_id', 'id');
+        $schedules->each(fn (WorkloadSchedule $entry) => $entry->makeHidden('courseOffering'));
+        $sectionByOffering = CourseOffering::query()->forTerm($termId)->pluck('college_section_id', 'id');
         $offeringIds = array_fill_keys($offerings->modelKeys(), true);
         $movable = $allTypes && $sectionIds === null
             ? $schedules->filter(fn ($entry) => ! $entry->is_locked && $entry->course_offering_id === null

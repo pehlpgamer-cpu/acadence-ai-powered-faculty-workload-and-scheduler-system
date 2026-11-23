@@ -37,7 +37,7 @@ final class PersistGeneratedSchedule
             $offerings = collect($input['offerings'])->keyBy('id');
             $faculty = array_column($input['faculty'], 'id');
             $rooms = array_column($input['rooms'], 'id');
-            $entries = WorkloadSchedule::query()->where('academic_term_id', $term->id);
+            $entries = WorkloadSchedule::query()->forTerm($term->id);
             $blocks = collect($input['research_blocks'])->keyBy('id');
             $researchFaculty = collect($input['research_activities'])->pluck('faculty_id', 'id');
             $sectionScoped = ($settings['section_ids'] ?? null) !== null;

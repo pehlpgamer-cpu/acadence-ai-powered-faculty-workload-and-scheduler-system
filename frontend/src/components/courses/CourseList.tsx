@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Abilities } from '#/lib/auth'
-import { semesterLabels } from '#/lib/academic-terms'
 import { formatMinutes } from '#/lib/duration'
-import { coursesQueryOptions, yearLabel, type Course, type CourseFilters } from '#/lib/courses'
+import { coursesQueryOptions, type Course, type CourseFilters } from '#/lib/courses'
 import { useCan } from '#/hooks/use-auth'
 import { DataTable, type Column } from '#/components/common/DataTable'
 import { PagedListCard } from '#/components/common/PagedListCard'
@@ -12,12 +11,6 @@ import { SearchInput } from '#/components/common/SearchInput'
 const columns: Column<Course>[] = [
   { key: 'code', header: 'Code', className: 'font-medium whitespace-nowrap', cell: (c) => c.course_code },
   { key: 'description', header: 'Description', cell: (c) => c.course_description },
-  {
-    key: 'term',
-    header: 'Year · Semester',
-    className: 'whitespace-nowrap',
-    cell: (c) => `${yearLabel(c.college_year)} · ${semesterLabels[c.semester]}`,
-  },
   { key: 'units', header: 'Units', cell: (c) => c.units },
   { key: 'lecture', header: 'Lecture/wk', cell: (c) => formatMinutes(c.lecture_minutes) },
   { key: 'laboratory', header: 'Lab/wk', cell: (c) => formatMinutes(c.laboratory_minutes) },

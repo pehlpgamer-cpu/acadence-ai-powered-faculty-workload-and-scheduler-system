@@ -6,7 +6,9 @@ namespace App\Models;
 
 use Database\Factories\CourseOfferingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -22,7 +24,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * Eager load `course` and `workloadSchedules` before reading the minute
  * totals, otherwise each row runs extra queries.
  */
-#[Fillable(['academic_term_id', 'course_id', 'college_section_id', 'required_room_type_id'])]
+#[Fillable(['academic_term_id', 'course_id', 'college_section_id', 'required_room_type_id', 'exception_reason'])]
 #[Table(keyType: 'string', incrementing: false)]
 class CourseOffering extends Model
 {
@@ -30,14 +32,32 @@ class CourseOffering extends Model
     use HasFactory, HasUuids, SoftDeletes;
 
     /** @var list<string> */
-    protected $appends = ['required_minutes', 'scheduled_minutes'];
+    protected $appends = ['academic_term_id', 'required_minutes', 'scheduled_minutes'];
 
     /** Totals are exposed; the raw entries are not. */
     protected $hidden = ['workloadSchedules'];
 
     public function academicTerm(): BelongsTo
     {
-        return $this->belongsTo(AcademicTerm::class);
+        return $this->belongsTo(AcademicTerm::class, 'academic_term_id');
+    }
+
+    protected function academicTermId(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->collegeSection?->academic_term_id);
+    }
+
+    #[Scope]
+    protected function forTerm(Builder $query, string|array $term): void
+    {
+        $query->whereHas('collegeSection', fn (Builder $section) => $section->whereIn('academic_term_id', (array) $term));
+    }
+
+    public function save(array $options = []): bool
+    {
+        unset($this->attributes['academic_term_id']);
+
+        return parent::save($options);
     }
 
     public function course(): BelongsTo
@@ -47,7 +67,7 @@ class CourseOffering extends Model
 
     public function collegeSection(): BelongsTo
     {
-        return $this->belongsTo(CollegeSection::class);
+        return $this->belongsTo(CollegeSection::class)->withTrashed();
     }
 
     public function workloadSchedules(): HasMany

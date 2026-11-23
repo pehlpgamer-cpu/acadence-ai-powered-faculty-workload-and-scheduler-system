@@ -19,6 +19,7 @@ import { Route as AppAboutRouteImport } from './routes/_app/about'
 import { Route as AppAuditLogRouteImport } from './routes/_app/audit-log'
 import { Route as AppBuildingsRouteImport } from './routes/_app/buildings'
 import { Route as AppCoursesRouteImport } from './routes/_app/courses'
+import { Route as AppCurriculumRouteImport } from './routes/_app/curriculum'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppExportsRouteImport } from './routes/_app/exports'
 import { Route as AppFacultyDesignationsRouteImport } from './routes/_app/faculty-designations'
@@ -78,6 +79,11 @@ const AppCoursesRoute = AppCoursesRouteImport.update({
   path: '/courses',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCurriculumRoute = AppCurriculumRouteImport.update({
+  id: '/curriculum',
+  path: '/curriculum',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppDashboardRoute = AppDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -134,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/audit-log': typeof AppAuditLogRoute
   '/buildings': typeof AppBuildingsRoute
   '/courses': typeof AppCoursesRoute
+  '/curriculum': typeof AppCurriculumRoute
   '/dashboard': typeof AppDashboardRoute
   '/exports': typeof AppExportsRoute
   '/faculty-designations': typeof AppFacultyDesignationsRoute
@@ -154,6 +161,7 @@ export interface FileRoutesByTo {
   '/audit-log': typeof AppAuditLogRoute
   '/buildings': typeof AppBuildingsRoute
   '/courses': typeof AppCoursesRoute
+  '/curriculum': typeof AppCurriculumRoute
   '/dashboard': typeof AppDashboardRoute
   '/exports': typeof AppExportsRoute
   '/faculty-designations': typeof AppFacultyDesignationsRoute
@@ -176,6 +184,7 @@ export interface FileRoutesById {
   '/_app/audit-log': typeof AppAuditLogRoute
   '/_app/buildings': typeof AppBuildingsRoute
   '/_app/courses': typeof AppCoursesRoute
+  '/_app/curriculum': typeof AppCurriculumRoute
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/exports': typeof AppExportsRoute
   '/_app/faculty-designations': typeof AppFacultyDesignationsRoute
@@ -198,6 +207,7 @@ export interface FileRouteTypes {
     | '/audit-log'
     | '/buildings'
     | '/courses'
+    | '/curriculum'
     | '/dashboard'
     | '/exports'
     | '/faculty-designations'
@@ -218,6 +228,7 @@ export interface FileRouteTypes {
     | '/audit-log'
     | '/buildings'
     | '/courses'
+    | '/curriculum'
     | '/dashboard'
     | '/exports'
     | '/faculty-designations'
@@ -239,6 +250,7 @@ export interface FileRouteTypes {
     | '/_app/audit-log'
     | '/_app/buildings'
     | '/_app/courses'
+    | '/_app/curriculum'
     | '/_app/dashboard'
     | '/_app/exports'
     | '/_app/faculty-designations'
@@ -331,6 +343,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCoursesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/curriculum': {
+      id: '/_app/curriculum'
+      path: '/curriculum'
+      fullPath: '/curriculum'
+      preLoaderRoute: typeof AppCurriculumRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/dashboard': {
       id: '/_app/dashboard'
       path: '/dashboard'
@@ -402,6 +421,7 @@ interface AppRouteChildren {
   AppAuditLogRoute: typeof AppAuditLogRoute
   AppBuildingsRoute: typeof AppBuildingsRoute
   AppCoursesRoute: typeof AppCoursesRoute
+  AppCurriculumRoute: typeof AppCurriculumRoute
   AppDashboardRoute: typeof AppDashboardRoute
   AppExportsRoute: typeof AppExportsRoute
   AppFacultyDesignationsRoute: typeof AppFacultyDesignationsRoute
@@ -418,6 +438,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAuditLogRoute: AppAuditLogRoute,
   AppBuildingsRoute: AppBuildingsRoute,
   AppCoursesRoute: AppCoursesRoute,
+  AppCurriculumRoute: AppCurriculumRoute,
   AppDashboardRoute: AppDashboardRoute,
   AppExportsRoute: AppExportsRoute,
   AppFacultyDesignationsRoute: AppFacultyDesignationsRoute,

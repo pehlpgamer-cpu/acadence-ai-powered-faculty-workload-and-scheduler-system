@@ -23,9 +23,9 @@ final class DashboardMetrics
     /** @return array<string, mixed> */
     public static function forTerm(AcademicTerm $term, bool $withOperations): array
     {
-        $offerings = CourseOffering::query()->where('academic_term_id', $term->id)
+        $offerings = CourseOffering::query()->forTerm($term->id)
             ->with('course:id,lecture_minutes,laboratory_minutes')->get(['id', 'course_id']);
-        $scheduled = WorkloadSchedule::query()->where('academic_term_id', $term->id)->whereNotNull('course_offering_id')
+        $scheduled = WorkloadSchedule::query()->forTerm($term->id)->whereNotNull('course_offering_id')
             ->get(['course_offering_id', 'time_start', 'time_end'])
             ->groupBy('course_offering_id')
             ->map(fn ($entries): int => $entries->sum('duration_minutes'));
@@ -49,8 +49,8 @@ final class DashboardMetrics
                 'required_minutes' => $required->sum(),
                 'scheduled_minutes' => $scheduled->sum(),
             ],
-            'sections' => CollegeSection::query()->where('academic_term_id', $term->id)->count(),
-            'schedule_entries' => WorkloadSchedule::query()->where('academic_term_id', $term->id)->count(),
+            'sections' => CollegeSection::query()->forTerm($term->id)->count(),
+            'schedule_entries' => WorkloadSchedule::query()->forTerm($term->id)->count(),
             'faculty' => ['total' => $professors, 'designated' => $designated],
             'workload' => self::workload($term, $version),
             'version' => $version,

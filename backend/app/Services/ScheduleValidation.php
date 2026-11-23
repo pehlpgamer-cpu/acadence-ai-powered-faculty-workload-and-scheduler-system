@@ -61,7 +61,7 @@ final class ScheduleValidation
         }
 
         $overlap = WorkloadSchedule::query()
-            ->where('academic_term_id', $entry->academic_term_id)->where('day', $entry->day)
+            ->forTerm($entry->academic_term_id)->where('day', $entry->day)
             ->where('time_start', '<', $entry->time_end)->where('time_end', '>', $entry->time_start)
             ->when($entry->exists, fn ($query) => $query->whereKeyNot($entry->getKey()));
 
@@ -99,7 +99,7 @@ final class ScheduleValidation
 
     public static function assertContactTime(string $termId): void
     {
-        $incomplete = CourseOffering::query()->where('academic_term_id', $termId)->with(['course', 'workloadSchedules'])
+        $incomplete = CourseOffering::query()->forTerm($termId)->with(['course', 'workloadSchedules'])
             ->get()->filter(fn (CourseOffering $offering) => $offering->scheduled_minutes < $offering->required_minutes);
 
         if ($incomplete->isNotEmpty()) {

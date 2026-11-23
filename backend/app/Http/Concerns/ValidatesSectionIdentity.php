@@ -6,6 +6,7 @@ namespace App\Http\Concerns;
 
 use App\Enums\AcademicTermStatus;
 use App\Models\CollegeSection;
+use App\Models\CurriculumVersion;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -33,6 +34,7 @@ trait ValidatesSectionIdentity
             'academic_term_id' => [...$presence, 'uuid', Rule::exists('academic_terms', 'id')
                 ->where('status', AcademicTermStatus::Active->value)->whereNull('deleted_at')],
             'program_id' => [...$presence, 'uuid', Rule::exists('programs', 'id')->whereNull('deleted_at')],
+            'curriculum_version_id' => ['sometimes', 'required', 'uuid'],
             'college_year' => [...$presence, 'integer', 'in:1,2,3,4'],
             'section_number' => [...$presence, 'integer', 'min:1', 'max:99'],
             'section_code' => [...$presence, 'string', 'max:8', 'regex:/^[A-Z0-9]+$/'],
@@ -56,11 +58,28 @@ trait ValidatesSectionIdentity
                 $section = $section instanceof CollegeSection ? $section : null;
 
                 $termId = $this->input('academic_term_id', $section?->academic_term_id);
-                if ($section !== null && $termId !== $section->academic_term_id
+                $programId = $this->input('program_id', $section?->program_id);
+                $curriculumId = $this->input('curriculum_version_id', $section?->curriculum_version_id);
+                $year = (int) $this->input('college_year', $section?->college_year);
+                if ($section !== null && ($termId !== $section->academic_term_id
+                    || $programId !== $section->program_id || $year !== $section->college_year
+                    || $curriculumId !== $section->curriculum_version_id)
                     && $section->offerings()->withTrashed()->exists()) {
-                    $validator->errors()->add('academic_term_id', 'This section has course offerings and cannot move to another term.');
+                    $validator->errors()->add($termId !== $section->academic_term_id ? 'academic_term_id' : 'curriculum_version_id',
+                        'The term, program, year, and curriculum are fixed once the section has offerings.');
 
                     return;
+                }
+
+                $published = CurriculumVersion::query()->where('program_id', $programId)->where('status', 'published');
+                if ($curriculumId !== null) {
+                    $valid = (clone $published)->whereKey($curriculumId)->exists()
+                        || ($curriculumId === $section?->curriculum_version_id && $programId === $section?->program_id);
+                    if (! $valid) {
+                        $validator->errors()->add('curriculum_version_id', 'Choose a published curriculum for this program.');
+                    }
+                } elseif ($section === null || $published->exists()) {
+                    $validator->errors()->add('curriculum_version_id', 'Choose a published curriculum for this section.');
                 }
 
                 $duplicate = CollegeSection::query()

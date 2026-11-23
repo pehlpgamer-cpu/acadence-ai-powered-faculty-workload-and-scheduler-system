@@ -6,6 +6,7 @@ namespace Database\Seeders;
 
 use App\Models\AcademicTerm;
 use App\Models\CollegeSection;
+use App\Models\CurriculumVersion;
 use App\Models\Program;
 use Illuminate\Database\Seeder;
 
@@ -19,6 +20,7 @@ class CollegeSectionSeeder extends Seeder
             return;
         }
 
+        $curriculumId = CurriculumVersion::query()->where('program_id', $program->id)->where('version', 1)->value('id');
         $terms = AcademicTerm::query()->active()->where('academic_year', '2026-2027')->whereIn('semester', [1, 2])->get();
         foreach ($terms as $term) {
             foreach (range(1, 4) as $year) {
@@ -30,7 +32,7 @@ class CollegeSectionSeeder extends Seeder
                             'college_year' => $year,
                             'section_code' => "F{$number}",
                         ],
-                        ['section_number' => $number, 'student_quantity' => 40],
+                        ['section_number' => $number, 'student_quantity' => 40, 'curriculum_version_id' => $curriculumId],
                     );
                 }
             }

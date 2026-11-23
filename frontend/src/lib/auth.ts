@@ -42,6 +42,7 @@ export const Abilities = {
   COURSE_OFFERINGS_UPDATE: 'course-offerings.update',
   COURSE_OFFERINGS_DELETE: 'course-offerings.delete',
   PROGRAMS_INDEX: 'programs.index',
+  PROGRAMS_UPDATE: 'programs.update',
   BUILDINGS_INDEX: 'buildings.index',
   BUILDINGS_CREATE: 'buildings.create',
   BUILDINGS_UPDATE: 'buildings.update',

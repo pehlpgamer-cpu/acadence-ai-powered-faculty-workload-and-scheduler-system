@@ -11,6 +11,7 @@ class CollegeSectionResource extends JsonApiResource
     public $attributes = [
         'academic_term_id',
         'program_id',
+        'curriculum_version_id',
         'label',
         'college_year',
         'section_number',

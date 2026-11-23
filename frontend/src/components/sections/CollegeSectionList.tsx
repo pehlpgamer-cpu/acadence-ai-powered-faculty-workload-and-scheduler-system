@@ -47,6 +47,7 @@ export function CollegeSectionList({
   const columns: Column<CollegeSection>[] = [
     { key: 'label', header: 'Section', className: 'font-medium whitespace-nowrap', cell: (s) => s.label },
     { key: 'program', header: 'Program', cell: (s) => programName.get(s.program_id) ?? '—' },
+    { key: 'curriculum', header: 'Curriculum', cell: (s) => s.curriculum_version ? 'v' + s.curriculum_version.version + ' - ' + s.curriculum_version.name : 'Unassigned' },
     { key: 'year', header: 'Year', className: 'whitespace-nowrap', cell: (s) => yearLabel(s.college_year) },
     { key: 'students', header: 'Students', cell: (s) => s.student_quantity },
   ]

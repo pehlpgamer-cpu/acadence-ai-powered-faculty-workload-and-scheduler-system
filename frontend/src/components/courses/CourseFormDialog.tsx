@@ -1,11 +1,10 @@
 import { minutesToHours } from '#/lib/duration'
-import { parseCourseForm, semesterOptions, yearOptions, type Course } from '#/lib/courses'
+import { parseCourseForm, type Course } from '#/lib/courses'
 import { useSaveCourse } from '#/hooks/use-courses'
 import { useFormSubmit } from '#/hooks/use-form-submit'
 import { FormAlert } from '#/components/common/FormAlert'
 import { FormDialog } from '#/components/common/FormDialog'
 import { FormField } from '#/components/common/FormField'
-import { SelectField } from '#/components/common/SelectField'
 import { SubmitButton } from '#/components/common/SubmitButton'
 import { FieldGroup } from '#/components/ui/field'
 
@@ -65,24 +64,6 @@ function CourseForm({ course, onSaved }: { course: Course | null; onSaved: () =>
           defaultValue={course?.course_description}
           error={errors.course_description}
         />
-        <div className="grid grid-cols-2 gap-4">
-          <SelectField
-            name="college_year"
-            label="Year level"
-            placeholder="Pick a year"
-            options={yearOptions}
-            defaultValue={course ? String(course.college_year) : ''}
-            error={errors.college_year}
-          />
-          <SelectField
-            name="semester"
-            label="Semester"
-            placeholder="Pick a semester"
-            options={semesterOptions}
-            defaultValue={course ? String(course.semester) : ''}
-            error={errors.semester}
-          />
-        </div>
         <div className="grid grid-cols-3 gap-4">
           <FormField
             name="lecture_hours"

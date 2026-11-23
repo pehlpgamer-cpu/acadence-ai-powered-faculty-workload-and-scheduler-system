@@ -7,6 +7,7 @@ namespace Database\Seeders;
 use App\Models\AcademicTerm;
 use App\Models\Building;
 use App\Models\CollegeSection;
+use App\Models\CurriculumVersion;
 use App\Models\Course;
 use App\Models\CourseOffering;
 use App\Models\FacultyDesignation;
@@ -140,6 +141,7 @@ class WorkloadScheduleSeeder extends Seeder
         }
 
         $program = Program::query()->where('code', 'BSIT')->firstOrFail();
+        $curriculumId = CurriculumVersion::query()->where('program_id', $program->id)->where('version', 1)->value('id');
         $sections = [];
         foreach (['F1', 'F2', 'F3', 'F4'] as $index => $code) {
             $sections[$code] = CollegeSection::query()->firstOrCreate([
@@ -147,7 +149,7 @@ class WorkloadScheduleSeeder extends Seeder
                 'program_id' => $program->id,
                 'college_year' => 3,
                 'section_code' => $code,
-            ], ['section_number' => $index + 1, 'student_quantity' => 40])->id;
+            ], ['section_number' => $index + 1, 'student_quantity' => 40, 'curriculum_version_id' => $curriculumId])->id;
         }
 
         foreach (self::COURSES as [$section, $code, $description, $units, $instructor, $meetings]) {
@@ -163,14 +165,11 @@ class WorkloadScheduleSeeder extends Seeder
                 'laboratory_minutes' => $minutes['laboratory'],
                 'total_minutes' => array_sum($minutes) * 18,
                 'units' => $units,
-                'semester' => 1,
-                'college_year' => 3,
             ]);
             $offering = CourseOffering::query()->firstOrCreate([
-                'academic_term_id' => $term->id,
                 'course_id' => $course->id,
                 'college_section_id' => $sections[$section],
-            ]);
+            ], ['exception_reason' => 'Section-specific demo timetable.']);
 
             foreach ($meetings as [$day, $start, $end, $room]) {
                 $identity = [
@@ -195,7 +194,9 @@ class WorkloadScheduleSeeder extends Seeder
 
     private function seedEntry(array $identity, array $attributes): void
     {
-        if (! WorkloadSchedule::query()->where($identity)->exists()) {
+        $term = $identity['academic_term_id'];
+        $lookup = array_diff_key($identity, ['academic_term_id' => true]);
+        if (! WorkloadSchedule::query()->forTerm($term)->where($lookup)->exists()) {
             $entry = new WorkloadSchedule($identity + $attributes);
             ScheduleValidation::validate($entry);
             $entry->save();

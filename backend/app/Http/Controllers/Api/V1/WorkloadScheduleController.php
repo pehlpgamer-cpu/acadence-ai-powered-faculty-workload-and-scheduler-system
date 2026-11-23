@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 use Spatie\QueryBuilder\AllowedFilter;
+use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\QueryBuilder;
 
 class WorkloadScheduleController
@@ -45,20 +46,23 @@ class WorkloadScheduleController
             $request->ownEntriesOnly(),
             fn ($query) => $query->where('faculty_id', $request->user()->getKey()),
         ))
-            ->with(['faculty:id,name', 'room:id,name', 'course:id,course_code', 'courseOffering.collegeSection.program'])
+            ->with(['faculty:id,name', 'room:id,name', 'courseOffering.collegeSection.program', 'course:id,course_code'])
             ->allowedFilters(
-                AllowedFilter::exact('academic_term_id'),
+                AllowedFilter::callback('academic_term_id', fn ($query, $value) => $query->forTerm($value)),
                 AllowedFilter::exact('faculty_id'),
                 AllowedFilter::exact('workload_type_id'),
-                AllowedFilter::exact('course_id'),
+                AllowedFilter::callback('course_id', fn ($query, $value) => $query->forCourse($value)),
                 AllowedFilter::exact('course_offering_id'),
                 AllowedFilter::exact('room_id'),
             )
             ->defaultSort('faculty_id')
-            ->allowedSorts('faculty_id', 'workload_type_id', 'course_id', 'room_id', 'day', 'time_start')
+            ->allowedSorts('faculty_id', 'workload_type_id', 'room_id', 'day', 'time_start',
+                AllowedSort::callback('course_id', fn ($query, bool $descending) => $query->orderByRaw(
+                    'coalesce(legacy_course_id, (select course_id from course_offerings where id = workload_schedules.course_offering_id)) '.($descending ? 'desc' : 'asc'),
+                )))
             ->paginate()
             ->through(function (WorkloadSchedule $entry): WorkloadSchedule {
-                $entry->courseOffering?->setAppends([]);
+                $entry->courseOffering?->setAppends(['academic_term_id']);
 
                 return $entry;
             })
@@ -97,7 +101,7 @@ class WorkloadScheduleController
             ->where('academic_term_id', $entry->academic_term_id)
             ->where('faculty_id', $entry->faculty_id)->first(['faculty_designation_id', 'designation_name']);
         $policy = WorkloadPolicies::limits($entry->academic_term_id, $designation?->faculty_designation_id);
-        $schedules = WorkloadSchedule::query()->where('academic_term_id', $entry->academic_term_id)
+        $schedules = WorkloadSchedule::query()->forTerm($entry->academic_term_id)
             ->where('faculty_id', $entry->faculty_id);
 
         $teaching = $policy === null ? null : WorkloadPolicies::assessTeaching($schedules, $policy, $entry);
@@ -168,7 +172,7 @@ class WorkloadScheduleController
         $isSuccessful = DB::transaction(
             callback: function () use ($workloadSchedule) {
                 $term = AcademicTerm::query()->lockForUpdate()->findOrFail($workloadSchedule->academic_term_id);
-                $entry = WorkloadSchedule::query()->where('academic_term_id', $term->id)->lockForUpdate()->findOrFail($workloadSchedule->id);
+                $entry = WorkloadSchedule::query()->forTerm($term->id)->lockForUpdate()->findOrFail($workloadSchedule->id);
                 ScheduleVersions::draft($term, request()->user()->id);
 
                 return $entry->delete();
@@ -196,7 +200,7 @@ class WorkloadScheduleController
 
         DB::transaction(function () use ($workloadSchedule): void {
             $term = AcademicTerm::query()->lockForUpdate()->findOrFail($workloadSchedule->academic_term_id);
-            $entry = WorkloadSchedule::onlyTrashed()->where('academic_term_id', $term->id)->lockForUpdate()->findOrFail($workloadSchedule->id);
+            $entry = WorkloadSchedule::onlyTrashed()->forTerm($term->id)->lockForUpdate()->findOrFail($workloadSchedule->id);
             ScheduleVersions::draft($term, request()->user()->id);
             ScheduleValidation::validate($entry);
             $this->assertTeachingCapacity($entry);
@@ -242,7 +246,7 @@ class WorkloadScheduleController
             return;
         }
 
-        $schedules = WorkloadSchedule::query()->where('academic_term_id', $entry->academic_term_id)
+        $schedules = WorkloadSchedule::query()->forTerm($entry->academic_term_id)
             ->where('faculty_id', $entry->faculty_id);
         WorkloadPolicies::assertWithinLimit(WorkloadPolicies::assessTeaching($schedules, $policy, $entry), 'faculty_id', 'Teaching workload');
     }

@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[Fillable([
     'academic_term_id',
     'program_id',
+    'curriculum_version_id',
     'student_quantity',
     'section_number',
     'section_code',
@@ -49,6 +50,11 @@ class CollegeSection extends Model
     public function program(): BelongsTo
     {
         return $this->belongsTo(Program::class);
+    }
+
+    public function curriculumVersion(): BelongsTo
+    {
+        return $this->belongsTo(CurriculumVersion::class);
     }
 
     public function offerings(): HasMany

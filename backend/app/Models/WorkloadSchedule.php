@@ -6,6 +6,8 @@ namespace App\Models;
 
 use App\Observers\WorkloadScheduleObserver;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -17,6 +19,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
     'academic_term_id',
+    'standalone_term_id',
+    'legacy_course_id',
     'is_on_site',
     'is_locked',
     'time_start',
@@ -34,6 +38,64 @@ class WorkloadSchedule extends Model
 {
     /** @use HasFactory<\Database\Factories\WorkloadScheduleFactory> */
     use SoftDeletes, HasFactory, HasUuids;
+
+    protected $appends = ['academic_term_id', 'course_id'];
+
+    protected $hidden = ['standalone_term_id', 'legacy_course_id'];
+
+    #[Scope]
+    protected function forTerm(Builder $query, string|array|null $term): void
+    {
+        $query->where(fn (Builder $rows) => $rows->whereIn('standalone_term_id', (array) $term)
+            ->orWhereHas('courseOffering', fn (Builder $offering) => $offering->forTerm((array) $term)));
+    }
+
+    #[Scope]
+    protected function forCourse(Builder $query, string|array $course): void
+    {
+        $query->where(fn (Builder $rows) => $rows->whereIn('legacy_course_id', (array) $course)
+            ->orWhereHas('courseOffering', fn (Builder $offering) => $offering->whereIn('course_id', (array) $course)));
+    }
+
+    protected function academicTermId(): Attribute
+    {
+        return Attribute::get(function (?string $stored): ?string {
+            if ($stored !== null && $this->isDirty('academic_term_id')) {
+                return $stored;
+            }
+            if ($this->course_offering_id !== null) {
+                return $this->resolvedOffering()?->academic_term_id;
+            }
+
+            return $this->standalone_term_id ?? $stored
+                ?? CourseOffering::withTrashed()->find($this->getRawOriginal('course_offering_id'))?->academic_term_id;
+        });
+    }
+
+    protected function courseId(): Attribute
+    {
+        return Attribute::get(fn (?string $stored): ?string => $this->course_offering_id === null
+            ? ($this->isDirty('course_id') ? $stored : $this->legacy_course_id ?? $stored)
+            : $this->resolvedOffering()?->course_id);
+    }
+
+    public function save(array $options = []): bool
+    {
+        $this->standalone_term_id = $this->course_offering_id === null ? $this->academic_term_id : null;
+        $this->legacy_course_id = $this->course_offering_id === null ? $this->course_id : null;
+        unset($this->attributes['academic_term_id'], $this->attributes['course_id']);
+
+        return parent::save($options);
+    }
+
+    private function resolvedOffering(): ?CourseOffering
+    {
+        if ($this->relationLoaded('courseOffering') && $this->getRelation('courseOffering')?->id !== $this->course_offering_id) {
+            $this->unsetRelation('courseOffering');
+        }
+
+        return $this->courseOffering;
+    }
 
     protected function casts(): array
     {
@@ -74,7 +136,7 @@ class WorkloadSchedule extends Model
      */
     public function courseOffering(): BelongsTo
     {
-        return $this->belongsTo(CourseOffering::class);
+        return $this->belongsTo(CourseOffering::class)->withTrashed();
     }
 
     /**

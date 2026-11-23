@@ -41,7 +41,7 @@ final class CollegeSectionController
     {
         // IndexCollegeSectionRequest checks CollegeSectionPolicy::viewAny() and requires a term.
         $response = QueryBuilder::for(CollegeSection::class)
-            ->with('program')
+            ->with(['program', 'curriculumVersion:id,name,version,status'])
             ->allowedFilters(
                 AllowedFilter::exact('academic_term_id'),
                 AllowedFilter::exact('id'),
@@ -71,7 +71,7 @@ final class CollegeSectionController
             attempts: 2
         );
 
-        return response()->json(CollegeSectionResource::make($collegeSection->load('program')), 201);
+        return response()->json(CollegeSectionResource::make($collegeSection->load(['program', 'curriculumVersion:id,name,version,status'])), 201);
     }
 
     /**
@@ -82,7 +82,7 @@ final class CollegeSectionController
     {
         Gate::authorize('view', $collegeSection);
 
-        return response()->json(CollegeSectionResource::make($collegeSection->load('program')));
+        return response()->json(CollegeSectionResource::make($collegeSection->load(['program', 'curriculumVersion:id,name,version,status'])));
     }
 
     /**
@@ -98,7 +98,7 @@ final class CollegeSectionController
             attempts: 2
         );
 
-        return response()->json(CollegeSectionResource::make($collegeSection->refresh()->load('program')));
+        return response()->json(CollegeSectionResource::make($collegeSection->refresh()->load(['program', 'curriculumVersion:id,name,version,status'])));
     }
 
     /**
@@ -113,7 +113,7 @@ final class CollegeSectionController
             attempts: 2
         );
 
-        return response()->json(CollegeSectionResource::make($collegeSection->refresh()->load('program')));
+        return response()->json(CollegeSectionResource::make($collegeSection->refresh()->load(['program', 'curriculumVersion:id,name,version,status'])));
     }
 
     /**

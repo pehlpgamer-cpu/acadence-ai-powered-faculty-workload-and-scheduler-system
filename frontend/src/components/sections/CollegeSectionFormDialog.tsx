@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { curriculumsQueryOptions } from '#/lib/curriculum'
 import { useQuery } from '@tanstack/react-query'
 import { yearOptions } from '#/lib/courses'
 import { parseCollegeSectionForm, type CollegeSection } from '#/lib/college-sections'
@@ -40,6 +42,9 @@ export function CollegeSectionFormDialog({ open, termId, section, onOpenChange }
 type FormProps = { termId: string; section: CollegeSection | null; onSaved: () => void }
 
 function CollegeSectionForm({ termId, section, onSaved }: FormProps) {
+  const [programId, setProgramId] = useState(section?.program_id ?? '')
+  const [curriculumId, setCurriculumId] = useState(section?.curriculum_version_id ?? '')
+  const curriculum = useQuery(curriculumsQueryOptions(programId))
   const programs = useQuery(programsQueryOptions())
   const save = useSaveCollegeSection(section?.id ?? null, termId)
   const { errors, formError, onSubmit } = useFormSubmit(save, parseCollegeSectionForm, onSaved)
@@ -55,9 +60,19 @@ function CollegeSectionForm({ termId, section, onSaved }: FormProps) {
           placeholder={programs.isPending ? 'Loading programs…' : 'Pick a program'}
           disabled={programs.isPending}
           options={programOptions}
-          defaultValue={section?.program_id ?? ''}
+          value={programId}
+          onChange={(event) => { setProgramId(event.target.value); setCurriculumId('') }}
           error={errors.program_id}
         />
+        <FormAlert message={curriculum.isError ? 'Could not load curriculum versions.' : null} />
+        <SelectField name="curriculum_version_id" label="Curriculum version"
+          placeholder="Pick a published version" value={curriculumId}
+          disabled={!programId || curriculum.isPending}
+          description={programId && curriculum.isSuccess && !curriculum.data.some((version) => version.status === 'published' || version.id === section?.curriculum_version_id) ? 'Publish a version in Curriculum first.' : undefined}
+          options={(curriculum.data ?? []).filter((version) => version.status === 'published' || version.id === section?.curriculum_version_id)
+            .map((version) => ({ value: version.id, label: 'v' + version.version + ' - ' + version.name }))}
+          onChange={(event) => setCurriculumId(event.target.value)}
+          error={errors.curriculum_version_id} />
         <div className="grid grid-cols-2 gap-4">
           <SelectField
             name="college_year"

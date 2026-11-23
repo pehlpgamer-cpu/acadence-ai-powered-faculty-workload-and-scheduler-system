@@ -1,7 +1,7 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { z } from 'zod'
 import { api, PICKER_PAGE_SIZE, type Page } from '#/lib/api'
-import { semesterLabels, type Semester } from '#/lib/academic-terms'
+import { semesterLabels } from '#/lib/academic-terms'
 import { hoursToMinutes } from '#/lib/duration'
 import { formNumber, formText } from '#/lib/validation'
 
@@ -19,8 +19,6 @@ export type Course = {
   weekly_minutes: number
   total_minutes: number
   units: number
-  semester: Semester
-  college_year: CollegeYear
 }
 
 const hours = (label: string, max: number) =>
@@ -48,8 +46,6 @@ export const courseSchema = z.object({
   lecture_minutes: hours('Lecture hours', 50),
   laboratory_minutes: hours('Laboratory hours', 50),
   total_minutes: hours('Total hours', 1000),
-  semester: z.literal([1, 2, 3], 'Pick a semester'),
-  college_year: z.literal(collegeYears, 'Pick a year level'),
 })
 export type CourseInput = z.output<typeof courseSchema>
 
@@ -61,8 +57,6 @@ export function parseCourseForm(form: FormData) {
     lecture_minutes: formNumber(form, 'lecture_hours'),
     laboratory_minutes: formNumber(form, 'laboratory_hours'),
     total_minutes: formNumber(form, 'total_hours'),
-    semester: formNumber(form, 'semester'),
-    college_year: formNumber(form, 'college_year'),
   })
 }
 
@@ -97,13 +91,22 @@ export const coursesQueryOptions = (filters: CourseFilters) =>
     placeholderData: keepPreviousData,
   })
 
-/** Whole catalog (up to 100) for pickers such as the offering form. */
+/** Whole catalog for pickers such as the offering form. */
 export const courseOptionsQueryOptions = () =>
   queryOptions({
     queryKey: courseKeys.options(),
-    queryFn: async ({ signal }) =>
-      (await api.get<Page<Course>>('/courses', { signal, params: { per_page: PICKER_PAGE_SIZE } }))
-        .data.data,
+    queryFn: async ({ signal }) => {
+      const courses: Course[] = []
+      let page = 1
+      let lastPage = 1
+      do {
+        const { data } = await api.get<Page<Course>>('/courses', { signal, params: { page, per_page: PICKER_PAGE_SIZE } })
+        courses.push(...data.data)
+        lastPage = data.last_page
+        page++
+      } while (page <= lastPage)
+      return courses
+    },
     staleTime: 60_000,
   })
 

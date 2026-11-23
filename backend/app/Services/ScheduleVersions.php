@@ -95,7 +95,7 @@ final class ScheduleVersions
         if ($validate) {
             ScheduleValidation::assertContactTime($termId);
         }
-        $schedules = WorkloadSchedule::query()->where('academic_term_id', $termId);
+        $schedules = WorkloadSchedule::query()->forTerm($termId);
         $entries = (clone $schedules)->with([
             'faculty:id,name', 'room', 'workloadType:id,type', 'courseOffering.course', 'courseOffering.collegeSection.program',
         ])->orderBy('id')->get();
@@ -104,7 +104,7 @@ final class ScheduleVersions
             if ($validate) {
                 ScheduleValidation::validate($entry);
             }
-            $entry->courseOffering?->setAppends([]);
+            $entry->courseOffering?->setAppends(['academic_term_id']);
         }
 
         $assignments = DB::table('faculty_designation_assignments')

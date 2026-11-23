@@ -39,8 +39,10 @@ final class CourseController
         $response = QueryBuilder::for(Course::class)
             ->allowedFilters(
                 AllowedFilter::partial('course_code'),
-                AllowedFilter::exact('semester'),
-                AllowedFilter::exact('college_year'),
+                AllowedFilter::callback('semester', fn (Builder $query, mixed $value) => $query->whereIn('courses.id',
+                    DB::table('curriculum_placements')->whereIn('semester', (array) $value)->select('course_id'))),
+                AllowedFilter::callback('college_year', fn (Builder $query, mixed $value) => $query->whereIn('courses.id',
+                    DB::table('curriculum_placements')->whereIn('college_year', (array) $value)->select('course_id'))),
                 AllowedFilter::callback('search', function (Builder $query, mixed $value): void {
                     // Spatie splits filter values on commas; rejoin them. whereLike ignores case on every driver.
                     $like = '%'.trim(is_array($value) ? implode(',', $value) : (string) $value).'%';
@@ -50,7 +52,7 @@ final class CourseController
                 }),
             )
             ->defaultSort('course_code')
-            ->allowedSorts('course_code', 'course_description', 'lecture_minutes', 'laboratory_minutes', 'total_minutes', 'units', 'semester', 'college_year')
+            ->allowedSorts('course_code', 'course_description', 'lecture_minutes', 'laboratory_minutes', 'total_minutes', 'units')
             ->paginate($this->perPage())
             ->appends(request()->query());
 
@@ -64,7 +66,7 @@ final class CourseController
     {
         $course = DB::transaction(
             callback: function () use ($request) {
-                return Course::query()->create($request->validated());
+                return Course::query()->create($request->safe()->except(['semester', 'college_year']));
             },
             attempts: 2
         );
@@ -91,7 +93,7 @@ final class CourseController
     {
         DB::transaction(
             callback: function () use ($request, $course) {
-                $course->update($request->validated());
+                $course->update($request->safe()->except(['semester', 'college_year']));
             },
             attempts: 2
         );
@@ -107,7 +109,7 @@ final class CourseController
     {
         // ReplaceCourseRequest already checks CoursePolicy::replace().
         DB::transaction(
-            callback: fn () => $course->update($request->validated()),
+            callback: fn () => $course->update($request->safe()->except(['semester', 'college_year'])),
             attempts: 2
         );
 

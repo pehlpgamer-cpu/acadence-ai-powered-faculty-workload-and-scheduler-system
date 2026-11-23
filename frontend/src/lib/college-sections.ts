@@ -11,6 +11,8 @@ export type CollegeSection = {
   id: string
   academic_term_id: string
   program_id: string
+  curriculum_version_id: string | null
+  curriculum_version?: { id: string; name: string; version: number; status: string } | null
   label: string
   college_year: CollegeYear
   section_number: number
@@ -23,6 +25,7 @@ export type CollegeSectionPage = Page<CollegeSection>
 // Mirrors App\Http\Concerns\ValidatesSectionIdentity. The term comes from the header.
 export const collegeSectionSchema = z.object({
   program_id: z.uuid('Pick a program'),
+  curriculum_version_id: z.uuid('Pick a curriculum version'),
   college_year: z.literal(collegeYears, 'Pick a year level'),
   section_number: z.number('Enter a number').int('Whole numbers only').min(1, 'Min 1').max(99, 'Max 99'),
   section_code: z
@@ -43,6 +46,7 @@ export type CollegeSectionInput = z.output<typeof collegeSectionSchema>
 export function parseCollegeSectionForm(form: FormData) {
   return collegeSectionSchema.safeParse({
     program_id: formText(form, 'program_id'),
+    curriculum_version_id: formText(form, 'curriculum_version_id'),
     college_year: formNumber(form, 'college_year'),
     section_number: formNumber(form, 'section_number'),
     section_code: formText(form, 'section_code'),

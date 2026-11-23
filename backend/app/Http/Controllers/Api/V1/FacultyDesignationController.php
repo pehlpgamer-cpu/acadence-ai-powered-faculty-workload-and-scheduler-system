@@ -82,7 +82,7 @@ final class FacultyDesignationController
             ->where('academic_term_id', $academicTerm->id)->where('faculty_id', $user->id)
             ->first(['faculty_designation_id', 'designation_name']);
 
-        $schedules = WorkloadSchedule::query()->where('academic_term_id', $academicTerm->id)
+        $schedules = WorkloadSchedule::query()->forTerm($academicTerm->id)
             ->where('faculty_id', $user->id);
         $policy = WorkloadPolicies::limits($academicTerm->id, $assignment?->faculty_designation_id);
         $canReadWorkload = Gate::allows('viewAny', WorkloadSchedule::class)

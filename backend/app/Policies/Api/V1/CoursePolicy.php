@@ -7,6 +7,7 @@ namespace App\Policies\Api\V1;
 use App\Models\Course;
 use App\Models\User;
 use App\Permissions\V1\Abilities;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Auth\Access\Response;
 
 final class CoursePolicy
@@ -42,8 +43,12 @@ final class CoursePolicy
             return Response::deny();
         }
 
-        return $course->offerings()->exists()
-            ? Response::deny('This course has term offerings. Remove them first.')
+        if ($course->offerings()->exists()) {
+            return Response::deny('This course has term offerings. Remove them first.');
+        }
+
+        return DB::table('curriculum_placements')->where('course_id', $course->id)->exists()
+            ? Response::deny('This course is part of a curriculum version.')
             : Response::allow();
     }
 

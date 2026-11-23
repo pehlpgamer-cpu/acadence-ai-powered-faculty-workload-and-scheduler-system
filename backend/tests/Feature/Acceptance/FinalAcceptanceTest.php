@@ -92,10 +92,12 @@ test('final acceptance: designations, generation, workload limits, blocking conf
     $lecture = RoomType::query()->create(['type' => 'Lecture']);
     $room = Room::query()->create(['name' => 'CL 1', 'capacity' => 40, 'room_type_id' => $lecture->id, 'building_id' => Building::factory()->create()->id]);
     $this->postJson('/api/v1/course-offerings', [
-        'academic_term_id' => $term->id, 'course_id' => $web->id, 'college_section_id' => $section->id, 'required_room_type_id' => $lecture->id,
+        'academic_term_id' => $term->id, 'course_id' => $web->id, 'college_section_id' => $section->id,
+        'exception_reason' => 'Acceptance fixture.', 'required_room_type_id' => $lecture->id,
     ])->assertCreated();
     $this->postJson('/api/v1/course-offerings', [
         'academic_term_id' => $term->id, 'course_id' => $security->id, 'college_section_id' => $section->id,
+        'exception_reason' => 'Acceptance fixture.',
     ])->assertCreated();
     $webOffering = CourseOffering::query()->where('course_id', $web->id)->value('id');
     $securityOffering = CourseOffering::query()->where('course_id', $security->id)->value('id');

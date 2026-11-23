@@ -52,7 +52,7 @@ trait LinksScheduleToOffering
 
             $termId = $this->input('academic_term_id', $schedule?->academic_term_id);
 
-            if (! CourseOffering::query()->whereKey($offeringId)->where('academic_term_id', $termId)->exists()) {
+            if (! CourseOffering::query()->whereKey($offeringId)->forTerm($termId)->exists()) {
                 $validator->errors()->add('course_offering_id', 'The course offering belongs to a different academic term.');
             }
         };

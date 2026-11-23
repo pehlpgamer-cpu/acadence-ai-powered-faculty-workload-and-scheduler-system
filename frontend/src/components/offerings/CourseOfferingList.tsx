@@ -24,6 +24,7 @@ const columns: Column<CourseOffering>[] = [
       <div className="min-w-48">
         <div className="font-medium">{o.course.course_code}</div>
         <div className="text-sm text-muted-foreground">{o.course.course_description}</div>
+        {o.exception_reason && <div className="mt-1 text-xs text-muted-foreground">Off-cycle: {o.exception_reason}</div>}
       </div>
     ),
   },

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Const\RoleRecords;
 use App\Models\AcademicTerm;
 use App\Models\CollegeSection;
+use App\Models\CurriculumVersion;
 use App\Models\Program;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
@@ -17,6 +18,7 @@ beforeEach(function (): void {
 
     $this->term = AcademicTerm::factory()->create();
     $this->bsit = Program::factory()->create(['code' => 'BSIT']);
+    $this->curriculum = sectionCurriculum($this->bsit);
 });
 
 function actAs(string $role): User
@@ -28,11 +30,17 @@ function actAs(string $role): User
     return $user;
 }
 
+function sectionCurriculum(Program $program): CurriculumVersion
+{
+    return CurriculumVersion::create(['program_id' => $program->id, 'version' => 1, 'name' => 'Initial', 'status' => 'published']);
+}
+
 function sectionPayload(array $overrides = []): array
 {
     return [
         'academic_term_id' => test()->term->id,
         'program_id' => test()->bsit->id,
+        'curriculum_version_id' => test()->curriculum->id,
         'college_year' => 3,
         'section_number' => 3,
         'section_code' => 'F3',
@@ -108,8 +116,10 @@ describe('section identity', function (): void {
             'academic_term_id' => AcademicTerm::factory()->create()->id,
         ]))->assertCreated();
 
+        $program = Program::factory()->create();
         $this->postJson('/api/v1/college-sections', sectionPayload([
-            'program_id' => Program::factory()->create()->id,
+            'program_id' => $program->id,
+            'curriculum_version_id' => sectionCurriculum($program)->id,
         ]))->assertCreated();
     });
 

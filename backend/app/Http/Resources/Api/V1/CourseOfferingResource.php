@@ -14,6 +14,7 @@ class CourseOfferingResource extends JsonApiResource
         'college_section_id',
         'required_minutes',
         'required_room_type_id',
+        'exception_reason',
         'scheduled_minutes',
     ];
 

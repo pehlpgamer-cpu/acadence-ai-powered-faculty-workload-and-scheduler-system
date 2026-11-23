@@ -7,6 +7,7 @@ namespace App\Http\Concerns;
 use App\Enums\AcademicTermStatus;
 use App\Models\CollegeSection;
 use App\Models\CourseOffering;
+use App\Services\CurriculumOfferings;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -32,6 +33,7 @@ trait ValidatesCourseOffering
                 : ['prohibited'],
             'course_id' => [...$presence, 'uuid', Rule::exists('courses', 'id')->whereNull('deleted_at')],
             'college_section_id' => [...$presence, 'uuid', Rule::exists('college_sections', 'id')->whereNull('deleted_at')],
+            'exception_reason' => ['sometimes', 'nullable', 'string', 'max:500'],
             'required_room_type_id' => ['nullable', 'uuid', Rule::exists('room_types', 'id')->withoutTrashed()],
         ];
     }
@@ -64,12 +66,12 @@ trait ValidatesCourseOffering
                 $courseId = $this->input('course_id', $offering?->course_id);
                 $sectionId = $this->input('college_section_id', $offering?->college_section_id);
 
-                $sectionInTerm = CollegeSection::query()
+                $section = CollegeSection::query()
                     ->whereKey($sectionId)
                     ->where('academic_term_id', $termId)
-                    ->exists();
+                    ->first();
 
-                if (! $sectionInTerm) {
+                if ($section === null) {
                     $validator->errors()->add('college_section_id', 'The section must belong to the same academic term.');
 
                     return;
@@ -84,8 +86,12 @@ trait ValidatesCourseOffering
                     return;
                 }
 
+                if (! CurriculumOfferings::matchingCourses($section)->whereKey($courseId)->exists() &&
+                    trim((string) $this->input('exception_reason', $moved ? null : $offering?->exception_reason)) === '') {
+                    $validator->errors()->add('exception_reason', 'Explain why this course is offered outside the section curriculum.');
+                }
+
                 $duplicate = CourseOffering::query()
-                    ->where('academic_term_id', $termId)
                     ->where('course_id', $courseId)
                     ->where('college_section_id', $sectionId)
                     ->when($offering, fn ($query) => $query->whereKeyNot($offering->getKey()))

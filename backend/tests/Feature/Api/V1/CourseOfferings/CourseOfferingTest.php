@@ -47,6 +47,7 @@ function offeringPayload(array $overrides = []): array
         'academic_term_id' => test()->term->id,
         'course_id' => test()->course->id,
         'college_section_id' => test()->sectionA->id,
+        'exception_reason' => 'Off-cycle test offering.',
         ...$overrides,
     ];
 }
@@ -78,15 +79,18 @@ test('PostgreSQL protects offering and workload references on direct writes', fu
     $otherCourse = Course::factory()->create();
 
     expect(fn () => DB::transaction(fn () => CourseOffering::factory()->create(offeringPayload())))
-        ->toThrow(QueryException::class, 'offerings_active_section_course_unique');
-    expect(fn () => DB::transaction(fn () => CourseOffering::factory()->create(offeringPayload([
-        'academic_term_id' => $otherTerm->id,
-    ]))))->toThrow(QueryException::class, 'offerings_section_term_fk');
-    expect(fn () => DB::transaction(fn () => WorkloadSchedule::factory()->create([
-        'course_offering_id' => $offering->id,
-        'academic_term_id' => $this->term->id,
-        'course_id' => $otherCourse->id,
-    ])))->toThrow(QueryException::class, 'workload_offering_term_course_fk');
+        ->toThrow(QueryException::class, 'offerings_active_section_course_v2_unique');
+    expect(fn () => DB::transaction(fn () => DB::table('course_offerings')->insert(
+        CourseOffering::factory()->make(offeringPayload(['academic_term_id' => $otherTerm->id, 'course_id' => $otherCourse->id]))->getAttributes()
+            + ['id' => (string) \Illuminate\Support\Str::uuid()],
+    )))->toThrow(QueryException::class, 'offerings_section_term_fk');
+    expect(fn () => DB::transaction(fn () => DB::table('workload_schedules')->insert(
+        WorkloadSchedule::factory()->make([
+            'course_offering_id' => $offering->id,
+            'academic_term_id' => $this->term->id,
+            'course_id' => $otherCourse->id,
+        ])->getAttributes() + ['id' => (string) \Illuminate\Support\Str::uuid()],
+    )))->toThrow(QueryException::class, 'workload_offering_term_course_fk');
 
     $this->patchJson("/api/v1/college-sections/{$this->sectionA->id}", ['academic_term_id' => $otherTerm->id])
         ->assertUnprocessable()->assertJsonValidationErrors('academic_term_id');
@@ -168,10 +172,13 @@ describe('offering rules', function (): void {
         ])->assertUnprocessable()->assertJsonValidationErrors('academic_term_id');
     });
 
-    test('an unscheduled offering can switch section', function (): void {
+    test('an unscheduled off-cycle offering can switch section with a reason', function (): void {
         $offering = CourseOffering::factory()->create(offeringPayload());
 
-        $this->patchJson("/api/v1/course-offerings/{$offering->id}", ['college_section_id' => $this->sectionB->id])
+        $url = "/api/v1/course-offerings/{$offering->id}";
+        $move = ['college_section_id' => $this->sectionB->id];
+        $this->patchJson($url, $move)->assertUnprocessable()->assertJsonValidationErrors('exception_reason');
+        $this->patchJson($url, $move + ['exception_reason' => 'Catch-up class moved to the other section.'])
             ->assertOk()
             ->assertJsonPath('data.attributes.college_section_id', $this->sectionB->id);
     });

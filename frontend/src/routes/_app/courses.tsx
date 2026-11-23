@@ -19,7 +19,7 @@ const searchSchema = z.object({
 })
 
 export const Route = createFileRoute('/_app/courses')({
-  staticData: { title: 'Courses' },
+  staticData: { title: 'Course Catalog' },
   validateSearch: searchSchema,
   loaderDeps: ({ search }) => ({ page: search.page, q: search.q }),
   // Prefetch only; errors (e.g. 403) are shown by the list, not the router.
@@ -44,7 +44,7 @@ function CoursesPage() {
     <>
       <PageHeader
         eyebrow="Academics"
-        title="Courses"
+        title="Course Catalog"
         description="The course catalog. Offer a course to sections on the Offerings page."
         actions={
           <Can ability={Abilities.COURSES_CREATE}>

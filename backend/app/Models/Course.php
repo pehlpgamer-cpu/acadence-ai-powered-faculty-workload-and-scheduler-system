@@ -6,6 +6,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -79,8 +80,8 @@ class Course extends Model
             ->withPivot(['id', 'priority']);
     }
 
-    public function workloadSchedules(): HasMany
+    public function workloadSchedules(): Builder
     {
-        return $this->hasMany(WorkloadSchedule::class);
+        return WorkloadSchedule::query()->forCourse($this->id);
     }
 }

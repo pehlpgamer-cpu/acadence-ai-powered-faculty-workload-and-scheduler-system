@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { BulkOfferingDialog } from '#/components/offerings/BulkOfferingDialog'
 import { confirmAction } from '#/lib/alerts'
 import { createFileRoute } from '@tanstack/react-router'
 import { Plus } from '@phosphor-icons/react'
@@ -31,6 +33,7 @@ function OfferingsPage() {
   const { page, q, year } = Route.useSearch()
   const navigate = Route.useNavigate()
   const dialogs = useCrudDialogs<CourseOffering>()
+  const [bulkOpen, setBulkOpen] = useState(false)
   const remove = useDeleteCourseOffering()
   const [searchInput, setSearchInput] = useSearchInput(q, (next) =>
     void navigate({ search: (s) => ({ ...s, page: 1, q: next }), replace: true }),
@@ -51,9 +54,14 @@ function OfferingsPage() {
             description="Courses taught to each section this term. Each section's hours are counted separately."
             actions={
               <Can ability={Abilities.COURSE_OFFERINGS_CREATE}>
-                <Button disabled={readOnly} onClick={() => dialogs.openForm(null)}>
-                  <Plus /> Offer a course
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button disabled={readOnly} onClick={() => setBulkOpen(true)}>
+                    <Plus /> Add curriculum offerings
+                  </Button>
+                  <Button variant="outline" disabled={readOnly} onClick={() => dialogs.openForm(null)}>
+                    Add individual offering
+                  </Button>
+                </div>
               </Can>
             }
           />
@@ -67,6 +75,7 @@ function OfferingsPage() {
             onEdit={dialogs.openForm}
             onDelete={async (item) => { if (!remove.isPending && await confirmAction('Delete course offering?', 'Delete', offeringLabel(item))) remove.mutate(item.id) }}
           />
+          <BulkOfferingDialog termId={term.id} open={bulkOpen} onOpenChange={setBulkOpen} />
           <CourseOfferingFormDialog
             open={dialogs.formOpen}
             termId={term.id}

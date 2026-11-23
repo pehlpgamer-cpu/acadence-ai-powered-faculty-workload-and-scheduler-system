@@ -6,6 +6,7 @@ import { parseCourseOfferingForm, type CourseOffering } from '#/lib/course-offer
 import { useSaveCourseOffering } from '#/hooks/use-course-offerings'
 import { useFormSubmit } from '#/hooks/use-form-submit'
 import { FormAlert } from '#/components/common/FormAlert'
+import { FormField } from '#/components/common/FormField'
 import { FormDialog } from '#/components/common/FormDialog'
 import { SelectField } from '#/components/common/SelectField'
 import { SubmitButton } from '#/components/common/SubmitButton'
@@ -92,6 +93,9 @@ function CourseOfferingForm({ termId, offering, onSaved }: FormProps) {
           defaultValue={offering?.required_room_type_id ?? ''}
           error={errors.required_room_type_id}
         />
+        <FormField name="exception_reason" label="Off-cycle reason" maxLength={500}
+          description="Required when the course does not match this section's curriculum, year or semester."
+          defaultValue={offering?.exception_reason ?? ''} error={errors.exception_reason} />
         <SubmitButton className="w-full" pending={save.isPending} pendingLabel="Saving…" disabled={!roomTypes.isSuccess}>
           Save offering
         </SubmitButton>

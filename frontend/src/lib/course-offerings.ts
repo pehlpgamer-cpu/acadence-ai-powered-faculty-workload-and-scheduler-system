@@ -15,6 +15,7 @@ export type CourseOffering = {
   course_id: string
   college_section_id: string
   required_room_type_id: string | null
+  exception_reason: string | null
   /** Weekly lecture + laboratory minutes the course requires. */
   required_minutes: number
   /** Weekly minutes already scheduled for this offering. */
@@ -32,6 +33,7 @@ export const courseOfferingSchema = z.object({
   course_id: z.uuid('Pick a course'),
   college_section_id: z.uuid('Pick a section'),
   required_room_type_id: z.uuid().nullable(),
+  exception_reason: z.string().trim().max(500).nullable(),
 })
 export type CourseOfferingInput = z.output<typeof courseOfferingSchema>
 
@@ -40,6 +42,7 @@ export function parseCourseOfferingForm(form: FormData) {
     course_id: formText(form, 'course_id'),
     college_section_id: formText(form, 'college_section_id'),
     required_room_type_id: formText(form, 'required_room_type_id') || null,
+    exception_reason: formText(form, 'exception_reason').trim() || null,
   })
 }
 

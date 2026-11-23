@@ -34,8 +34,8 @@ trait ValidatesCourse
             'laboratory_minutes' => [...$presence, 'integer', 'min:0', 'max:3000'],
             'total_minutes' => [...$presence, 'integer', 'min:0', 'max:60000'],
             // 3 = summer, matching academic term semesters.
-            'semester' => [...$presence, 'integer', 'in:1,2,3'],
-            'college_year' => [...$presence, 'integer', 'in:1,2,3,4'],
+            'semester' => ['sometimes', 'nullable', 'integer', 'in:1,2,3'],
+            'college_year' => ['sometimes', 'nullable', 'integer', 'in:1,2,3,4'],
         ];
     }
 

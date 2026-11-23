@@ -55,7 +55,7 @@ final class CourseOfferingController
 
         $offerings = QueryBuilder::for($ordered)
             ->allowedFilters(
-                AllowedFilter::exact('academic_term_id'),
+                AllowedFilter::callback('academic_term_id', fn (Builder $query, mixed $value) => $query->forTerm($value)),
                 AllowedFilter::exact('id'),
                 AllowedFilter::exact('course_id'),
                 AllowedFilter::exact('college_section_id'),

@@ -13,7 +13,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -41,9 +40,9 @@ class AcademicTerm extends Model
         ];
     }
 
-    public function workloadSchedules(): HasMany
+    public function workloadSchedules(): Builder
     {
-        return $this->hasMany(WorkloadSchedule::class);
+        return WorkloadSchedule::query()->forTerm($this->id);
     }
 
     /** Printed form for exports, e.g. "1st Semester, A.Y. 2026-2027". */
