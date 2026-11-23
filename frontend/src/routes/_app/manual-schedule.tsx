@@ -1,3 +1,11 @@
+import { SearchFilter } from '#/components/common/SearchFilter'
+import { useSelectedTerm, useSelectTerm } from '#/hooks/use-academic-terms'
+import {
+  defaultTerm,
+  semesterLabels,
+  type AcademicTerm,
+} from '#/lib/academic-terms'
+
 import {
   Dialog,
   DialogContent,
@@ -68,6 +76,46 @@ async function options<T>(path: string, params: Record<string, string> = {}) {
   }
 }
 
+function CalendarTermFilters({ term }: { term: AcademicTerm }) {
+  const { terms } = useSelectedTerm()
+  const selectTerm = useSelectTerm()
+  const year = term.academic_year
+  const years = [...new Set(terms.map((item) => item.academic_year))]
+  return (
+    <div className="flex flex-wrap gap-3">
+      <SearchFilter
+        label="Academic year"
+        clearable={false}
+        value={year}
+        placeholder="Select academic year"
+        options={years.map((value) => ({ value, label: value }))}
+        onChange={(value) => {
+          const matching = terms.filter((item) => item.academic_year === value)
+          const next =
+            matching.find((item) => item.semester === term.semester) ??
+            defaultTerm(matching)
+          if (next) selectTerm(next.id)
+        }}
+      />
+      <SearchFilter
+        label="Semester"
+        clearable={false}
+        value={term.id}
+        placeholder="Select semester"
+        options={terms
+          .filter((item) => item.academic_year === year)
+          .map((item) => ({
+            value: item.id,
+            label: semesterLabels[item.semester],
+          }))}
+        onChange={(value) => {
+          if (value) selectTerm(value)
+        }}
+      />
+    </div>
+  )
+}
+
 function ManualSchedulePage() {
   const canView = useCan(Abilities.WORKLOAD_SCHEDULES_INDEX)
   const own = useCan(Abilities.WORKLOAD_SCHEDULES_OWNER_INDEX)
@@ -81,12 +129,15 @@ function ManualSchedulePage() {
       <PageHeader title={canView ? 'Workload Calendar' : 'My Workload'} />
       <TermScope>
         {(term, readOnly) => (
-          <TermSchedule
-            key={term.id}
-            termId={term.id}
-            readOnly={readOnly}
-            personal={!canView}
-          />
+          <>
+            <CalendarTermFilters term={term} />
+            <TermSchedule
+              key={term.id}
+              termId={term.id}
+              readOnly={readOnly}
+              personal={!canView}
+            />
+          </>
         )}
       </TermScope>
     </>
@@ -318,7 +369,9 @@ function EntryForm({
   onClose: () => void
 }) {
   const [dirty, setDirty] = useState(false)
-  const [workloadTypeId, setWorkloadTypeId] = useState(entry?.workload_type_id ?? '')
+  const [workloadTypeId, setWorkloadTypeId] = useState(
+    entry?.workload_type_id ?? '',
+  )
   useBlocker({
     shouldBlockFn: () =>
       dirty && !window.confirm('Discard unsaved workload changes?'),
@@ -347,8 +400,12 @@ function EntryForm({
       await onSaved()
     },
   })
-  const selectedType = catalogs.data?.types.find((type) => type.id === workloadTypeId)
-  const requiresOffering = ['lecture', 'laboratory'].includes(selectedType?.type.toLowerCase() ?? '')
+  const selectedType = catalogs.data?.types.find(
+    (type) => type.id === workloadTypeId,
+  )
+  const requiresOffering = ['lecture', 'laboratory'].includes(
+    selectedType?.type.toLowerCase() ?? '',
+  )
   const [form, setForm] = useState<HTMLFormElement | null>(null)
   const [input, setInput] = useState<WorkloadScheduleInput | null>(null)
   useEffect(() => {
@@ -432,7 +489,7 @@ function EntryForm({
                     value: offering.id,
                     label: offeringLabel(offering),
                   }))}
-                defaultValue={entry?.course_offering_id ?? ''}
+                defaultValue={entry?.course_offering_id ?? slot?.offering ?? ''}
                 error={fields.course_offering_id}
               />
               <SelectField

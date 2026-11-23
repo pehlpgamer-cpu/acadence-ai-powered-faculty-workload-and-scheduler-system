@@ -9,6 +9,8 @@ use App\Models\Building;
 use App\Models\CollegeSection;
 use App\Models\Course;
 use App\Models\CourseOffering;
+use App\Models\FacultyDesignation;
+use App\Models\Program;
 use App\Models\Room;
 use App\Models\RoomType;
 use App\Models\User;
@@ -16,6 +18,7 @@ use App\Models\WorkloadSchedule;
 use App\Models\WorkloadType;
 use App\Services\ScheduleValidation;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -71,6 +74,13 @@ class WorkloadScheduleSeeder extends Seeder
             ['tue', '14:30', '16:00', '202'], ['thu', '14:30', '16:00', '203'],
         ]],
 
+        // Fictional fourth section.
+        ['F4', 'ITE 323', 'Secure Application Design', 3, 'deguzman', [
+            ['mon', '08:00', '09:30', 'CL 2'], ['thu', '15:00', '16:30', 'CL 2'],
+        ]],
+        ['F4', 'ITE 324', 'IT Service Management', 3, 'melendres', [
+            ['wed', '10:30', '12:00', '203'], ['fri', '15:00', '16:30', '202'],
+        ]],
     ];
 
     public static function courseCodes(): array
@@ -126,8 +136,16 @@ class WorkloadScheduleSeeder extends Seeder
             $faculty[$key] = $user->id;
         }
 
-        $sections = CollegeSection::query()->where('academic_term_id', $term->id)->where('college_year', 3)
-            ->whereHas('program', fn ($query) => $query->where('code', 'BSIT'))->pluck('id', 'section_code');
+        $program = Program::query()->where('code', 'BSIT')->firstOrFail();
+        $sections = [];
+        foreach (['F1', 'F2', 'F3', 'F4'] as $index => $code) {
+            $sections[$code] = CollegeSection::query()->firstOrCreate([
+                'academic_term_id' => $term->id,
+                'program_id' => $program->id,
+                'college_year' => 3,
+                'section_code' => $code,
+            ], ['section_number' => $index + 1, 'student_quantity' => 40])->id;
+        }
 
         foreach (self::COURSES as [$section, $code, $description, $units, $instructor, $meetings]) {
             $minutes = ['lecture' => 0, 'laboratory' => 0];
@@ -159,20 +177,94 @@ class WorkloadScheduleSeeder extends Seeder
                     'time_start' => $start.':00',
                     'time_end' => $end.':00',
                 ];
-                if (WorkloadSchedule::query()->where($identity)->exists()) {
-                    continue;
-                }
-
-                $entry = new WorkloadSchedule($identity + [
+                $this->seedEntry($identity, [
                     'is_on_site' => true,
                     'course_id' => $course->id,
                     'faculty_id' => $faculty[$instructor],
                     'room_id' => $rooms[$room],
                     'workload_type_id' => $workloadTypes[str_starts_with($room, 'CL') ? 'laboratory' : 'lecture'],
                 ]);
-                ScheduleValidation::validate($entry);
-                $entry->save();
             }
+        }
+
+        $this->seedFacultyWorkload($term, $faculty, $workloadTypes);
+    }
+
+    private function seedEntry(array $identity, array $attributes): void
+    {
+        if (! WorkloadSchedule::query()->where($identity)->exists()) {
+            $entry = new WorkloadSchedule($identity + $attributes);
+            ScheduleValidation::validate($entry);
+            $entry->save();
+        }
+    }
+
+    private function seedFacultyWorkload(AcademicTerm $term, array $faculty, Collection $types): void
+    {
+        $actor = User::query()->where('email', 'admin@email.com')->firstOrFail();
+
+        // These assignments and limits are fictional and demonstrate the capacity warnings.
+        foreach ([
+            ['Demo Instructor', 12, 3, ['social', 'melendres', 'rodriguez', 'santos', 'mendoza']],
+            ['Demo Research Coordinator', 6, 4, ['binay', 'reyes']],
+            ['Demo Program Coordinator', 5, 2, ['cabrera', 'deguzman']],
+        ] as [$name, $teaching, $research, $members]) {
+            $designation = FacultyDesignation::query()->firstOrCreate(['name' => $name]);
+            $policyKey = ['academic_term_id' => $term->id, 'faculty_designation_id' => $designation->id];
+            if (! DB::table('workload_policy_revisions')->where($policyKey)->exists()) {
+                DB::table('workload_policy_revisions')->insert($policyKey + [
+                    'changed_by' => $actor->id,
+                    'teaching_limit' => $teaching,
+                    'research_limit' => $research,
+                    'teaching_unit' => 'credits',
+                    'research_unit' => 'credits',
+                    'teaching_per_course_unit' => 1,
+                    'created_at' => now(),
+                ]);
+            }
+
+            foreach ($members as $member) {
+                DB::table('faculty_designation_assignments')->insertOrIgnore($policyKey + [
+                    'faculty_id' => $faculty[$member],
+                    'designation_name' => $name,
+                ]);
+            }
+        }
+
+        foreach ([
+            ['melendres', 'consultation', 'mon', '09:00:00', '10:00:00'],
+            ['deguzman', 'consultation', 'tue', '11:00:00', '12:00:00'],
+            ['rodriguez', 'extension', 'wed', '09:00:00', '10:30:00'],
+            ['santos', 'other', 'fri', '13:00:00', '14:00:00'],
+        ] as [$member, $type, $day, $start, $end]) {
+            $this->seedEntry([
+                'academic_term_id' => $term->id,
+                'faculty_id' => $faculty[$member],
+                'workload_type_id' => $types[$type],
+                'course_offering_id' => null,
+                'day' => $day,
+                'time_start' => $start,
+                'time_end' => $end,
+            ], ['is_on_site' => false]);
+        }
+
+        foreach ([
+            ['binay', 'Demo capstone outcomes study', 5, 'mon', '09:00:00', '11:00:00'],
+            ['reyes', 'Demo cloud lab usage study', 2, 'wed', '13:00:00', '14:30:00'],
+            ['cabrera', 'Demo systems integration evaluation', 2, 'fri', '14:00:00', '15:30:00'],
+        ] as [$member, $title, $credits, $day, $start, $end]) {
+            $identity = ['academic_term_id' => $term->id, 'faculty_id' => $faculty[$member]];
+            $activity = $identity + ['title' => $title];
+            if (DB::table('research_activities')->where($activity)->exists()) {
+                continue;
+            }
+
+            $block = ['day' => $day, 'time_start' => $start, 'time_end' => $end];
+            ScheduleValidation::validate(new WorkloadSchedule($identity + $block + ['is_on_site' => false]));
+            $id = DB::table('research_activities')->insertGetId($activity + [
+                'credited_workload' => $credits, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('research_blocks')->insert($block + ['research_activity_id' => $id]);
         }
     }
 }

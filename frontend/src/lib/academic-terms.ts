@@ -15,7 +15,7 @@ export type AcademicTerm = {
   archived_at: string | null
 }
 
-type AcademicTermPage = { data: AcademicTerm[] }
+type AcademicTermPage = { data: AcademicTerm[]; last_page: number }
 
 /** Shared by terms and the course catalog (3 = summer). */
 export const semesterLabels: Record<Semester, string> = {
@@ -39,12 +39,16 @@ export const academicTermKeys = {
 export const academicTermsQueryOptions = () =>
   queryOptions({
     queryKey: academicTermKeys.list(),
-    queryFn: async ({ signal }) =>
-      (
-        await api.get<AcademicTermPage>('/academic-terms', {
+    queryFn: async ({ signal }) => {
+      const terms: AcademicTerm[] = []
+      for (let page = 1; ; page++) {
+        const { data } = await api.get<AcademicTermPage>('/academic-terms', {
           signal,
-          params: { sort: '-start_date' },
+          params: { page, sort: '-start_date' },
         })
-      ).data.data,
+        terms.push(...data.data)
+        if (page >= (data.last_page ?? 1)) return terms
+      }
+    },
     staleTime: 5 * 60_000,
   })

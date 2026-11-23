@@ -18,7 +18,7 @@ final class WorkloadCalendarController
         $user = $request->user();
         $global = $user->can(Abilities::WORKLOAD_SCHEDULES_INDEX);
         abort_unless($global || $user->can(Abilities::WORKLOAD_SCHEDULES_OWNER_INDEX), 403);
-        $params = $request->validate(['version' => 'sometimes|integer', 'view' => 'sometimes|in:faculty,room,section', 'resource' => 'sometimes|string|max:100']);
+        $params = $request->validate(['version' => 'sometimes|integer', 'view' => 'sometimes|in:faculty,room,section,all', 'resource' => 'sometimes|string|max:100']);
         $global = $global && ! $request->boolean('personal');
         $view = $global ? ($params['view'] ?? 'faculty') : 'faculty';
         $versions = ScheduleVersions::forTerm($academicTerm->id)
@@ -31,6 +31,18 @@ final class WorkloadCalendarController
             : ($live ? json_decode(json_encode(ScheduleVersions::snapshot($academicTerm->id, false), JSON_THROW_ON_ERROR), true) : ['entries' => [], 'faculty_workloads' => []]);
         $faculty = collect($contents['faculty_workloads']);
         $entries = collect($contents['entries']);
+        if ($view === 'all') {
+            return response()->json([
+                'versions' => $versions,
+                'version' => $version,
+                'live' => $live && ! $academicTerm->isArchived(),
+                'faculty' => null,
+                'entries' => $entries->values(),
+                'research_faculty' => $faculty->values(),
+            ]);
+        }
+
+
         $resourceKey = match ($view) {
             'faculty' => 'faculty_id', 'room' => 'room_id', 'section' => 'course_offering.college_section_id'
         };

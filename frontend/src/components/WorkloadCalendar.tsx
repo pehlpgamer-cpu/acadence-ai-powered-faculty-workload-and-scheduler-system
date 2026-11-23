@@ -8,7 +8,10 @@ import {
   type WorkloadSchedule,
 } from '#/lib/workload-schedules'
 import { Button } from '#/components/ui/button'
-import { SelectField } from '#/components/common/SelectField'
+import {
+  SearchFilter,
+  type FilterOption,
+} from '#/components/common/SearchFilter'
 import { QueryContent } from '#/components/common/QueryContent'
 
 export type Slot = {
@@ -18,10 +21,12 @@ export type Slot = {
   faculty?: string
   room?: string
   section?: string
+  offering?: string
 }
 type Entry = WorkloadSchedule & {
   course_offering?: {
     course?: { course_code: string }
+    college_section_id?: string
     college_section?: { label: string }
   } | null
 }
@@ -50,8 +55,7 @@ type Calendar = {
   versions: { id: number; version: number; status: string }[]
   version: { id: number; status: string } | null
   live: boolean
-  resources: { value: string; label: string }[]
-  resource: string
+  research_faculty?: Faculty[]
   faculty: Faculty | null
   entries: Entry[]
 }
@@ -64,6 +68,7 @@ type Event = {
   end: string
   entry?: Entry
   activity?: number
+  faculty?: string
 }
 const minute = (value: string) =>
   Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5))
@@ -97,20 +102,29 @@ export function WorkloadCalendar({
   onRemove: (entry: WorkloadSchedule) => void
   onResearch: (faculty: string, activity: number) => void
 }) {
-  const [view, setView] = useState('faculty'),
-    [resource, setResource] = useState(''),
-    [version, setVersion] = useState('')
-  const [search, setSearch] = useState(''),
-    [detail, setDetail] = useState<string>()
+  const [filters, setFilters] = useState({
+    faculty: '',
+    offering: '',
+    section: '',
+    room: '',
+    type: '',
+  })
+  const [version, setVersion] = useState('')
+  const [detail, setDetail] = useState<string>()
+  const setFilter = (key: keyof typeof filters, value: string) => {
+    setFilters((current) => ({ ...current, [key]: value }))
+    setDetail(undefined)
+  }
+
   const query = useQuery({
-    queryKey: ['workload-calendar', termId, personal, view, resource, version],
+    queryKey: ['workload-calendar', termId, personal, version],
     queryFn: async ({ signal }) =>
       (
         await api.get<Calendar>(`/academic-terms/${termId}/workload-calendar`, {
           signal,
           params: {
-            view,
-            resource: resource || undefined,
+            view: personal ? 'faculty' : 'all',
+            personal: personal ? 1 : undefined,
             version: version || undefined,
           },
         })
@@ -119,42 +133,148 @@ export function WorkloadCalendar({
   return (
     <QueryContent query={query} loadingLabel="Loading workload calendar">
       {(data) => {
-        const events: Event[] = data.entries.map((entry) => ({
-          id: entry.id,
-          entry,
-          day: entry.day,
-          start: entry.time_start,
-          end: entry.time_end,
-          title:
-            entry.course_offering?.course?.course_code ??
-            entry.course?.course_code ??
-            entry.workload_type?.type ??
-            'Workload entry',
-          detail: [
-            entry.faculty?.name,
-            entry.course_offering?.college_section?.label,
-            entry.room?.name ?? (entry.is_on_site ? 'On site' : 'Remote'),
-            entry.is_locked ? 'Locked' : '',
+        const faculty =
+          data.research_faculty ?? (data.faculty ? [data.faculty] : [])
+        const selectedFaculty =
+          data.faculty ??
+          faculty.find(
+            (member) => String(member.faculty_id) === filters.faculty,
+          )
+        const entries = data.entries
+        const research = faculty.flatMap((member) =>
+          (member.research?.activities ?? []).map((activity) => ({
+            member,
+            activity,
+          })),
+        )
+        const options = (
+          pairs: [string | number | null | undefined, string | undefined][],
+        ): FilterOption[] =>
+          [
+            ...new Map(
+              pairs.flatMap(([id, label]) =>
+                id && label ? [[String(id), label] as const] : [],
+              ),
+            ).entries(),
           ]
-            .filter(Boolean)
-            .join(' · '),
-        }))
-        for (const activity of data.faculty?.research.activities ?? [])
-          activity.blocks.forEach((b, i) =>
+            .map(([value, label]) => ({ value, label }))
+            .sort((a, b) => a.label.localeCompare(b.label))
+        const categories = {
+          faculty: options([
+            ...entries.map((e): [number, string | undefined] => [
+              e.faculty_id,
+              e.faculty?.name,
+            ]),
+            ...faculty.map((f): [number, string] => [
+              f.faculty_id,
+              f.faculty_name,
+            ]),
+          ]),
+          offering: options(
+            entries.map((e) => [
+              e.course_offering_id,
+              e.course_offering
+                ? [
+                    e.course_offering.course?.course_code,
+                    e.course_offering.college_section?.label,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
+                : undefined,
+            ]),
+          ),
+          section: options(
+            entries.map((e) => [
+              e.course_offering?.college_section_id,
+              e.course_offering?.college_section?.label,
+            ]),
+          ),
+          room: options(entries.map((e) => [e.room_id, e.room?.name])),
+          type: options([
+            ...entries.map((e): [string | undefined, string | undefined] => [
+              e.workload_type?.type.toLowerCase(),
+              e.workload_type?.type,
+            ]),
+            ...(research.length
+              ? [['research', 'Research'] as [string, string]]
+              : []),
+          ]),
+        }
+        const matches = (filter: string, value: unknown) =>
+          !filter || filter === String(value ?? '')
+        const visibleResearch = research.filter(
+          ({ member }) =>
+            matches(filters.faculty, member.faculty_id) &&
+            matches(filters.type, 'research') &&
+            !filters.offering &&
+            !filters.section &&
+            !filters.room,
+        )
+        const events: Event[] = entries
+          .filter(
+            (entry) =>
+              matches(filters.faculty, entry.faculty_id) &&
+              matches(filters.offering, entry.course_offering_id) &&
+              matches(
+                filters.section,
+                entry.course_offering?.college_section_id,
+              ) &&
+              matches(filters.room, entry.room_id) &&
+              matches(filters.type, entry.workload_type?.type.toLowerCase()),
+          )
+          .map((entry) => ({
+            id: entry.id,
+            entry,
+            day: entry.day,
+            start: entry.time_start,
+            end: entry.time_end,
+            title:
+              entry.course_offering?.course?.course_code ??
+              entry.course?.course_code ??
+              entry.workload_type?.type ??
+              'Workload entry',
+            detail: [
+              entry.workload_type?.type,
+              entry.faculty?.name,
+              entry.course_offering?.college_section?.label,
+              entry.room?.name ?? (entry.is_on_site ? 'On site' : 'Remote'),
+              entry.is_locked ? 'Locked' : '',
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          }))
+        for (const { member, activity } of visibleResearch) {
+          activity.blocks.forEach((block, index) =>
             events.push({
-              id: `r${activity.id}-${i}`,
+              id: `research-${activity.id}-${index}`,
               activity: activity.id,
+              faculty: String(member.faculty_id),
               title: activity.title,
-              detail: 'Research',
-              day: b.day,
-              start: b.time_start,
-              end: b.time_end,
+              detail: `Research · ${member.faculty_name}`,
+              day: block.day,
+              start: block.time_start,
+              end: block.time_end,
             }),
           )
+        }
+
         events.sort((a, b) => minute(a.start) - minute(b.start))
         const days = scheduleDays.filter(
           (day, i) => i < 5 || events.some((e) => e.day === day),
         )
+        const columns = days.map((day) => {
+          const lanes: number[] = []
+          const placements = events
+            .filter((event) => event.day === day)
+            .map((event) => {
+              const start = minute(event.start)
+              const next = lanes.findIndex((end) => end <= start)
+              const lane = next === -1 ? lanes.length : next
+              lanes[lane] = minute(event.end)
+              return { event, lane, start, end: lanes[lane] }
+            })
+          return { day, lanes, placements }
+        })
         const from =
           Math.floor(
             Math.min(450, ...events.map((e) => minute(e.start))) / 30,
@@ -172,7 +292,10 @@ export function WorkloadCalendar({
             day,
             start: clock(start),
             end: clock(Math.min(start + 30, 1439)),
-            [view]: data.resource,
+            faculty: filters.faculty || undefined,
+            section: filters.section || undefined,
+            offering: filters.offering || undefined,
+            room: filters.room || undefined,
           })
         const entryButton = (e: Event) => (
           <button
@@ -189,82 +312,84 @@ export function WorkloadCalendar({
         return (
           <section className="space-y-3 rounded-lg border bg-card p-4">
             <div className="flex flex-wrap items-end gap-3">
-              {!personal && (
-                <>
-                  <SelectField
-                    name="calendar_view"
-                    label="View by"
-                    value={view}
-                    options={['faculty', 'section', 'room'].map((v) => ({
-                      value: v,
-                      label: v,
-                    }))}
-                    onChange={(e) => {
-                      setView(e.target.value)
-                      setResource('')
-                      setSearch('')
-                      setDetail(undefined)
-                    }}
+              {(
+                [
+                  ['faculty', 'Faculty'],
+                  ['offering', 'Course offering'],
+                  ['section', 'Section'],
+                  ['room', 'Room'],
+                  ['type', 'Workload type'],
+                ] as const
+              )
+                .filter(([key]) => !personal || key !== 'faculty')
+                .map(([key, label]) => (
+                  <SearchFilter
+                    key={key}
+                    label={label}
+                    value={filters[key]}
+                    options={categories[key]}
+                    onChange={(value) => setFilter(key, value)}
                   />
-                  <label>
-                    Find {view}
-                    <input
-                      className="block rounded border p-1"
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                    />
-                  </label>
-                  <SelectField
-                    name="calendar_resource"
-                    label="Calendar"
-                    value={data.resource}
-                    options={data.resources.filter(
-                      (r) =>
-                        r.value === data.resource ||
-                        r.label?.toLowerCase().includes(search.toLowerCase()),
-                    )}
-                    onChange={(e) => {
-                      setResource(e.target.value)
-                      setDetail(undefined)
-                    }}
-                  />
-                </>
+                ))}
+              {Object.values(filters).some(Boolean) && (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setFilters({
+                      faculty: '',
+                      offering: '',
+                      section: '',
+                      room: '',
+                      type: '',
+                    })
+                    setDetail(undefined)
+                  }}
+                >
+                  Clear filters
+                </Button>
               )}
               {data.versions.length > 0 && (
-                <SelectField
-                  name="calendar_version"
+                <SearchFilter
                   label="Workload version"
                   value={String(data.version?.id ?? '')}
+                  placeholder="Latest version"
                   options={data.versions.map((v) => ({
                     value: String(v.id),
                     label: `v${v.version} · ${v.status}`,
                   }))}
-                  onChange={(e) => {
-                    onVersionChange(
-                      data.versions.find((v) => String(v.id) === e.target.value)
-                        ?.status === 'draft',
-                    )
-                    setVersion(e.target.value)
-                    setResource('')
+                  onChange={(value) => {
+                    const selected = value
+                      ? data.versions.find((v) => String(v.id) === value)
+                      : data.versions[0]
+                    onVersionChange(selected?.status === 'draft')
+                    setVersion(value)
+                    setFilters({
+                      faculty: '',
+                      offering: '',
+                      section: '',
+                      room: '',
+                      type: '',
+                    })
                     setDetail(undefined)
                   }}
                 />
               )}
+
               {canAdd && data.live && (
                 <Button onClick={() => add('mon', 450)}>
                   Add workload entry
                 </Button>
               )}
             </div>
-            {data.faculty && (
+            {selectedFaculty && (
               <div className="flex flex-wrap gap-4 text-sm">
                 {(['teaching', 'research'] as const).map((k) => {
-                  const a = data.faculty![`${k}_assessment`]
+                  const a = selectedFaculty[`${k}_assessment`]
                   return (
                     <span key={k} className="capitalize">
                       {k}:{' '}
                       {a
-                        ? `${a.actual} / ${a.limit} ${data.faculty?.policy?.[`${k}_unit`] ?? ''} · ${a.status === 'exceeded' ? 'over limit by ' + a.excess : a.status === 'at_limit' ? 'at limit' : 'below limit'}`
+                        ? `${a.actual} / ${a.limit} ${selectedFaculty.policy?.[`${k}_unit`] ?? ''} · ${a.status === 'exceeded' ? 'over limit by ' + a.excess : a.status === 'at_limit' ? 'at limit' : 'below limit'}`
                         : 'Unconfigured'}
                     </span>
                   )
@@ -274,9 +399,15 @@ export function WorkloadCalendar({
             {!events.length && <p>No activities for this selection.</p>}
             <div className="hidden overflow-x-auto md:block">
               <div
-                className="grid min-w-[600px]"
+                className="grid min-w-[980px]"
                 style={{
-                  gridTemplateColumns: `4rem repeat(${days.length},minmax(0,1fr))`,
+                  gridTemplateColumns: [
+                    '4rem',
+                    ...columns.map(
+                      ({ lanes }) =>
+                        `minmax(${Math.max(1, lanes.length) * 130}px, 1fr)`,
+                    ),
+                  ].join(' '),
                 }}
               >
                 <span>Time</span>
@@ -292,35 +423,36 @@ export function WorkloadCalendar({
                     </div>
                   ))}
                 </div>
-                {days.map((day) => (
-                  <div key={day} className="relative border-l">
-                    {times.map((t) => (
-                      <button
-                        type="button"
-                        key={t}
-                        disabled={!canAdd || !data.live}
-                        aria-label={`Add workload entry ${day} ${clock(t)}`}
-                        className="block h-10 w-full border-t hover:bg-accent/50"
-                        onClick={() => add(day, t)}
-                      />
-                    ))}
-                    {events
-                      .filter((e) => e.day === day)
-                      .map((e) => (
+                {columns.map(({ day, lanes, placements }) => {
+                  return (
+                    <div key={day} className="relative border-l">
+                      {times.map((time) => (
+                        <button
+                          type="button"
+                          key={time}
+                          disabled={!canAdd || !data.live}
+                          aria-label={`Add workload entry ${day} ${clock(time)}`}
+                          className="block h-10 w-full border-t hover:bg-accent/50"
+                          onClick={() => add(day, time)}
+                        />
+                      ))}
+                      {placements.map(({ event, lane, start, end }) => (
                         <div
-                          key={e.id}
-                          className="absolute inset-x-0"
+                          key={event.id}
+                          className="absolute"
                           style={{
-                            top: ((minute(e.start) - from) * 40) / 30,
-                            height:
-                              ((minute(e.end) - minute(e.start)) * 40) / 30,
+                            left: `${(lane * 100) / lanes.length}%`,
+                            width: `${100 / lanes.length}%`,
+                            top: ((start - from) * 40) / 30,
+                            height: ((end - start) * 40) / 30,
                           }}
                         >
-                          {entryButton(e)}
+                          {entryButton(event)}
                         </div>
                       ))}
-                  </div>
-                ))}
+                    </div>
+                  )
+                })}
               </div>
             </div>
             <div className="space-y-3 md:hidden">
@@ -353,26 +485,29 @@ export function WorkloadCalendar({
                     Remove workload entry
                   </Button>
                 )}
-                {data.live && canResearch && selected.activity && (
-                  <Button
-                    onClick={() =>
-                      onResearch(data.resource, selected.activity!)
-                    }
-                  >
-                    Edit research workload
-                  </Button>
-                )}
+                {data.live &&
+                  canResearch &&
+                  selected.activity &&
+                  selected.faculty && (
+                    <Button
+                      onClick={() =>
+                        onResearch(selected.faculty!, selected.activity!)
+                      }
+                    >
+                      Edit research workload
+                    </Button>
+                  )}
                 <Button variant="ghost" onClick={() => setDetail(undefined)}>
                   Close
                 </Button>
               </div>
             )}
-            {data.faculty?.research.activities
-              .filter((a) => !a.blocks.length)
-              .map((a) => (
-                <p key={a.id}>
-                  {a.title} · {a.credited_workload}{' '}
-                  {data.faculty?.policy?.research_unit} · Research without a time block
+            {visibleResearch
+              .filter(({ activity }) => !activity.blocks.length)
+              .map(({ activity, member }) => (
+                <p key={activity.id}>
+                  {activity.title} · {member.faculty_name} · Research without a
+                  time block
                 </p>
               ))}
           </section>
