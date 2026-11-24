@@ -1,3 +1,4 @@
+import { DataTable } from '#/components/common/DataTable'
 import { confirmAction } from '#/lib/alerts'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -174,26 +175,30 @@ function CatalogPanel({ catalog, permissions, termId, readOnly = false }: {
       <QueryContent query={rows} loadingLabel={`Loading ${catalog.title.toLowerCase()}`}>
         {(result) => (
           <>
-            {!result.data.length && <p>No records on this page.</p>}
-            <ul className="divide-y">
-              {result.data.map((row) => (
-                <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <span>{columns.map((field) => {
-                    const value = row[field.name]
-                    if (value == null) return null
-                    return lists.data?.[field.name]?.find((option) => option.value === String(value))?.label ?? value
-                  }).filter((value) => value !== null).join(' · ')}</span>
-                  <div className="flex gap-2">
-                    {can('update') && catalog.editFields?.length !== 0 && (
-                      <Button variant="outline" onClick={() => { save.reset(); setEditing(row) }}>Edit</Button>
-                    )}
-                    {can('delete') && <Button variant="ghost" disabled={remove.isPending} onClick={async () => {
-                      if (await confirmAction('Remove this record?', 'Remove')) remove.mutate(row.id)
-                    }}>Remove</Button>}
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <DataTable<Row>
+              rows={result.data}
+              rowKey={(row) => String(row.id)}
+              emptyMessage="No records on this page."
+              columns={columns.map((field) => ({
+                key: field.name,
+                header: field.label,
+                cell: (row) => {
+                  const value = row[field.name]
+                  if (value == null) return <span className="text-muted-foreground">—</span>
+                  return lists.data?.[field.name]?.find((option) => option.value === String(value))?.label ?? value
+                },
+              }))}
+              renderActions={can('delete') || (can('update') && catalog.editFields?.length !== 0) ? (row) => (
+                <div className="flex justify-end gap-2">
+                  {can('update') && catalog.editFields?.length !== 0 && (
+                    <Button size="sm" variant="outline" onClick={() => { save.reset(); setEditing(row) }}>Edit</Button>
+                  )}
+                  {can('delete') && <Button size="sm" variant="ghost" disabled={remove.isPending} onClick={async () => {
+                    if (await confirmAction('Remove this record?', 'Remove')) remove.mutate(row.id)
+                  }}>Remove</Button>}
+                </div>
+              ) : undefined}
+            />
             {result.last_page > 1 && (
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button>

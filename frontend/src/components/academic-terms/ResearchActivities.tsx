@@ -1,3 +1,4 @@
+import { DataTable } from '#/components/common/DataTable'
 import { confirmAction } from '#/lib/alerts'
 import {
   Dialog,
@@ -165,14 +166,14 @@ export function ResearchActivities({
         </Button>
       )}
       {remove.error && <FormAlert message={errorMessage(remove.error)} />}
-      <ul className="divide-y">
-        {summary.activities.map((activity) => (
-          <li key={activity.id} className="space-y-2 py-2">
-            <p>
-              {activity.title} · {activity.credited_workload} {unit}
-            </p>
-            {editable && (
-              <div className="flex flex-wrap gap-2">
+      <DataTable rows={summary.activities} rowKey={(activity) => String(activity.id)} emptyMessage="No research workload."
+        columns={[
+          { key: 'activity', header: 'Activity', cell: (activity) => activity.title },
+          { key: 'workload', header: 'Credited workload', cell: (activity) => activity.credited_workload + ' ' + (unit ?? '') },
+          { key: 'blocks', header: 'Scheduled blocks', cell: (activity) => activity.blocks.length || 'No time block' },
+        ]}
+        renderActions={editable ? (activity) => (
+          <div className="flex justify-end gap-2">
                 <Button variant="outline" onClick={() => edit(activity)}>
                   Edit
                 </Button>
@@ -193,13 +194,8 @@ export function ResearchActivities({
                   Remove
                 </Button>
               </div>
-            )}
-            {!activity.blocks.length && (
-              <p className="text-muted-foreground">No time block</p>
-            )}
-          </li>
-        ))}
-      </ul>
+        ) : undefined}
+      />
       {summary.activities.some((activity) => activity.blocks.length > 0) && (
         <div className="space-y-2">
           <h4 className="font-medium">Research workload blocks</h4>

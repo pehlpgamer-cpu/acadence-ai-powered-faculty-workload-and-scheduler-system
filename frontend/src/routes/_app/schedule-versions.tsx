@@ -1,3 +1,4 @@
+import { DataTable } from '#/components/common/DataTable'
 import { confirmAction } from '#/lib/alerts'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -78,17 +79,16 @@ function TermVersions({ termId, readOnly }: { termId: string; readOnly: boolean 
       <QueryContent query={versions} loadingLabel="Loading workload versions">
         {({ data, last_page }) => (
           <>
-            {!data.length && <p>No workload versions for this term.</p>}
             {page === 1 && data[0]?.status !== 'draft' && canManage && !readOnly && (
               <Button disabled={action.isPending} onClick={() => action.mutate('')}>Start draft</Button>
             )}
-            <ul className="divide-y">
-              {data.map((version) => (
-                <li key={version.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                  <span className="flex items-center gap-2">
-                    Version {version.version}<Badge variant="secondary" className="capitalize">{version.status}</Badge>
-                  </span>
-                  <div className="flex flex-wrap gap-2">
+            <DataTable rows={data} rowKey={(version) => String(version.id)} emptyMessage="No workload versions for this term."
+              columns={[
+                { key: 'version', header: 'Version', cell: (version) => version.version },
+                { key: 'status', header: 'Status', cell: (version) => <Badge variant="secondary" className="capitalize">{version.status}</Badge> },
+              ]}
+              renderActions={(version) => (
+                <div className="flex flex-wrap justify-end gap-2">
                     {version.status === 'draft' && canPublish && !readOnly && details.data?.id === version.id && (
                       <Button disabled={action.isPending} onClick={async () => { if (await confirmAction('Publish workload?', 'Publish', 'Faculty will see this version in My Workload.')) action.mutate(
                          "/" + version.id + "/publish") }}>Publish</Button>
@@ -100,9 +100,8 @@ function TermVersions({ termId, readOnly }: { termId: string; readOnly: boolean 
                       <Button variant="ghost" disabled={action.isPending} onClick={async () => { if (await confirmAction('Archive workload version?', 'Archive')) action.mutate("/" + version.id + "/archive") }}>Archive</Button>
                     )}
                   </div>
-                </li>
-              ))}
-            </ul>
+              )}
+            />
             {last_page > 1 && (
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button>
@@ -118,20 +117,16 @@ function TermVersions({ termId, readOnly }: { termId: string; readOnly: boolean 
             <section className="space-y-2 border-t pt-3">
               <h2 className="font-semibold">Version {version.version} snapshot</h2>
               <p>{version.snapshot.entries.length} workload entries</p>
-              <ul className="divide-y">
-                {version.snapshot.faculty_workloads.map((workload) => (
-                  <li key={workload.faculty_id} className="py-2">
-                    <p>{workload.faculty_name} · {workload.designation?.designation_name ?? 'Unassigned'}</p>
-                    {!workload.policy && <p>Workload policy not configured.</p>}
-                    {workload.teaching_assessment?.status === 'exceeded' && (
-                      <p>Teaching limit exceeded by {workload.teaching_assessment.excess} {workload.policy?.teaching_unit}.</p>
-                    )}
-                    {workload.research_assessment?.status === 'exceeded' && (
-                      <p>Research limit exceeded by {workload.research_assessment.excess} {workload.policy?.research_unit}.</p>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <DataTable rows={version.snapshot.faculty_workloads} rowKey={(row) => String(row.faculty_id)} emptyMessage="No faculty workload in this version."
+                columns={[
+                  { key: 'faculty', header: 'Faculty', cell: (row) => row.faculty_name },
+                  { key: 'designation', header: 'Designation', cell: (row) => row.designation?.designation_name ?? 'Unassigned' },
+                  { key: 'teaching', header: 'Teaching limit', cell: (row) => row.teaching_assessment?.status === 'exceeded'
+                    ? 'Exceeded by ' + row.teaching_assessment.excess + ' ' + row.policy?.teaching_unit : row.teaching_assessment?.status === 'at_limit' ? 'At limit' : row.teaching_assessment ? 'Within limit' : 'Not configured' },
+                  { key: 'research', header: 'Research limit', cell: (row) => row.research_assessment?.status === 'exceeded'
+                    ? 'Exceeded by ' + row.research_assessment.excess + ' ' + row.policy?.research_unit : row.research_assessment?.status === 'at_limit' ? 'At limit' : row.research_assessment ? 'Within limit' : 'Not configured' },
+                ]}
+              />
             </section>
           )}
         </QueryContent>

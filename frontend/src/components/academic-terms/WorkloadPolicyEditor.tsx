@@ -1,3 +1,4 @@
+import { DataTable } from '#/components/common/DataTable'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FormAlert } from '#/components/common/FormAlert'
@@ -55,17 +56,21 @@ export function WorkloadPolicyEditor({ termId, designations, readOnly }: {
               {revisions.length ? (
                 <details>
                   <summary className="cursor-pointer">Policy history</summary>
-                  <ol className="divide-y">
-                    {revisions.map((revision) => (
-                      <li key={revision.id} className="py-2">
-                        <p>{revision.created_at} · User #{revision.changed_by}</p>
-                        <p>Teaching {revision.teaching_limit} {revision.teaching_unit} · Research {revision.research_limit} {revision.research_unit}</p>
-                        {revision.teaching_per_scheduled_hour !== null && <p>{revision.teaching_per_scheduled_hour} {revision.teaching_unit} per teaching hour</p>}
-                        {revision.teaching_per_course_unit !== null && <p>{revision.teaching_per_course_unit} {revision.teaching_unit} per course unit</p>}
-                        {revision.credit_conversion_rules && <p className="whitespace-pre-wrap">{revision.credit_conversion_rules}</p>}
-                      </li>
-                    ))}
-                  </ol>
+                  <DataTable rows={revisions} rowKey={(row) => String(row.id)} emptyMessage="No policy revisions."
+                    columns={[
+                      { key: 'date', header: 'Changed at', cell: (row) => row.created_at },
+                      { key: 'user', header: 'Changed by', cell: (row) => 'User #' + row.changed_by },
+                      { key: 'teaching', header: 'Teaching limit', cell: (row) => row.teaching_limit + ' ' + row.teaching_unit },
+                      { key: 'research', header: 'Research limit', cell: (row) => row.research_limit + ' ' + row.research_unit },
+                      { key: 'conversion', header: 'Teaching credit conversion', cell: (row) => (
+                        <div>
+                          {row.teaching_per_scheduled_hour !== null && <p>{row.teaching_per_scheduled_hour} {row.teaching_unit} per teaching hour</p>}
+                          {row.teaching_per_course_unit !== null && <p>{row.teaching_per_course_unit} {row.teaching_unit} per course unit</p>}
+                          {row.credit_conversion_rules && <p className="whitespace-pre-wrap">{row.credit_conversion_rules}</p>}
+                        </div>
+                      ) },
+                    ]}
+                  />
                 </details>
               ) : <p>workload policy not configured</p>}
             </>

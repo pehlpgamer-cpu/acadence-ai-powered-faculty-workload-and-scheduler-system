@@ -1,3 +1,4 @@
+import { DataTable } from '#/components/common/DataTable'
 import { CapacityCharts } from '#/components/dashboard/CapacityCharts'
 import { GenerationRunDetails, type RunDetails } from '#/components/generation/GenerationRunDetails'
 import { confirmAction } from '#/lib/alerts'
@@ -371,16 +372,16 @@ function ReviewDraft({ termUrl, id, previousId, publishable, onPublished }: {
               research_unit: faculty.policy?.research_unit,
             }))} />
             <h3 className="font-semibold">Faculty workload</h3>
-            <ul className="divide-y">
-              {version.snapshot.faculty_workloads.map((faculty) => (
-                <li key={faculty.faculty_id} className="py-2">
-                  <p>{faculty.faculty_name} · {faculty.designation?.designation_name ?? 'Unassigned'}</p>
-                  {!faculty.policy && <p className="text-muted-foreground">Workload policy not configured.</p>}
-                  <AssessmentLine title="Teaching" value={faculty.teaching_assessment} unit={faculty.policy?.teaching_unit} />
-                  <AssessmentLine title="Research" value={faculty.research_assessment} unit={faculty.policy?.research_unit} />
-                </li>
-              ))}
-            </ul>
+            <DataTable rows={version.snapshot.faculty_workloads} rowKey={(row) => String(row.faculty_id)} emptyMessage="No faculty workload in this draft."
+              columns={[
+                { key: 'faculty', header: 'Faculty', cell: (row) => row.faculty_name },
+                { key: 'designation', header: 'Designation', cell: (row) => row.designation?.designation_name ?? 'Unassigned' },
+                { key: 'teaching', header: 'Teaching', cell: (row) => row.teaching_assessment
+                  ? <AssessmentLine title="Teaching" value={row.teaching_assessment} unit={row.policy?.teaching_unit} /> : 'Not configured' },
+                { key: 'research', header: 'Research', cell: (row) => row.research_assessment
+                  ? <AssessmentLine title="Research" value={row.research_assessment} unit={row.policy?.research_unit} /> : 'Not configured' },
+              ]}
+            />
           </>
         )}
       </QueryContent>

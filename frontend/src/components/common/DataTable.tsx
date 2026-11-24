@@ -28,16 +28,16 @@ type Props<T> = {
 export function DataTable<T>({ columns, rows, rowKey, emptyMessage, renderActions }: Props<T>) {
   const span = columns.length + (renderActions ? 1 : 0)
   return (
-    <div className="overflow-x-auto rounded-md border">
+    <div className="min-w-0 overflow-hidden rounded-md border">
       <Table>
-        <TableHeader>
+        <TableHeader className="bg-muted">
           <TableRow>
             {columns.map((column) => (
-              <TableHead key={column.key} className={column.className}>
+              <TableHead scope="col" key={column.key} className={column.className}>
                 {column.header}
               </TableHead>
             ))}
-            {renderActions && <TableHead className="text-right">Actions</TableHead>}
+            {renderActions && <TableHead scope="col" className="text-right">Actions</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -49,7 +49,7 @@ export function DataTable<T>({ columns, rows, rowKey, emptyMessage, renderAction
             </TableRow>
           ) : (
             rows.map((row) => (
-              <TableRow key={rowKey(row)}>
+              <TableRow key={rowKey(row)} className="even:bg-muted/40">
                 {columns.map((column) => (
                   <TableCell key={column.key} className={column.className}>
                     {column.cell(row)}

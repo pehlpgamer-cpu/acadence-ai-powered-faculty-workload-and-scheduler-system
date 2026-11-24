@@ -1,3 +1,4 @@
+import { DataTable } from '#/components/common/DataTable'
 import { confirmAction } from '#/lib/alerts'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -100,23 +101,18 @@ function Catalog({ designations, canManage }: { designations: Designation[]; can
   return (
     <section className="space-y-3 rounded-lg border p-4">
       <h2 className="text-lg font-semibold">Designation catalog</h2>
-      {!designations.length && <p>No designations yet.</p>}
       {(save.error || retire.error) && <FormAlert message={errorMessage(save.error || retire.error)} />}
-      <ul className="divide-y">
-        {designations.map((designation) => (
-          <li key={designation.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <span>{designation.name}</span>
-            {canManage && (
-              <div className="flex gap-2">
-                <Button variant="outline" onClick={() => { setEditing(designation); setName(designation.name) }}>Edit</Button>
-                <Button variant="ghost" disabled={retire.isPending} onClick={async () => {
-                  if (await confirmAction('Retire faculty designation?', 'Retire', designation.name)) retire.mutate(designation.id)
-                }}>Retire</Button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
+      <DataTable rows={designations} rowKey={(row) => row.id} emptyMessage="No designations yet."
+        columns={[{ key: 'name', header: 'Designation', cell: (row) => row.name }]}
+        renderActions={canManage ? (designation) => (
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => { setEditing(designation); setName(designation.name) }}>Edit</Button>
+            <Button variant="ghost" disabled={retire.isPending} onClick={async () => {
+              if (await confirmAction('Retire faculty designation?', 'Retire', designation.name)) retire.mutate(designation.id)
+            }}>Retire</Button>
+          </div>
+        ) : undefined}
+      />
       {canManage && (
         <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
           event.preventDefault()
@@ -176,19 +172,17 @@ function FacultyTerm({ termId, userId, canAssign, readOnly, designations }: {
           {({ data, last_page }) => (
             <div className="space-y-2">
               <h2 className="text-lg font-semibold">Faculty assignments</h2>
-              {!data.length && <p>No faculty members on this page.</p>}
-              <ul className="divide-y">
-                {data.map((member) => (
-                  <li key={member.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <span>{member.name} · {member.designation_name ?? 'Unassigned'}</span>
-                    <Button variant="outline" disabled={assign.isPending} onClick={() => {
-                      setFacultyId(member.id)
-                      setDesignationId('')
-                      assign.reset()
-                    }}>View profile</Button>
-                  </li>
-                ))}
-              </ul>
+              <DataTable rows={data} rowKey={(member) => String(member.id)} emptyMessage="No faculty members on this page."
+                columns={[
+                  { key: 'name', header: 'Faculty', cell: (member) => member.name },
+                  { key: 'designation', header: 'Designation', cell: (member) => member.designation_name ?? 'Unassigned' },
+                ]}
+                renderActions={(member) => <Button variant="outline" disabled={assign.isPending} onClick={() => {
+                  setFacultyId(member.id)
+                  setDesignationId('')
+                  assign.reset()
+                }}>View profile</Button>}
+              />
               {last_page > 1 && (
                 <div className="flex items-center gap-2">
                   <Button variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button>
