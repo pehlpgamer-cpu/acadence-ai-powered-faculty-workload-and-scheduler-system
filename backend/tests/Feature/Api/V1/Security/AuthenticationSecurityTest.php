@@ -19,7 +19,8 @@ const STRONG_PASSWORD = 'Correct-Horse-Battery-9!';
 
 test('passwords are stored hashed and never returned', function (): void {
     $response = $this->postJson('/api/v1/auth/register', [
-        'name' => 'Ana Reyes', 'email' => 'ana@example.edu',
+        'first_name' => 'Ana', 'last_name' => 'Reyes', 'email' => 'ana@example.edu',
+        'approved_at' => '2026-01-01', 'workload_hours' => 100,
         'password' => STRONG_PASSWORD, 'password_confirmation' => STRONG_PASSWORD,
     ])->assertOk();
 
@@ -31,7 +32,8 @@ test('passwords are stored hashed and never returned', function (): void {
         ->and($response->content())->not->toContain($stored);
 
     $this->withToken($response->json('data.access_token'))->getJson('/api/v1/auth/me')
-        ->assertOk()->assertJsonMissingPath('data.password');
+        ->assertOk()->assertJsonPath('data.name', 'Ana Reyes')->assertJsonMissingPath('data.password');
+    $this->assertDatabaseHas('users', ['email' => 'ana@example.edu', 'workload_hours' => 0, 'approved_at' => null]);
     expect(User::query()->where('email', 'ana@example.edu')->first()->toArray())->not->toHaveKey('password');
 });
 

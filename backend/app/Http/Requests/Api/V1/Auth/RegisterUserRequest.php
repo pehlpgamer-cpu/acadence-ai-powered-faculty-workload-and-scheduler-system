@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Requests\Api\V1\Auth;
 
 use App\Http\Concerns\ValidatesNewPassword;
+use App\Http\Concerns\ValidatesUserProfile;
 use Illuminate\Foundation\Http\FormRequest;
 
 class RegisterUserRequest extends FormRequest
 {
+    use ValidatesUserProfile;
     use ValidatesNewPassword;
 
     /**
@@ -27,8 +29,9 @@ class RegisterUserRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            ...$this->userProfileRules(false),
+            'name' => ['required_without:first_name', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:128', 'unique:users,email'],
             'device_name' => ['sometimes', 'string', 'max:255'],
             'password' => $this->newPasswordRules(),
         ];

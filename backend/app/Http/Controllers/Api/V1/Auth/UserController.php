@@ -35,7 +35,7 @@ class UserController
             ->allowedFilters(AllowedFilter::partial('email'), AllowedFilter::partial('name'))
             ->defaultSort('name', 'id')
             ->allowedSorts('name', 'email', 'created_at', 'id')
-            ->paginate()
+            ->paginate(columns: ['id', 'public_id', 'name', 'email', 'created_at'])
             ->appends(request()->query());
 
         return response()->json($response);
@@ -56,7 +56,7 @@ class UserController
             attempts: 2
         );
 
-        return response()->json(UserResource::make($user), 201);
+        return response()->json(UserResource::make($user->refresh()), 201);
     }
 
     /**

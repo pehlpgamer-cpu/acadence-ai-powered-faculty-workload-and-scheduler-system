@@ -52,6 +52,13 @@ export type Ability = (typeof Abilities)[keyof typeof Abilities]
 
 export type CurrentUser = {
   id: number
+  public_id?: string
+  first_name?: string | null
+  middle_name?: string | null
+  last_name?: string | null
+  major?: string | null
+  birth_date?: string | null
+  gender_id?: string | null
   name: string
   email: string
   roles: string[]
@@ -85,8 +92,12 @@ const mismatch = { message: 'Passwords do not match', path: ['password_confirmat
 // Mirrors RegisterUserRequest rules.
 export const registerSchema = z
   .object({
-    name: z.string().trim().min(1, 'Name is required').max(255),
-    email: z.email('Enter a valid email').max(255),
+    first_name: z.string().trim().min(1, 'First name is required').max(32),
+    middle_name: z.string().max(32).optional(),
+    last_name: z.string().trim().min(1, 'Last name is required').max(32),
+    major: z.string().max(255).optional(),
+    birth_date: z.string().optional(),
+    email: z.email('Enter a valid email').max(128),
     password: newPassword,
     password_confirmation: z.string(),
   })

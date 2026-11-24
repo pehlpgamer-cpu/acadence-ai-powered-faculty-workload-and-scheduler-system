@@ -23,11 +23,7 @@ final class AuthController
     {
         // Self-registration always yields the least-privileged role.
         $user = DB::transaction(function () use ($request): User {
-            $user = User::query()->create($request->safe()->only([
-                'name',
-                'email',
-                'password',
-            ]));
+            $user = User::query()->create($request->safe()->except(['device_name']));
 
             $user->assignRole(RoleRecords::ROLES['professor']['name']);
 
@@ -76,6 +72,8 @@ final class AuthController
             'id' => $user->getKey(),
             'name' => $user->name,
             'email' => $user->email,
+            'public_id' => $user->public_id,
+            ...$user->only(['first_name', 'middle_name', 'last_name', 'major', 'birth_date', 'gender_id']),
             'roles' => $user->getRoleNames()->values()->all(),
             'permissions' => $user->getAllPermissions()->pluck('name')->values()->all(),
         ]);

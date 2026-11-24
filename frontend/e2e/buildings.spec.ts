@@ -125,7 +125,8 @@ test('registration validates passwords and creates an account', async ({
     }),
   )
   await page.goto('/register')
-  await page.getByLabel('Name', { exact: true }).fill('Jane Doe')
+  await page.getByLabel('First name', { exact: true }).fill('Jane')
+  await page.getByLabel('Last name', { exact: true }).fill('Doe')
   await page.getByLabel('Email').fill('jane@example.com')
   await page.getByLabel('Password', { exact: true }).fill('short')
   await page.getByLabel('Confirm password').fill('short')

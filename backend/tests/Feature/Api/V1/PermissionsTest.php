@@ -74,9 +74,18 @@ test('owner permissions let a user patch and replace their own account', functio
         'password' => 'replacement-password',
     ])->assertOk();
 
+    $this->patchJson("/api/v1/users/{$user->refresh()->public_id}", [
+        'first_name' => 'Structured', 'last_name' => 'Name', 'major' => 'Computing',
+        'birth_date' => '1990-07-01', 'workload_hours' => 900, 'approved_at' => '2026-01-01',
+    ])->assertOk()
+        ->assertJsonPath('data.attributes.name', 'Structured Name')
+        ->assertJsonPath('data.attributes.major', 'Computing')
+        ->assertJsonPath('data.attributes.workload_hours', 0)
+        ->assertJsonPath('data.attributes.approved_at', null);
+
     $this->assertDatabaseHas('users', [
         'id' => $user->id,
-        'name' => 'Replacement Name',
+        'name' => 'Structured Name',
         'email' => 'replacement@example.com',
     ]);
 });

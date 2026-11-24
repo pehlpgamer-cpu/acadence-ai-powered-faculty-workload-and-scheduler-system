@@ -11,7 +11,7 @@ import { SelectField } from '#/components/common/SelectField'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { useCurrentUser } from '#/hooks/use-auth'
-import { api, errorMessage, type Page } from '#/lib/api'
+import { api, errorMessage, fieldErrors, type Page } from '#/lib/api'
 import { scheduleDays } from '#/lib/workload-schedules'
 
 export const Route = createFileRoute('/_app/scheduling-inputs')({
@@ -23,7 +23,7 @@ type Row = { id: string | number } & Record<string, string | number | null>
 type Field = {
   name: string
   label: string
-  type?: 'text' | 'number' | 'email' | 'password' | 'time'
+  type?: 'text' | 'number' | 'email' | 'password' | 'time' | 'date' | 'datetime-local'
   list?: string
   labelField?: string
   choices?: string[]
@@ -34,6 +34,7 @@ type Catalog = {
   resource: string
   fields: Field[]
   editFields?: Field[]
+  displayFields?: Field[]
   readPermission?: string
   writePermission?: string
   termScoped?: boolean
@@ -45,6 +46,15 @@ const choice = (name: string, label: string, list: string, labelField: string): 
 const numberField = (name: string, label: string, optional = false): Field =>
   ({ name, label, type: 'number', optional })
 
+const facultyProfileFields: Field[] = [
+  textField('first_name', 'First name'), { ...textField('middle_name', 'Middle name'), optional: true },
+  textField('last_name', 'Last name'), { ...textField('major', 'Major'), optional: true },
+  { name: 'birth_date', label: 'Birth date', type: 'date', optional: true },
+  { ...choice('gender_id', 'Gender', '/genders', 'gender'), optional: true },
+  numberField('workload_hours', 'Workload hours'), numberField('overload_priority', 'Overload priority'),
+  { name: 'approved_at', label: 'Approved at', type: 'datetime-local', optional: true },
+]
+
 const catalogs: Catalog[] = [
   { title: 'Rooms', resource: 'rooms', fields: [
     textField('name', 'Room name'), choice('building_id', 'Building', '/buildings', 'name'),
@@ -54,9 +64,12 @@ const catalogs: Catalog[] = [
     title: `${name} Types`, resource: `${name.toLowerCase()}-types`, fields: [textField('type', 'Type')],
   })),
   { title: 'Faculty', resource: 'users', readPermission: 'faculty-designations.assign', termScoped: true, fields: [
-    textField('name', 'Name'), { name: 'email', label: 'Email', type: 'email' },
+    ...facultyProfileFields, { name: 'email', label: 'Email', type: 'email' },
     { name: 'password', label: 'Password', type: 'password' },
-  ], editFields: [textField('name', 'Name'), { name: 'email', label: 'Email', type: 'email' }] },
+  ], displayFields: [textField('name', 'Name'), textField('email', 'Email'), textField('designation_name', 'Designation')],
+  editFields: [textField('name', 'Display name'), ...facultyProfileFields.map((field) =>
+    field.name === 'first_name' || field.name === 'last_name' ? { ...field, optional: true } : field),
+    { name: 'email', label: 'Email', type: 'email' }] },
   { title: 'Faculty Eligibility', resource: 'faculty-courses', termScoped: true, fields: [
     choice('course_id', 'Course', '/courses', 'course_code'), choice('faculty_id', 'Faculty', 'faculty', 'name'),
   ], editFields: [] },
@@ -128,7 +141,7 @@ function CatalogPanel({ catalog, permissions, termId, readOnly = false }: {
   const url = catalog.resource === 'scheduling-windows' ? `${termUrl}/scheduling-windows` : `/${catalog.resource}`
   const listUrl = catalog.resource === 'users' ? `${termUrl}/faculty` : url
   const can = (action: string) => !readOnly && permissions.includes(catalog.writePermission ?? `${catalog.resource}.${action}`)
-  const columns = catalog.fields.filter((field) => field.type !== 'password')
+  const columns = catalog.displayFields ?? catalog.fields.filter((field) => field.type !== 'password')
   const rows = useQuery({
     queryKey: ['scheduling-inputs', listUrl, page],
     queryFn: async () => (await api.get<Page<Row>>(listUrl, { params: { page } })).data,
@@ -164,7 +177,9 @@ function CatalogPanel({ catalog, permissions, termId, readOnly = false }: {
       await refresh()
     },
   })
-  const fields = editing ? catalog.editFields ?? catalog.fields : catalog.fields
+  const fields = editing ? (catalog.editFields ?? catalog.fields).filter((field) =>
+    !(catalog.resource === 'users' && editing.first_name && editing.last_name && field.name === 'name'),
+  ) : catalog.fields
 
   return (
     <section className="space-y-3 rounded-lg border p-4">
@@ -217,9 +232,11 @@ function CatalogPanel({ catalog, permissions, termId, readOnly = false }: {
               const body = Object.fromEntries(new FormData(event.currentTarget))
               save.mutate(Object.fromEntries(Object.entries(body).map(([key, value]) => [key, value === '' ? null : value])))
             }}>
-              {save.error && <FormAlert message={errorMessage(save.error)} />}
+              {save.error && <FormAlert message={Object.values(fieldErrors(save.error))[0] ?? errorMessage(save.error)} />}
               {fields.map((field) => {
-                const value = String(editing?.[field.name] ?? '')
+                const rawValue = String(editing?.[field.name] ?? (field.type === 'number' && catalog.resource === 'users' ? 0 : ''))
+                const value = field.type === 'datetime-local' ? rawValue.replace(' ', 'T').slice(0, 16)
+                  : field.type === 'date' ? rawValue.slice(0, 10) : rawValue
                 return field.list || field.choices ? (
                   <SelectField key={field.name} name={field.name} label={field.label} placeholder={field.optional ? 'None' : 'Select'}
                     options={options[field.name] ?? field.choices?.map((item) => ({ value: item, label: item })) ?? []}

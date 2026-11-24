@@ -69,7 +69,12 @@ final class FacultyDesignationController
                     ->where('assignment.academic_term_id', $academicTerm->id);
             })
             ->orderBy('users.name')->orderBy('users.id')
-            ->paginate(20, ['users.id', 'users.name', 'users.email', 'assignment.faculty_designation_id', 'assignment.designation_name']));
+            ->paginate(20, ['users.id', 'users.name', 'users.email', 'users.public_id',
+                'assignment.faculty_designation_id', 'assignment.designation_name',
+                ...(request()->user()->can('users.update') ? ['users.first_name', 'users.middle_name', 'users.last_name',
+                    'users.major', 'users.birth_date', 'users.gender_id', 'users.workload_hours',
+                    'users.overload_priority', 'users.approved_at'] : []),
+            ]));
     }
 
     public function show(AcademicTerm $academicTerm, User $user): JsonResponse

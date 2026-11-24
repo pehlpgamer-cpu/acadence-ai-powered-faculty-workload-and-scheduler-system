@@ -11,6 +11,16 @@ class UserResource extends JsonApiResource
     public $attributes = [
         'name',
         'email',
+        'public_id',
+        'first_name',
+        'middle_name',
+        'last_name',
+        'major',
+        'birth_date',
+        'gender_id',
+        'workload_hours',
+        'overload_priority',
+        'approved_at',
     ];
 
     public $relationships = [

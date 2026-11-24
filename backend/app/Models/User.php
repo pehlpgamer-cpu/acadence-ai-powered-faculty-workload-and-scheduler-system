@@ -13,7 +13,8 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['name', 'email', 'password', 'first_name', 'middle_name', 'last_name', 'major', 'birth_date',
+    'gender_id', 'workload_hours', 'overload_priority', 'approved_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -36,11 +37,37 @@ class User extends Authenticatable
      *
      * @return array<string, string>
      */
+    protected static function booted(): void
+    {
+        static::saving(function (self $user): void {
+            if (filled($user->first_name) && filled($user->last_name)) {
+                $user->name = implode(' ', array_filter([$user->first_name, $user->middle_name, $user->last_name]));
+            }
+        });
+    }
+
+    public function resolveRouteBindingQuery($query, $value, $field = null)
+    {
+        if ($field === null) {
+            if (\Illuminate\Support\Str::isUuid($value)) {
+                $field = 'public_id';
+            } elseif (! ctype_digit((string) $value)) {
+                return $query->whereRaw('1 = 0');
+            }
+        }
+
+        return parent::resolveRouteBindingQuery($query, $value, $field);
+    }
+
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'birth_date' => 'date:Y-m-d',
+            'approved_at' => 'datetime',
+            'workload_hours' => 'integer',
+            'overload_priority' => 'integer',
         ];
     }
 }

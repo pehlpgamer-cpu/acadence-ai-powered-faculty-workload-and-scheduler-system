@@ -64,7 +64,15 @@ export function AuthForm({ mode }: { mode: Mode }) {
         <FieldGroup>
           <FormAlert message={formError} />
           {isRegister && (
-            <FormField name="name" label="Name" autoComplete="name" error={errors.name} />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FormField name="first_name" label="First name" autoComplete="given-name" maxLength={32} error={errors.first_name} />
+              <FormField name="last_name" label="Last name" autoComplete="family-name" maxLength={32} error={errors.last_name} />
+              <FormField name="middle_name" label="Middle name (optional)" autoComplete="additional-name" maxLength={32} error={errors.middle_name} />
+              <FormField name="birth_date" label="Birth date (optional)" type="date" autoComplete="bday" error={errors.birth_date} />
+              <div className="sm:col-span-2">
+                <FormField name="major" label="Major (optional)" maxLength={255} error={errors.major} />
+              </div>
+            </div>
           )}
           <FormField
             name="email"
