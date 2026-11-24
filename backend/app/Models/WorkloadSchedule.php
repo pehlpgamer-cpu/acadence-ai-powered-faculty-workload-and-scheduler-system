@@ -118,7 +118,7 @@ class WorkloadSchedule extends Model
 
     public function faculty(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'faculty_id');
+        return $this->belongsTo(User::class, 'faculty_id')->withTrashed();
     }
 
     public function course(): BelongsTo

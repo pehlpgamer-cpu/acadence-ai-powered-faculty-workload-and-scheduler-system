@@ -139,6 +139,10 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::patch('rooms/{room}', [RoomController::class, 'update']);
     Route::put('rooms/{room}', [RoomController::class, 'replace']);
 
+    Route::get('faculty-accounts', [UserController::class, 'facultyIndex']);
+    Route::delete('faculty-accounts/{user}', [UserController::class, 'archiveFaculty']);
+    Route::post('faculty-accounts/{user}/restore', [UserController::class, 'restoreFaculty'])->withTrashed();
+
     // users
     Route::apiResource('users', UserController::class)->except('update');
     Route::patch('users/{user}', [UserController::class, 'update']);

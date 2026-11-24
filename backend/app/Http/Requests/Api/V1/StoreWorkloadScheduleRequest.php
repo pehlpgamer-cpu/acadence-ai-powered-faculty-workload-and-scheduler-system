@@ -33,7 +33,7 @@ class StoreWorkloadScheduleRequest extends FormRequest
             'time_end' => ['required', 'date_format:H:i:s', 'after:time_start'],
             'day' => ['required', 'string', 'in:mon,tue,wed,thu,fri,sat,sun'],
             'workload_type_id' => ['required', 'uuid', 'exists:workload_types,id'],
-            'faculty_id' => ['required', 'integer', 'exists:users,id'],
+            'faculty_id' => ['required', 'integer', Rule::exists('users', 'id')->withoutTrashed()],
             'room_id' => ['nullable', 'uuid', 'exists:rooms,id'],
         ];
     }

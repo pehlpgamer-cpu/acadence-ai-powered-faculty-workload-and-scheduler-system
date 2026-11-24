@@ -83,6 +83,7 @@ export const navigation: NavGroup[] = [
   {
     label: 'Administration',
     items: [
+      { title: 'Faculty Management', to: '/faculty-accounts', icon: UsersThree, ability: Abilities.USERS_INDEX },
       { title: 'Audit Log', to: '/audit-log', icon: ShieldCheck, ability: Abilities.AUDIT_LOGS_INDEX },
     ],
   },

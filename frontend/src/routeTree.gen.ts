@@ -22,6 +22,7 @@ import { Route as AppCoursesRouteImport } from './routes/_app/courses'
 import { Route as AppCurriculumRouteImport } from './routes/_app/curriculum'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppExportsRouteImport } from './routes/_app/exports'
+import { Route as AppFacultyAccountsRouteImport } from './routes/_app/faculty-accounts'
 import { Route as AppFacultyDesignationsRouteImport } from './routes/_app/faculty-designations'
 import { Route as AppGenerateScheduleRouteImport } from './routes/_app/generate-schedule'
 import { Route as AppManualScheduleRouteImport } from './routes/_app/manual-schedule'
@@ -94,6 +95,11 @@ const AppExportsRoute = AppExportsRouteImport.update({
   path: '/exports',
   getParentRoute: () => AppRoute,
 } as any)
+const AppFacultyAccountsRoute = AppFacultyAccountsRouteImport.update({
+  id: '/faculty-accounts',
+  path: '/faculty-accounts',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppFacultyDesignationsRoute = AppFacultyDesignationsRouteImport.update({
   id: '/faculty-designations',
   path: '/faculty-designations',
@@ -143,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/curriculum': typeof AppCurriculumRoute
   '/dashboard': typeof AppDashboardRoute
   '/exports': typeof AppExportsRoute
+  '/faculty-accounts': typeof AppFacultyAccountsRoute
   '/faculty-designations': typeof AppFacultyDesignationsRoute
   '/generate-schedule': typeof AppGenerateScheduleRoute
   '/manual-schedule': typeof AppManualScheduleRoute
@@ -164,6 +171,7 @@ export interface FileRoutesByTo {
   '/curriculum': typeof AppCurriculumRoute
   '/dashboard': typeof AppDashboardRoute
   '/exports': typeof AppExportsRoute
+  '/faculty-accounts': typeof AppFacultyAccountsRoute
   '/faculty-designations': typeof AppFacultyDesignationsRoute
   '/generate-schedule': typeof AppGenerateScheduleRoute
   '/manual-schedule': typeof AppManualScheduleRoute
@@ -187,6 +195,7 @@ export interface FileRoutesById {
   '/_app/curriculum': typeof AppCurriculumRoute
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/exports': typeof AppExportsRoute
+  '/_app/faculty-accounts': typeof AppFacultyAccountsRoute
   '/_app/faculty-designations': typeof AppFacultyDesignationsRoute
   '/_app/generate-schedule': typeof AppGenerateScheduleRoute
   '/_app/manual-schedule': typeof AppManualScheduleRoute
@@ -210,6 +219,7 @@ export interface FileRouteTypes {
     | '/curriculum'
     | '/dashboard'
     | '/exports'
+    | '/faculty-accounts'
     | '/faculty-designations'
     | '/generate-schedule'
     | '/manual-schedule'
@@ -231,6 +241,7 @@ export interface FileRouteTypes {
     | '/curriculum'
     | '/dashboard'
     | '/exports'
+    | '/faculty-accounts'
     | '/faculty-designations'
     | '/generate-schedule'
     | '/manual-schedule'
@@ -253,6 +264,7 @@ export interface FileRouteTypes {
     | '/_app/curriculum'
     | '/_app/dashboard'
     | '/_app/exports'
+    | '/_app/faculty-accounts'
     | '/_app/faculty-designations'
     | '/_app/generate-schedule'
     | '/_app/manual-schedule'
@@ -364,6 +376,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppExportsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/faculty-accounts': {
+      id: '/_app/faculty-accounts'
+      path: '/faculty-accounts'
+      fullPath: '/faculty-accounts'
+      preLoaderRoute: typeof AppFacultyAccountsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/faculty-designations': {
       id: '/_app/faculty-designations'
       path: '/faculty-designations'
@@ -424,6 +443,7 @@ interface AppRouteChildren {
   AppCurriculumRoute: typeof AppCurriculumRoute
   AppDashboardRoute: typeof AppDashboardRoute
   AppExportsRoute: typeof AppExportsRoute
+  AppFacultyAccountsRoute: typeof AppFacultyAccountsRoute
   AppFacultyDesignationsRoute: typeof AppFacultyDesignationsRoute
   AppGenerateScheduleRoute: typeof AppGenerateScheduleRoute
   AppManualScheduleRoute: typeof AppManualScheduleRoute
@@ -441,6 +461,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCurriculumRoute: AppCurriculumRoute,
   AppDashboardRoute: AppDashboardRoute,
   AppExportsRoute: AppExportsRoute,
+  AppFacultyAccountsRoute: AppFacultyAccountsRoute,
   AppFacultyDesignationsRoute: AppFacultyDesignationsRoute,
   AppGenerateScheduleRoute: AppGenerateScheduleRoute,
   AppManualScheduleRoute: AppManualScheduleRoute,

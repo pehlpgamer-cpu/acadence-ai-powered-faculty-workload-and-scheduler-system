@@ -40,7 +40,7 @@ class UpdateWorkloadScheduleRequest extends FormRequest
             'time_end' => ['sometimes', 'required', 'date_format:H:i:s'],
             'day' => ['sometimes', 'required', 'string', 'in:mon,tue,wed,thu,fri,sat,sun'],
             'workload_type_id' => ['sometimes', 'required', 'uuid', 'exists:workload_types,id'],
-            'faculty_id' => ['sometimes', 'required', 'integer', 'exists:users,id'],
+            'faculty_id' => ['sometimes', 'required', 'integer', Rule::exists('users', 'id')->withoutTrashed()],
             'room_id' => ['sometimes', 'nullable', 'uuid', 'exists:rooms,id'],
         ];
     }

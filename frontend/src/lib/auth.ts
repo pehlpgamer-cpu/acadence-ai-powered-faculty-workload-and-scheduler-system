@@ -7,6 +7,7 @@ import type { QueryClient } from '@tanstack/react-query'
 
 /** Mirrors App\Permissions\V1\Abilities (backend). */
 export const Abilities = {
+  USERS_INDEX: 'users.index',
   FACULTY_DESIGNATIONS_INDEX: 'faculty-designations.index',
   FACULTY_DESIGNATIONS_MANAGE: 'faculty-designations.manage',
   FACULTY_DESIGNATIONS_ASSIGN: 'faculty-designations.assign',
