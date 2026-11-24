@@ -3,8 +3,7 @@ import { CapacityCharts } from '#/components/dashboard/CapacityCharts'
 import { GenerationRunDetails, type RunDetails } from '#/components/generation/GenerationRunDetails'
 import { confirmAction } from '#/lib/alerts'
 import { useEffect, useState } from 'react'
-import { isAxiosError } from 'axios'
-import { Input } from '#/components/ui/input'
+import { DeepSeekKeys, deepSeekKeysQuery } from '#/components/generation/DeepSeekKeys'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { TermScope } from '#/components/academic-terms/TermScope'
@@ -13,7 +12,7 @@ import { PageHeader } from '#/components/common/PageHeader'
 import { QueryContent } from '#/components/common/QueryContent'
 import { SelectField } from '#/components/common/SelectField'
 import { Button } from '#/components/ui/button'
-import { useCan } from '#/hooks/use-auth'
+import { useCan, useCurrentUser } from '#/hooks/use-auth'
 import { api, errorMessage, fieldErrors, type Page } from '#/lib/api'
 import { Abilities } from '#/lib/auth'
 import { collegeSectionOptionsQueryOptions } from '#/lib/college-sections'
@@ -55,11 +54,15 @@ const active = (run?: Run) => run?.status === 'queued' || run?.status === 'runni
 
 function GeneratePage() {
   const canGenerate = useCan(Abilities.SCHEDULE_GENERATION_RUN)
+  const userId = useCurrentUser().data?.id
+  const savedKeys = useQuery(deepSeekKeysQuery(canGenerate ? userId : undefined))
   if (!canGenerate) return <FormAlert message="You do not have permission to generate workload." />
 
   return (
     <>
-      <PageHeader featured title="Generate Workload" description="Build a draft, track each attempt, and review validation before publishing." />
+      <PageHeader featured title="Generate Workload" description="Build a draft, track each attempt, and review validation before publishing."
+        actions={<DeepSeekKeys keys={savedKeys.data ?? []} userId={userId} />} />
+      {savedKeys.error && <FormAlert message={errorMessage(savedKeys.error)} />}
       <TermScope>
         {(term, readOnly) => <TermGeneration key={term.id} termId={term.id} readOnly={readOnly} />}
       </TermScope>
@@ -73,6 +76,9 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
   const [workloadType, setWorkloadType] = useState('all')
   const [providerChoice, setProviderChoice] = useState<string>()
   const [deepSeekKey, setDeepSeekKey] = useState('')
+  const userId = useCurrentUser().data?.id
+  const savedKeys = useQuery(deepSeekKeysQuery(userId))
+  const selectedKey = savedKeys.data?.find((key) => key.id === deepSeekKey)
   const [runId, setRunId] = useState<string>()
   const [requestKey, setRequestKey] = useState<string>()
   const client = useQueryClient()
@@ -125,24 +131,15 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
   const start = useMutation({
     meta: { successMessage: 'Workload generation requested' },
     mutationFn: async (key: string) => {
-      try {
         return (await api.post<{ id: string }>(runsUrl, {
           request_key: key,
           workload_type_id: allTypes ? null : workloadType,
           section_ids: selected,
           provider: provider?.id,
-          ...(provider?.id === 'deepseek' ? { api_key: deepSeekKey.trim() } : {}),
+          ...(provider?.id === 'deepseek' ? { deepseek_key_id: selectedKey?.id } : {}),
         })).data
-      } catch (error) {
-        // Axios errors can retain the serialized request body in the mutation cache.
-        if (provider?.id === 'deepseek' && isAxiosError(error) && error.config) {
-          delete error.config.data
-        }
-        throw error
-      }
     },
     onSuccess: async ({ id }) => {
-      setDeepSeekKey('')
       setRequestKey(undefined)
       setRunId(id)
       await client.invalidateQueries({ queryKey: ['generation-runs', termId, 'history'] })
@@ -239,20 +236,16 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
                   />
                   {provider?.id === 'deepseek' && provider.configured && (
                     <div className="grid max-w-md gap-1">
-                      <label htmlFor="deepseek-api-key" className="text-sm font-medium">DeepSeek API key</label>
-                      <Input id="deepseek-api-key" type="password" autoComplete="off" spellCheck={false}
-                        maxLength={512} value={deepSeekKey} disabled={start.isPending || busy}
-                        aria-invalid={!!fieldErrors(start.error).api_key}
-                        aria-describedby="deepseek-api-key-help"
+                      <SelectField name="deepseek_key_id" label="Saved DeepSeek key"
+                        placeholder={savedKeys.isPending ? 'Loading keys...' : 'Select a key'}
+                        options={(savedKeys.data ?? []).map((key) => ({ value: key.id, label: key.label }))}
+                        value={selectedKey?.id ?? ''} disabled={start.isPending || busy}
+                        error={fieldErrors(start.error).deepseek_key_id}
                         onChange={(event) => {
                           setDeepSeekKey(event.target.value)
                           setRequestKey(undefined)
                           start.reset()
-                        }}
-                      />
-                      <p id="deepseek-api-key-help" className="text-sm text-muted-foreground">
-                        {fieldErrors(start.error).api_key ?? 'The key is used for this generation run only.'}
-                      </p>
+                        }} />
                     </div>
                   )}
                   {provider?.configured && provider.id !== 'ollama' && (
@@ -276,7 +269,7 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
           {activeRun && activeRun.id !== selectedRun && (
             <Button type="button" variant="outline" onClick={() => setRunId(activeRun.id)}>View active run</Button>
           )}
-          <Button disabled={!selectable || !provider?.configured || (provider.id === 'deepseek' && !deepSeekKey.trim()) || !workloadType || !preflight.isSuccess || !!preflight.data.issues.length || start.isPending || busy}
+          <Button disabled={!selectable || !provider?.configured || (provider.id === 'deepseek' && !selectedKey) || !workloadType || !preflight.isSuccess || !!preflight.data.issues.length || start.isPending || busy}
             onClick={() => {
               const key = requestKey ?? crypto.randomUUID()
               setRequestKey(key)

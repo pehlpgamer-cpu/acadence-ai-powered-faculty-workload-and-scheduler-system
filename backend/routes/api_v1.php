@@ -69,6 +69,10 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
     Route::get('academic-terms/{academic_term}/exports/faculty', [ScheduleExportController::class, 'faculty'])->middleware('throttle:exports');
     Route::get('academic-terms/{academic_term}/exports/sections', [ScheduleExportController::class, 'sections'])->middleware('throttle:exports');
     Route::get('academic-terms/{academic_term}/exports/complete', [ScheduleExportController::class, 'complete'])->middleware('throttle:exports');
+    Route::get('deepseek-keys', [\App\Http\Controllers\Api\V1\DeepSeekKeyController::class, 'collection']);
+    Route::post('deepseek-keys', [\App\Http\Controllers\Api\V1\DeepSeekKeyController::class, 'store']);
+    Route::patch('deepseek-keys/{key}', [\App\Http\Controllers\Api\V1\DeepSeekKeyController::class, 'update'])->whereUuid('key');
+    Route::delete('deepseek-keys/{key}', [\App\Http\Controllers\Api\V1\DeepSeekKeyController::class, 'destroy'])->whereUuid('key');
     Route::get('academic-terms/{academic_term}/generation-runs', [ScheduleGenerationController::class, 'index']);
     Route::get('academic-terms/{academic_term}/generation-preflight', [ScheduleGenerationController::class, 'preflight']);
     Route::post('academic-terms/{academic_term}/generation-runs', [ScheduleGenerationController::class, 'store'])->middleware('throttle:generation');

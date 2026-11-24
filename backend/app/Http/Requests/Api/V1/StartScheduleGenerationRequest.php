@@ -14,7 +14,9 @@ final class StartScheduleGenerationRequest extends CheckScheduleGenerationReques
         return [
             ...parent::rules(),
             'provider' => ['sometimes', 'required', Rule::enum(GenerationProvider::class)],
-            'api_key' => ['required_if:provider,deepseek', 'prohibited_unless:provider,deepseek', 'string', 'max:512', 'regex:/^[!-~]+$/D'],
+            'api_key' => [Rule::requiredIf(fn () => $this->input('provider') === 'deepseek' && ! $this->filled('deepseek_key_id')),
+                'prohibited_unless:provider,deepseek', 'prohibits:deepseek_key_id', 'string', 'max:512', 'regex:/^[!-~]+$/D'],
+            'deepseek_key_id' => ['prohibited_unless:provider,deepseek', 'uuid'],
             'request_key' => ['required', 'uuid'],
             'workload_type_id' => ['present', 'nullable', 'uuid', Rule::exists('workload_types', 'id')->withoutTrashed()],
         ];

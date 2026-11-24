@@ -114,6 +114,8 @@ return [
 
     'ignore_paths' => [
         'livewire*',
+        'api/v1/deepseek-keys*',
+        'api/v1/academic-terms/*/generation-runs',
         'nova-api*',
         'pulse*',
         '_boost*',
@@ -146,7 +148,7 @@ return [
 
         Watchers\ClientRequestWatcher::class => [
             'enabled' => env('TELESCOPE_CLIENT_REQUEST_WATCHER', true),
-            'ignore_hosts' => [],
+            'ignore_hosts' => ['api.deepseek.com'],
         ],
 
         Watchers\CommandWatcher::class => [

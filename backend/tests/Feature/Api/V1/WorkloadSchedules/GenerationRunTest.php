@@ -77,12 +77,35 @@ test('queued generation uses provider preferences within workload limits and pre
         $this->getJson("$term/generation-preflight")->assertOk()->assertJsonFragment([
             'id' => 'deepseek', 'label' => 'AI API (DeepSeek)', 'configured' => true,
         ])->assertDontSee('test-deepseek-key');
+
+        $keys = '/api/v1/deepseek-keys';
+        $saved = $this->postJson($keys, ['label' => 'Demo', 'api_key' => 'initial-key'])
+            ->assertCreated()->assertDontSee('initial-key')->json('data.id');
+        $this->patchJson("$keys/$saved", ['label' => 'Renamed'])->assertOk()->assertJsonPath('data.label', 'Renamed');
+        $this->patchJson("$keys/$saved", ['label' => 'Renamed', 'api_key' => 'test-deepseek-key'])
+            ->assertOk()->assertDontSee('test-deepseek-key');
+        $this->getJson($keys)->assertJsonPath('data.0.id', $saved)->assertJsonMissingPath('data.0.encrypted_key');
+        expect(DB::table('deepseek_keys')->where('id', $saved)->value('encrypted_key'))->not->toBe('test-deepseek-key');
+        unset($settings['api_key']);
+        $settings['deepseek_key_id'] = $saved;
+
+        Sanctum::actingAs(User::factory()->create()->assignRole('registrar'));
+        $this->getJson($keys)->assertOk()->assertJsonCount(0, 'data');
+        $this->patchJson("$keys/$saved", ['label' => 'Other'])->assertNotFound();
+        $this->deleteJson("$keys/$saved")->assertNotFound();
+        $this->postJson($url, $settings)->assertUnprocessable()->assertJsonValidationErrors('deepseek_key_id');
+        Sanctum::actingAs($registrar);
     }
 
     $id = $this->postJson($url, $settings)->assertAccepted()->json('id');
     $this->postJson($url, $settings)->assertAccepted()->assertJsonPath('id', $id);
     $this->getJson("$url/$id")->assertOk()->assertJsonPath('status', 'queued')->assertJsonPath('settings.provider', $mode)->assertJsonMissingPath('settings.api_key')->assertJsonPath('activity.0.stage', 'queued');
     Queue::assertPushed(GenerateSchedule::class, 1);
+    if ($mode === 'deepseek') {
+        $this->getJson("$url/$id")->assertJsonMissingPath('settings.deepseek_key_id');
+        $this->deleteJson("$keys/$saved")->assertNoContent();
+        $this->getJson($keys)->assertJsonCount(0, 'data');
+    }
 
     $entry = [
         'course_offering_id' => $offering->id, 'faculty_id' => $faculty->id, 'room_id' => null,

@@ -60,7 +60,7 @@ final class ScheduleGenerationController
     {
         $selected = $request->validated('provider');
         $provider = $selected === null ? GenerationProvider::OpenAi : GenerationProvider::from($selected);
-        $settings = [...$request->safe()->except(['request_key', 'api_key', 'all_types']), 'provider' => $provider->value];
+        $settings = [...$request->safe()->except(['request_key', 'api_key', 'deepseek_key_id', 'all_types']), 'provider' => $provider->value];
 
         $id = DB::transaction(function () use ($request, $academicTerm, $provider, $selected, $settings): string {
             $actor = $request->user()->id;
@@ -92,7 +92,20 @@ final class ScheduleGenerationController
             }
 
             $id = (string) Str::uuid();
-            $job = new GenerateSchedule($id, $provider, $request->validated('api_key'));
+            $apiKey = $request->validated('api_key');
+            if ($request->validated('deepseek_key_id') !== null) {
+                $encrypted = DB::table('deepseek_keys')->where('user_id', $actor)
+                    ->where('id', $request->validated('deepseek_key_id'))->value('encrypted_key');
+                if ($encrypted === null) {
+                    throw ValidationException::withMessages(['deepseek_key_id' => 'Select a saved DeepSeek key from your collection.']);
+                }
+                try {
+                    $apiKey = \Illuminate\Support\Facades\Crypt::decryptString($encrypted);
+                } catch (\Illuminate\Contracts\Encryption\DecryptException) {
+                    throw ValidationException::withMessages(['deepseek_key_id' => 'Replace this saved key before using it again.']);
+                }
+            }
+            $job = new GenerateSchedule($id, $provider, $apiKey);
             $version = ScheduleVersions::draft($term, $actor);
             DB::table('schedule_generation_runs')->insert([
                 'id' => $id, 'academic_term_id' => $term->id, 'schedule_version_id' => $version,
