@@ -10,7 +10,6 @@ use App\Models\CollegeSection;
 use App\Models\CurriculumVersion;
 use App\Models\Course;
 use App\Models\CourseOffering;
-use App\Models\FacultyDesignation;
 use App\Models\Program;
 use App\Models\Room;
 use App\Models\RoomType;
@@ -205,36 +204,6 @@ class WorkloadScheduleSeeder extends Seeder
 
     private function seedFacultyWorkload(AcademicTerm $term, array $faculty, Collection $types): void
     {
-        $actor = User::query()->where('email', 'admin@email.com')->firstOrFail();
-
-        // Fictional limits accommodate the seeded timetable and research workload.
-        foreach ([
-            ['Demo Instructor', 12, 3, ['social', 'melendres', 'rodriguez', 'santos', 'mendoza']],
-            ['Demo Research Coordinator', 9, 4, ['binay', 'reyes']],
-            ['Demo Program Coordinator', 6, 2, ['cabrera', 'deguzman']],
-        ] as [$name, $teaching, $research, $members]) {
-            $designation = FacultyDesignation::query()->firstOrCreate(['name' => $name]);
-            $policyKey = ['academic_term_id' => $term->id, 'faculty_designation_id' => $designation->id];
-            if (! DB::table('workload_policy_revisions')->where($policyKey)->exists()) {
-                DB::table('workload_policy_revisions')->insert($policyKey + [
-                    'changed_by' => $actor->id,
-                    'teaching_limit' => $teaching,
-                    'research_limit' => $research,
-                    'teaching_unit' => 'credits',
-                    'research_unit' => 'credits',
-                    'teaching_per_course_unit' => 1,
-                    'created_at' => now(),
-                ]);
-            }
-
-            foreach ($members as $member) {
-                DB::table('faculty_designation_assignments')->insertOrIgnore($policyKey + [
-                    'faculty_id' => $faculty[$member],
-                    'designation_name' => $name,
-                ]);
-            }
-        }
-
         foreach ([
             ['melendres', 'consultation', 'mon', '09:00:00', '10:00:00'],
             ['deguzman', 'consultation', 'tue', '11:00:00', '12:00:00'],

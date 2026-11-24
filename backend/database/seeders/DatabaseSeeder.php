@@ -32,6 +32,8 @@ class DatabaseSeeder extends Seeder
             UserSeeder::class,
             WorkloadTypeSeeder::class,
             WorkloadScheduleSeeder::class,
+            DemoFacultyDesignationSeeder::class,
+            DemoSchedulingInputsSeeder::class,
         ]);
     }
 }

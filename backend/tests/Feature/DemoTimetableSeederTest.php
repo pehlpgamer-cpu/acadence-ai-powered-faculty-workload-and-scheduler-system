@@ -7,6 +7,7 @@ use App\Models\WorkloadSchedule;
 use App\Services\ScheduleVersions;
 use Database\Seeders\CourseOfferingSeeder;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoFacultyDesignationSeeder;
 use Database\Seeders\WorkloadScheduleSeeder;
 
 test('the demo timetable seeds complete offerings without duplicating sessions', function () {
@@ -23,6 +24,7 @@ test('the demo timetable seeds complete offerings without duplicating sessions',
         ->and(CourseOffering::query()->where('academic_term_id', $semesterTwo->id)
             ->whereHas('course', fn ($query) => $query->where('course_code', 'IT201'))->count())->toBe(3);
     $this->seed(WorkloadScheduleSeeder::class);
+    $this->seed(DemoFacultyDesignationSeeder::class);
 
     $offerings = CourseOffering::query()->whereHas('course', fn ($query) =>
         $query->whereIn('course_code', WorkloadScheduleSeeder::courseCodes()))
@@ -32,14 +34,21 @@ test('the demo timetable seeds complete offerings without duplicating sessions',
         ->and($offerings->where('collegeSection.section_code', 'F3'))->toHaveCount(7)
         ->and(WorkloadSchedule::query()->count())->toBe(38)
         ->and($offerings->where('collegeSection.section_code', 'F4'))->toHaveCount(3);
-    $this->assertDatabaseCount('faculty_designation_assignments', 9);
-    $this->assertDatabaseCount('workload_policy_revisions', 3);
+    $this->assertDatabaseCount('faculty_designation_assignments', 20);
+    $this->assertDatabaseCount('workload_policy_revisions', 6);
     $this->assertDatabaseCount('research_activities', 4);
     $this->assertDatabaseCount('research_blocks', 4);
 
     $facultyWorkloads = ScheduleVersions::snapshot($offerings->first()->academic_term_id, validate: false)['faculty_workloads'];
     expect($facultyWorkloads->pluck('teaching_assessment.status')->filter())->not->toContain('exceeded')
         ->and($facultyWorkloads->pluck('research_assessment.status')->filter())->not->toContain('exceeded');
+
+    foreach (['faculty_courses', 'course_rooms', 'scheduling_windows'] as $table) {
+        expect(\Illuminate\Support\Facades\DB::table($table)->count())->toBeGreaterThan(0);
+    }
+    foreach (\App\Models\WorkloadSchedule::query()->get() as $entry) {
+        \App\Services\ScheduleValidation::validate($entry);
+    }
 
     foreach ($offerings as $offering) {
         expect($offering->scheduled_minutes)->toBe($offering->required_minutes);
