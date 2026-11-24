@@ -17,10 +17,10 @@ class GenderSeeder extends Seeder
         ];
 
         foreach ($genders as $gender) {
-            Gender::query()->create([
-                'id' => $gender['id'],
-                'gender' => $gender['gender'],
-            ]);
+            Gender::withTrashed()->firstOrCreate(
+                ['gender' => $gender['gender']],
+                ['id' => $gender['id']],
+            );
         }
     }
 

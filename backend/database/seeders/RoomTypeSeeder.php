@@ -16,10 +16,10 @@ class RoomTypeSeeder extends Seeder
         ];
 
         foreach ($types as $type) {
-            RoomType::query()->create([
-                'id' => $type['id'],
-                'type' => $type['type'],
-            ]);
+            RoomType::withTrashed()->firstOrCreate(
+                ['type' => $type['type']],
+                ['id' => $type['id']],
+            );
         }
     }
 

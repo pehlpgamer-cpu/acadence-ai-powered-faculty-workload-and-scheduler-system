@@ -11,7 +11,10 @@ return new class extends Migration
 {
     public function up(): void
     {
-        DB::statement('ALTER TABLE courses ALTER COLUMN college_year DROP NOT NULL, ALTER COLUMN semester DROP NOT NULL');
+        Schema::table('courses', function (Blueprint $table): void {
+            $table->integer('college_year')->nullable()->change();
+            $table->integer('semester')->nullable()->change();
+        });
 
         Schema::create('curriculum_versions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -40,8 +43,10 @@ return new class extends Migration
             $table->foreign(['curriculum_version_id', 'program_id'], 'sections_curriculum_program_fk')
                 ->references(['id', 'program_id'])->on('curriculum_versions')->restrictOnDelete();
         });
-        DB::statement('ALTER TABLE college_sections ADD CONSTRAINT sections_curriculum_program_check
-            CHECK (curriculum_version_id IS NULL OR program_id IS NOT NULL)');
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE college_sections ADD CONSTRAINT sections_curriculum_program_check
+                CHECK (curriculum_version_id IS NULL OR program_id IS NOT NULL)');
+        }
 
         Schema::table('course_offerings', function (Blueprint $table): void {
             $table->string('exception_reason', 500)->nullable();
@@ -55,6 +60,15 @@ return new class extends Migration
         DB::statement('UPDATE workload_schedules SET standalone_term_id = academic_term_id, legacy_course_id = course_id WHERE course_offering_id IS NULL');
         DB::statement('ALTER TABLE workload_schedules ADD CONSTRAINT workload_standalone_context_check
             CHECK (course_offering_id IS NULL OR (standalone_term_id IS NULL AND legacy_course_id IS NULL))');
+
+        if (DB::connection()->getDriverName() !== 'pgsql') {
+            Schema::table('course_offerings', function (Blueprint $table): void {
+                $table->unique(['college_section_id', 'course_id', 'active_offering'], 'offerings_active_section_course_v2_unique');
+                $table->dropUnique('offerings_active_section_course_unique');
+            });
+
+            return;
+        }
 
         DB::statement('CREATE UNIQUE INDEX offerings_active_section_course_v2_unique
             ON course_offerings (college_section_id, course_id) WHERE deleted_at IS NULL');
@@ -138,27 +152,52 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            $this->dropPostgresTriggers();
+            DB::statement('CREATE UNIQUE INDEX offerings_active_section_course_unique
+                ON course_offerings (academic_term_id, college_section_id, course_id) WHERE deleted_at IS NULL');
+            DB::statement('DROP INDEX offerings_active_section_course_v2_unique');
+        } else {
+            Schema::table('course_offerings', function (Blueprint $table): void {
+                $table->unique(['academic_term_id', 'college_section_id', 'course_id', 'active_offering'],
+                    'offerings_active_section_course_unique');
+                $table->dropUnique('offerings_active_section_course_v2_unique');
+            });
+        }
+
+        $dropCheck = DB::connection()->getDriverName() === 'mysql' ? 'DROP CHECK' : 'DROP CONSTRAINT';
+        DB::statement("ALTER TABLE workload_schedules {$dropCheck} workload_standalone_context_check");
+        Schema::table('workload_schedules', function (Blueprint $table): void {
+            $table->dropForeign(['standalone_term_id']);
+            $table->dropForeign(['legacy_course_id']);
+            $table->dropIndex(['standalone_term_id']);
+            $table->dropColumn(['standalone_term_id', 'legacy_course_id']);
+        });
+        Schema::table('course_offerings', fn (Blueprint $table) => $table->dropColumn('exception_reason'));
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE college_sections DROP CONSTRAINT sections_curriculum_program_check');
+        }
+        Schema::table('college_sections', function (Blueprint $table): void {
+            $table->dropForeign('sections_curriculum_program_fk');
+        });
+        Schema::table('college_sections', function (Blueprint $table): void {
+            // InnoDB may keep its implicit FK index after the constraint is dropped.
+            if (Schema::hasIndex('college_sections', 'sections_curriculum_program_fk')) {
+                $table->dropIndex('sections_curriculum_program_fk');
+            }
+            $table->dropColumn('curriculum_version_id');
+        });
+        Schema::dropIfExists('curriculum_placements');
+        Schema::dropIfExists('curriculum_versions');
+    }
+
+    private function dropPostgresTriggers(): void
+    {
         DB::statement('DROP TRIGGER offered_section_identity ON college_sections');
         DB::statement('DROP FUNCTION protect_offered_section()');
         DB::statement('DROP TRIGGER workload_context_mirrors ON workload_schedules');
         DB::statement('DROP FUNCTION keep_workload_mirrors()');
         DB::statement('DROP TRIGGER course_offering_mirror ON course_offerings');
         DB::statement('DROP FUNCTION keep_offering_mirror()');
-        DB::statement('CREATE UNIQUE INDEX offerings_active_section_course_unique
-            ON course_offerings (academic_term_id, college_section_id, course_id) WHERE deleted_at IS NULL');
-        DB::statement('DROP INDEX offerings_active_section_course_v2_unique');
-        DB::statement('ALTER TABLE workload_schedules DROP CONSTRAINT workload_standalone_context_check');
-        Schema::table('workload_schedules', function (Blueprint $table): void {
-            $table->dropConstrainedForeignId('standalone_term_id');
-            $table->dropConstrainedForeignId('legacy_course_id');
-        });
-        Schema::table('course_offerings', fn (Blueprint $table) => $table->dropColumn('exception_reason'));
-        DB::statement('ALTER TABLE college_sections DROP CONSTRAINT sections_curriculum_program_check');
-        Schema::table('college_sections', function (Blueprint $table): void {
-            $table->dropForeign('sections_curriculum_program_fk');
-            $table->dropColumn('curriculum_version_id');
-        });
-        Schema::dropIfExists('curriculum_placements');
-        Schema::dropIfExists('curriculum_versions');
     }
 };

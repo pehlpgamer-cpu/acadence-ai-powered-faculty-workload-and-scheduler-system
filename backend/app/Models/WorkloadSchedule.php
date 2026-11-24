@@ -83,7 +83,12 @@ class WorkloadSchedule extends Model
     {
         $this->standalone_term_id = $this->course_offering_id === null ? $this->academic_term_id : null;
         $this->legacy_course_id = $this->course_offering_id === null ? $this->course_id : null;
-        unset($this->attributes['academic_term_id'], $this->attributes['course_id']);
+        if (in_array($this->getConnection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            $this->attributes['academic_term_id'] = $this->resolvedOffering()?->academic_term_id ?? $this->standalone_term_id;
+            $this->attributes['course_id'] = $this->resolvedOffering()?->course_id ?? $this->legacy_course_id;
+        } else {
+            unset($this->attributes['academic_term_id'], $this->attributes['course_id']);
+        }
 
         return parent::save($options);
     }

@@ -35,7 +35,7 @@ class CourseOffering extends Model
     protected $appends = ['academic_term_id', 'required_minutes', 'scheduled_minutes'];
 
     /** Totals are exposed; the raw entries are not. */
-    protected $hidden = ['workloadSchedules'];
+    protected $hidden = ['workloadSchedules', 'active_offering'];
 
     public function academicTerm(): BelongsTo
     {
@@ -44,7 +44,13 @@ class CourseOffering extends Model
 
     protected function academicTermId(): Attribute
     {
-        return Attribute::get(fn (): ?string => $this->collegeSection?->academic_term_id);
+        return Attribute::get(function (): ?string {
+            if ($this->relationLoaded('collegeSection') && $this->getRelation('collegeSection')?->id !== $this->college_section_id) {
+                $this->unsetRelation('collegeSection');
+            }
+
+            return $this->collegeSection?->academic_term_id;
+        });
     }
 
     #[Scope]
@@ -55,7 +61,11 @@ class CourseOffering extends Model
 
     public function save(array $options = []): bool
     {
-        unset($this->attributes['academic_term_id']);
+        if (in_array($this->getConnection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            $this->attributes['academic_term_id'] = $this->academic_term_id;
+        } else {
+            unset($this->attributes['academic_term_id']);
+        }
 
         return parent::save($options);
     }

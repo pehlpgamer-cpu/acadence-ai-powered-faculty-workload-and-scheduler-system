@@ -23,8 +23,8 @@ return new class extends Migration
         });
 
         DB::table('courses')->update([
-            'lecture_minutes' => DB::raw('CAST(ROUND(weekly_hours * 60) AS INTEGER)'),
-            'total_minutes' => DB::raw('CAST(ROUND(total_hours * 60) AS INTEGER)'),
+            'lecture_minutes' => DB::raw('ROUND(weekly_hours * 60)'),
+            'total_minutes' => DB::raw('ROUND(total_hours * 60)'),
         ]);
 
         Schema::table('courses', function (Blueprint $table): void {

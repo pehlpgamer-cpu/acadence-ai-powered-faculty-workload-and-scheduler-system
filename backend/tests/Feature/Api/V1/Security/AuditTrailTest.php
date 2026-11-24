@@ -96,7 +96,7 @@ test('secrets are redacted from audit entries at any depth', function (): void {
     ], context: ['Authorization' => 'Bearer abc']);
 
     $row = auditRows('test.redaction')[0];
-    expect($row['new_values'])->toBe(['password' => AuditLog::REDACTED, 'nested' => ['access_token' => AuditLog::REDACTED, 'api_key' => AuditLog::REDACTED, 'kept' => 'visible']])
+    expect($row['new_values'])->toEqual(['password' => AuditLog::REDACTED, 'nested' => ['access_token' => AuditLog::REDACTED, 'api_key' => AuditLog::REDACTED, 'kept' => 'visible']])
         ->and($row['context']['Authorization'])->toBe(AuditLog::REDACTED);
 });
 
