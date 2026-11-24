@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\CurriculumVersion;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -21,10 +22,11 @@ final class CurriculumBackfill
                     ['name' => 'Initial curriculum', 'status' => 'published'],
                 );
                 if ($version->wasRecentlyCreated) {
+                    $versionId = DB::connection()->getDriverName() === 'pgsql' ? '?::uuid' : '?';
                     DB::table('curriculum_placements')->insertUsing(
                         ['curriculum_version_id', 'course_id', 'college_year', 'semester'],
                         DB::table($oldCurriculumTable)->where('program_id', $programId)
-                            ->selectRaw('?::uuid, course_id, college_year, semester', [$version->id]),
+                            ->selectRaw("{$versionId}, course_id, college_year, semester", [$version->id]),
                     );
                 }
                 if ($version->status === 'draft') {
@@ -35,18 +37,26 @@ final class CurriculumBackfill
                     ->update(['curriculum_version_id' => $version->id]);
             }
 
-            DB::update(<<<'SQL'
-                UPDATE course_offerings o
-                SET exception_reason = 'Existing offering preserved during curriculum migration.'
-                FROM college_sections s JOIN academic_terms t ON t.id = s.academic_term_id
-                WHERE s.id = o.college_section_id AND s.curriculum_version_id IS NOT NULL
-                  AND o.exception_reason IS NULL
-                  AND NOT EXISTS (
-                      SELECT 1 FROM curriculum_placements p WHERE p.curriculum_version_id = s.curriculum_version_id
-                      AND p.course_id = o.course_id AND p.college_year = s.college_year AND p.semester = t.semester
-                  )
-                SQL);
+            $this->unclassifiedOfferings()->whereNotNull('s.curriculum_version_id')
+                ->select('o.id')->chunkById(500, function ($offerings): void {
+                    DB::table('course_offerings')->whereIn('id', $offerings->pluck('id'))->whereNull('exception_reason')
+                        ->update(['exception_reason' => 'Existing offering preserved during curriculum migration.']);
+                }, 'o.id', 'id');
         }, 2);
+    }
+
+    private function unclassifiedOfferings(): Builder
+    {
+        return DB::table('course_offerings as o')
+            ->join('college_sections as s', 's.id', '=', 'o.college_section_id')
+            ->join('academic_terms as t', 't.id', '=', 's.academic_term_id')
+            ->whereNull('o.exception_reason')->whereNotExists(function (Builder $query): void {
+                $query->selectRaw('1')->from('curriculum_placements as p')
+                    ->whereColumn('p.curriculum_version_id', 's.curriculum_version_id')
+                    ->whereColumn('p.course_id', 'o.course_id')
+                    ->whereColumn('p.college_year', 's.college_year')
+                    ->whereColumn('p.semester', 't.semester');
+            });
     }
 
     public function audit(): array
@@ -56,16 +66,7 @@ final class CurriculumBackfill
                 $query->whereNull('program_id')->orWhereNull('academic_term_id');
             })->pluck('id')->all(),
             'sections_without_curriculum' => DB::table('college_sections')->whereNull('curriculum_version_id')->pluck('id')->all(),
-            'unclassified_offerings' => DB::table('course_offerings as o')
-                ->join('college_sections as s', 's.id', '=', 'o.college_section_id')
-                ->join('academic_terms as t', 't.id', '=', 's.academic_term_id')
-                ->whereNull('o.exception_reason')->whereNotExists(function ($query): void {
-                    $query->selectRaw('1')->from('curriculum_placements as p')
-                        ->whereColumn('p.curriculum_version_id', 's.curriculum_version_id')
-                        ->whereColumn('p.course_id', 'o.course_id')
-                        ->whereColumn('p.college_year', 's.college_year')
-                        ->whereColumn('p.semester', 't.semester');
-                })->pluck('o.id')->all(),
+            'unclassified_offerings' => $this->unclassifiedOfferings()->pluck('o.id')->all(),
             'standalone_entries_without_term' => DB::table('workload_schedules')->whereNull('course_offering_id')
                 ->whereNull('standalone_term_id')->pluck('id')->all(),
         ];

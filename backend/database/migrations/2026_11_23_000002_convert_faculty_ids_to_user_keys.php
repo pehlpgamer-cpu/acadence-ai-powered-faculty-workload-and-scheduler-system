@@ -86,7 +86,8 @@ return new class extends Migration
             $blueprint->unsignedBigInteger('faculty_id_int')->nullable();
         });
 
-        DB::table($table)->update(['faculty_id_int' => DB::raw('CAST(faculty_id AS BIGINT)')]);
+        $integerType = in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true) ? 'UNSIGNED' : 'BIGINT';
+        DB::table($table)->update(['faculty_id_int' => DB::raw("CAST(faculty_id AS {$integerType})")]);
 
         Schema::table($table, function (Blueprint $blueprint): void {
             $blueprint->dropColumn('faculty_id');

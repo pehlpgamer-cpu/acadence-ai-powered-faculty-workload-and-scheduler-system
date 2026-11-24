@@ -1,0 +1,34 @@
+# Deploy Acadence on Hostinger Business
+
+Hostinger serves the built React app and Laravel API from the same HTTPS subdomain. Laravel uses the site's MariaDB database and hPanel runs the queue on a schedule.
+
+## Build from GitHub Actions
+
+Once the workflow is on the default branch, open **Actions → Build Hostinger release → Run workflow**. The workflow also builds on relevant pushes and pull requests to `master`.
+
+Download `acadence-hostinger.zip` from the workflow run. This workflow builds and verifies the release archive using the locked dependencies. Applying the archive to Hostinger requires a deployment connection or a manual upload.
+
+## Build the ZIP
+
+From a Windows checkout with Git, Node, Composer, PHP 8.4.1+ and the frontend dependencies installed, run:
+
+```powershell
+.\deploy\hostinger\package.ps1 -OutputZip C:\path\to\acadence.zip
+```
+
+The archive places `public_html/` beside `acadence/`. It includes the built SPA and Composer production packages. Keep the archive outside the document root.
+
+## Install on the new site
+
+1. Create a dedicated PHP/HTML site and MariaDB database in hPanel. Extract the ZIP in the new site's domain directory, one level above `public_html`.
+2. In the private `acadence` folder, copy `shared.env.example` to `.env`, set both URLs to the HTTPS subdomain and enter the dedicated database credentials. Configure SMTP before relying on password reset email. Set AI provider credentials through the existing app configuration.
+3. Create an hPanel custom cron job for every minute. Replace the account and domain with the actual site values. The first successful run creates the app key, migrates the database, installs reference records and caches configuration. Later runs process the queue and run maintenance.
+
+```sh
+/bin/sh /home/ACCOUNT/domains/DOMAIN/acadence/start.sh
+```
+
+4. On updates, keep the private environment, app key and writable storage. Run migrations and refresh Laravel's configuration cache after applying the release.
+
+5. Run `/opt/alt/php84/usr/bin/php artisan acadence:create-registrar` in an interactive terminal for the initial registrar. Enter the account password at the hidden prompt. Production seeding creates reference records and roles.
+6. Check HTTPS, `/up`, the sign-in page and an authenticated request. Queue an export and verify the next cron run completes it.

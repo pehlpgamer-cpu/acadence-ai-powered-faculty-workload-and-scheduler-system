@@ -30,25 +30,41 @@ return new class extends Migration
             $table->unique(['id', 'academic_term_id', 'course_id'], 'offerings_id_term_course_unique');
         });
 
-        DB::statement('CREATE UNIQUE INDEX offerings_active_section_course_unique
-            ON course_offerings (academic_term_id, college_section_id, course_id) WHERE deleted_at IS NULL');
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::statement('CREATE UNIQUE INDEX offerings_active_section_course_unique
+                ON course_offerings (academic_term_id, college_section_id, course_id) WHERE deleted_at IS NULL');
+        } else {
+            Schema::table('course_offerings', function (Blueprint $table): void {
+                $table->unsignedTinyInteger('active_offering')->nullable()
+                    ->storedAs('CASE WHEN deleted_at IS NULL THEN 1 ELSE NULL END');
+                $table->unique(['academic_term_id', 'college_section_id', 'course_id', 'active_offering'],
+                    'offerings_active_section_course_unique');
+            });
+        }
 
         Schema::table('workload_schedules', function (Blueprint $table): void {
             $table->foreign(['course_offering_id', 'academic_term_id', 'course_id'], 'workload_offering_term_course_fk')
                 ->references(['id', 'academic_term_id', 'course_id'])->on('course_offerings')->restrictOnDelete();
         });
-        DB::statement('ALTER TABLE workload_schedules ADD CONSTRAINT workload_offering_fields_check
-            CHECK (course_offering_id IS NULL OR (academic_term_id IS NOT NULL AND course_id IS NOT NULL))');
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE workload_schedules ADD CONSTRAINT workload_offering_fields_check
+                CHECK (course_offering_id IS NULL OR (academic_term_id IS NOT NULL AND course_id IS NOT NULL))');
+        }
     }
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE workload_schedules DROP CONSTRAINT workload_offering_fields_check');
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE workload_schedules DROP CONSTRAINT workload_offering_fields_check');
+        }
         Schema::table('workload_schedules', function (Blueprint $table): void {
             $table->dropForeign('workload_offering_term_course_fk');
         });
         Schema::table('course_offerings', function (Blueprint $table): void {
-            $table->dropIndex('offerings_active_section_course_unique');
+            $table->dropUnique('offerings_active_section_course_unique');
+            if (DB::connection()->getDriverName() !== 'pgsql') {
+                $table->dropColumn('active_offering');
+            }
             $table->dropForeign('offerings_section_term_fk');
             $table->dropUnique('offerings_id_term_course_unique');
         });

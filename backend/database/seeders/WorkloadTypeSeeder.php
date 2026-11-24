@@ -19,10 +19,10 @@ class WorkloadTypeSeeder extends Seeder
         ];
 
         foreach ($types as $type) {
-            WorkloadType::query()->create([
-                'id' => $type['id'],
-                'type' => $type['type'],
-            ]);
+            WorkloadType::withTrashed()->firstOrCreate(
+                ['type' => $type['type']],
+                ['id' => $type['id']],
+            );
         }
     }
 
