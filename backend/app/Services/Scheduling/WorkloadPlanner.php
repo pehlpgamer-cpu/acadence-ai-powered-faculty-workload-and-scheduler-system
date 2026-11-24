@@ -9,10 +9,9 @@ use App\Services\WorkloadPolicies;
 
 final class WorkloadPlanner
 {
-    private const array DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-
     public function plan(array $input, array $hints = [], ?string $singleType = null): array
     {
+        $options = $input['options'] ?? WorkloadGenerationOptions::resolve();
         $reserved = [];
         $fixedLoads = [];
         $committedMinutes = [];
@@ -51,7 +50,14 @@ final class WorkloadPlanner
             $flexible[] = self::fixedResourceTask('workload', $entry, $faculty, $entry);
         }
 
-        $windows = ['operating' => [], 'available' => [], 'unavailable' => []];
+        $windows = [
+            'operating' => [], 'available' => [], 'unavailable' => [],
+            'days' => array_intersect(WorkloadGenerationOptions::DAYS, $options['days']),
+            'requested' => $options['start_time'] === null ? null : [[
+                self::minute($options['start_time']), self::minute($options['end_time']),
+            ]],
+            'weekly_pattern' => $options['weekly_pattern'],
+        ];
         foreach ($input['windows'] as $window) {
             $interval = [self::minute($window->time_start, roundUp: $window->kind !== 'unavailable'),
                 self::minute($window->time_end, roundUp: $window->kind === 'unavailable')];
@@ -64,10 +70,16 @@ final class WorkloadPlanner
         }
 
         // Try different block sizes and placement priorities before giving up on a dense term.
-        foreach ([[120, 180, true], [90, 120, false], [60, 90, false], [30, 60, false]] as [$lectureSize, $labSize, $preferHints]) {
+        $attempts = [
+            [$options['max_lecture_minutes'], $options['max_lab_minutes'], true],
+            [90, 120, false], [60, 90, false], [30, 60, false],
+        ];
+        foreach ($attempts as [$lectureSize, $labSize, $preferHints]) {
+            $lectureSize = min($lectureSize, $options['max_lecture_minutes']);
+            $labSize = min($labSize, $options['max_lab_minutes']);
             $occupied = $reserved;
             $loads = $fixedLoads;
-            $tasks = [...$flexible, ...$this->teachingTasks($input, $hints['teaching'] ?? [], $lectureSize, $labSize, $singleType)];
+            $tasks = [...$flexible, ...$this->teachingTasks($input, $hints['teaching'] ?? [], $lectureSize, $labSize, $singleType, (bool) $options['require_room'])];
             usort($tasks, fn ($a, $b) => [count($a['faculty']) * count($a['rooms']), -$a['duration']]
                 <=> [count($b['faculty']) * count($b['rooms']), -$b['duration']]);
 
@@ -95,7 +107,7 @@ final class WorkloadPlanner
             return self::candidate($tasks, $placements);
         }
 
-        throw new GenerationFailed("No conflict-free placement was found for {$failed}. Review faculty workload limits, availability, eligible rooms, and locked entries.");
+        throw new GenerationFailed("No conflict-free placement was found for {$failed}. Review generation settings, faculty workload limits, availability, eligible rooms, and locked entries.");
     }
 
     private static function candidate(array $tasks, array $placements): array
@@ -143,7 +155,7 @@ final class WorkloadPlanner
         return null;
     }
 
-    private function teachingTasks(array $input, array $hints, int $lectureSize, int $labSize, ?string $singleType): array
+    private function teachingTasks(array $input, array $hints, int $lectureSize, int $labSize, ?string $singleType, bool $requireRoom): array
     {
         $types = $singleType === null ? $input['teaching_types'] : ['selected type' => $singleType];
         $locked = collect($input['fixed_entries'])->where('is_locked', true)->groupBy('course_offering_id');
@@ -195,14 +207,15 @@ final class WorkloadPlanner
                         $rooms[] = $room['id'];
                     }
                 }
-                if ($roomTypes === null) {
+                if ($roomTypes === null && ! $requireRoom) {
                     $rooms[] = null;
                 }
                 if ($faculty === [] || $rooms === []) {
                     throw new GenerationFailed("{$label} has no eligible faculty or room for its {$type} workload.", retryable: false);
                 }
 
-                $count = (int) ceil($minutes / ($type === 'laboratory' ? $labSize : $lectureSize));
+                $isLab = $type === 'laboratory' || $types[$type] === ($input['laboratory_type_id'] ?? null);
+                $count = (int) ceil($minutes / ($isLab ? $labSize : $lectureSize));
                 $offeringHints = $preferences->get($id, collect())->values();
                 for ($block = 0; $block < $count; $block++) {
                     $duration = (int) ceil($minutes / ($count - $block));
@@ -242,8 +255,11 @@ final class WorkloadPlanner
             }
             foreach ($task['rooms'] as $room) {
                 $resources = self::resources($faculty, $room, $task['section']);
-                foreach (self::DAYS as $dayIndex => $day) {
+                foreach ($windows['days'] as $dayIndex => $day) {
                     $gaps = $windows['operating'] === [] ? [[0, 1439]] : ($windows['operating'][$day] ?? []);
+                    if ($windows['requested'] !== null) {
+                        $gaps = self::intersect($gaps, $windows['requested']);
+                    }
                     foreach ($resources as $resource) {
                         if (isset($windows['available'][$resource])) {
                             $allowed = $windows['available'][$resource][$day] ?? [];
@@ -282,7 +298,13 @@ final class WorkloadPlanner
                             }
 
                             // Faculty balance takes precedence over the AI and day/time preferences.
-                            $score = [$afterHours && $windows['operating'] === [], ...$teachingScore, $preferenceScore];
+                            $dailyBlocks = count($occupied['faculty:'.$faculty][$day] ?? []);
+                            $weekdayPriority = match ($windows['weekly_pattern']) {
+                                'compact' => $dailyBlocks === 0 ? 1 : 0,
+                                'spread' => $dailyBlocks,
+                                default => 0,
+                            };
+                            $score = [$afterHours && $windows['operating'] === [], ...$teachingScore, $weekdayPriority, $preferenceScore];
                             $placement = [$score, [$day, $option, $faculty, $room, $resources]];
                             if ($limit > 1 && (! isset($bestForFaculty[$faculty]) || $score < $bestForFaculty[$faculty][0])) {
                                 $bestForFaculty[$faculty] = $placement;

@@ -66,7 +66,7 @@ final class GenerateSchedule implements ShouldQueue
                 default => null,
             };
             $allTypes = ($settings['workload_type_id'] ?? null) === null;
-            $input = $generation->inputs($run->academic_term_id, $settings['section_ids'] ?? null, $allTypes);
+            $input = $generation->inputs($run->academic_term_id, $settings['section_ids'] ?? null, $allTypes, $settings['options'] ?? []);
             $counts = [
                 'offerings' => count($input['offerings']),
                 'faculty' => count($input['faculty']),

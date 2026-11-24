@@ -16,6 +16,8 @@ docker compose -f compose.dev.yaml exec workspace php artisan key:generate
 docker compose -f compose.dev.yaml exec workspace php artisan migrate --seed
 ```
 
+Compose starts and restarts the `queue-worker` service automatically for workload generation and queued exports. After changing backend environment settings, run `docker compose -f compose.dev.yaml up -d php-fpm queue-worker` to refresh both services.
+
 The API health endpoint is `http://localhost:90/api/v1/up`. Start the frontend from `frontend` with `npm install` and `npm run dev`.
 
 When running Laravel directly on the host, enable PHP's `pdo_pgsql` extension and set `DB_PORT` to the published PostgreSQL port if it differs from `5432`. Set the deployment environment's PostgreSQL credentials and `DB_HOST` before migrating. For the bundled production Compose database, the internal hostname is `postgres` and its port is `5432`.
@@ -40,7 +42,7 @@ From `backend`, start the optional service and pull the same model tag you enter
 docker compose -f compose.dev.yaml --profile local-llm up -d ollama
 docker compose -f compose.dev.yaml exec ollama ollama pull YOUR_MODEL_TAG
 docker compose -f compose.dev.yaml up -d --build php-fpm workspace web
-docker compose -f compose.dev.yaml exec workspace php artisan queue:work
+docker compose -f compose.dev.yaml logs --tail=50 queue-worker
 ```
 
 Use `compose.prod.yaml` in production and recreate its `queue-worker` after changing settings. The Docker service has a persistent model volume, a private Docker endpoint, and one inference slot. The default Compose service is CPU-only. Set `OLLAMA_IMAGE` to a pinned image for a repeatable deployment and measure generation on your hardware. Start with a small section scope before trying a full term.

@@ -75,7 +75,7 @@ final class ScheduleGeneration
         return $candidate;
     }
 
-    public function inputs(string $termId, ?array $sectionIds = null, bool $allTypes = false): array
+    public function inputs(string $termId, ?array $sectionIds = null, bool $allTypes = false, array $options = []): array
     {
         $offerings = CourseOffering::query()->forTerm($termId)
             ->when($sectionIds !== null, fn ($query) => $query->whereIn('college_section_id', $sectionIds))
@@ -91,7 +91,7 @@ final class ScheduleGeneration
         $schedules->each(fn (WorkloadSchedule $entry) => $entry->makeHidden('courseOffering'));
         $sectionByOffering = CourseOffering::query()->forTerm($termId)->pluck('college_section_id', 'id');
         $offeringIds = array_fill_keys($offerings->modelKeys(), true);
-        $movable = $allTypes && $sectionIds === null
+        $movable = $allTypes && $sectionIds === null && ($options['move_other'] ?? true)
             ? $schedules->filter(fn ($entry) => ! $entry->is_locked && $entry->course_offering_id === null
                 && substr($entry->time_start, 5) === ':00' && substr($entry->time_end, 5) === ':00')
             : collect();
@@ -99,7 +99,7 @@ final class ScheduleGeneration
         $fixedSchedules = $schedules->filter(fn ($entry) => $entry->is_locked || $entry->course_offering_id === null
             || ! isset($offeringIds[$entry->course_offering_id]))
             ->reject(fn ($entry) => isset($movableIds[$entry->id]));
-        $types = $allTypes ? WorkloadType::query()->orderBy('id')->pluck('id', 'type')
+        $types = $allTypes || $options !== [] ? WorkloadType::query()->orderBy('id')->pluck('id', 'type')
             ->mapWithKeys(fn (string $id, string $name) => [strtolower(trim($name)) => $id]) : collect();
         $policies = WorkloadPolicies::limitsForDesignations($termId, $assignments->values()->all());
 
@@ -112,7 +112,11 @@ final class ScheduleGeneration
                     ->orderBy('id')->pluck('id')->all(),
                 'movable_workload' => $movable->map(fn ($entry) => [...$entry->toArray(), 'duration_minutes' => $entry->duration_minutes])->values()->all(),
             ] : []),
-            'move_research_blocks' => $sectionIds === null,
+            'move_research_blocks' => $sectionIds === null && ($options['move_research'] ?? true),
+            ...($options === [] ? [] : [
+                'options' => WorkloadGenerationOptions::resolve($options),
+                'laboratory_type_id' => $types->get('laboratory'),
+            ]),
             'draft_fingerprint' => hash('sha256', $schedules->toJson(JSON_THROW_ON_ERROR)),
             'offerings' => $offerings->map(fn ($entry) => [
                 'id' => $entry->id, 'course_id' => $entry->course_id, 'section_id' => $entry->college_section_id,

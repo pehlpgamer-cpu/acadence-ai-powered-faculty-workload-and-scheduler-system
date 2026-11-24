@@ -16,6 +16,8 @@ services:
     depends_on:
       php-fpm:
         condition: service_started # Wait for php-fpm to start
+      queue-worker:
+        condition: service_started
 
   php-fpm:
     # For the php-fpm service, we will use our common PHP-FPM Dockerfile with the development target
@@ -38,6 +40,7 @@ services:
     environment:
       - DB_HOST=postgres
       - DB_PORT=5432
+      - REDIS_HOST=redis
       # Reach the test database by service name inside the compose network.
       - DB_TEST_HOST=postgres-testing
       - DB_TEST_PORT=5432
@@ -50,6 +53,21 @@ services:
     depends_on:
       postgres:
         condition: service_started # Wait for postgres to start
+
+  queue-worker:
+    extends:
+      service: php-fpm
+    init: true
+    restart: unless-stopped
+    command: ["php", "artisan", "queue:work", "--sleep=2", "--timeout=600", "--max-time=900"]
+    stop_grace_period: 610s
+    environment:
+      XDEBUG_MODE: "off"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
 
   workspace:
     # For the workspace service, we will also create a custom image to install and setup all the necessary stuff.
@@ -92,6 +110,11 @@ services:
       - postgres-data-development:/var/lib/postgresql
     networks:
       - laravel-development
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "laravel", "-d", "app"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   # Integration-test database only. Data lives in tmpfs and is lost on stop;
   # never point it at real data.

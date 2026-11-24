@@ -15,6 +15,7 @@ use App\Services\ScheduleVersions;
 use App\Enums\GenerationProvider;
 use App\Services\Scheduling\GenerationRunProgress;
 use App\Services\Scheduling\ScheduleGeneration;
+use App\Services\Scheduling\WorkloadGenerationOptions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -40,10 +41,12 @@ final class ScheduleGenerationController
 
     public function preflight(CheckScheduleGenerationRequest $request, AcademicTerm $academicTerm, ScheduleGeneration $generation): JsonResponse
     {
-        $input = $generation->inputs($academicTerm->id, $request->validated('section_ids'), $request->boolean('all_types'));
+        $input = $generation->inputs($academicTerm->id, $request->validated('section_ids'), $request->boolean('all_types'),
+            $request->safe()->only(['move_research', 'move_other']));
 
         return response()->json([
             'issues' => $generation->inputIssues($input),
+            'presets' => WorkloadGenerationOptions::presets(),
             'providers' => array_map(static fn (GenerationProvider $provider): array => [
                 'id' => $provider->value,
                 'label' => $provider->label(),
@@ -60,7 +63,7 @@ final class ScheduleGenerationController
     {
         $selected = $request->validated('provider');
         $provider = $selected === null ? GenerationProvider::OpenAi : GenerationProvider::from($selected);
-        $settings = [...$request->safe()->except(['request_key', 'api_key', 'deepseek_key_id', 'all_types']), 'provider' => $provider->value];
+        $settings = [...$request->safe()->except(['request_key', 'api_key', 'deepseek_key_id', 'all_types', 'move_research', 'move_other']), 'provider' => $provider->value];
 
         $id = DB::transaction(function () use ($request, $academicTerm, $provider, $selected, $settings): string {
             $actor = $request->user()->id;
@@ -75,6 +78,9 @@ final class ScheduleGenerationController
                 $previous = json_decode($existing->settings, true, flags: JSON_THROW_ON_ERROR);
                 abort_if($selected !== null && ($previous['provider'] ?? 'openai') !== $selected,
                     409, 'This request key was already used with a different generation provider.');
+
+                abort_if(($previous['options'] ?? []) !== ($settings['options'] ?? []),
+                    409, 'This request key was already used with different generation settings.');
 
                 return $existing->id;
             }

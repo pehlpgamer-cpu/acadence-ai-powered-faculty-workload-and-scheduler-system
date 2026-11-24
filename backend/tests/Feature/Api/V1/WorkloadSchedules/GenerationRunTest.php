@@ -20,6 +20,49 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 
+test('generation settings constrain output even when AI suggests an excluded day', function (): void {
+    $this->seed(RolePermissionSeeder::class);
+    Queue::fake();
+    Sanctum::actingAs(User::factory()->create()->assignRole('registrar'));
+    $faculty = User::factory()->create()->assignRole('professor');
+    $room = Room::factory()->create(['capacity' => 200]);
+    $course = Course::factory()->create(['lecture_minutes' => 120, 'laboratory_minutes' => 0]);
+    $offering = CourseOffering::factory()->create(['course_id' => $course->id]);
+    WorkloadType::factory()->create(['type' => 'Lecture']);
+    $term = "/api/v1/academic-terms/{$offering->academic_term_id}";
+    $url = "$term/generation-runs";
+    $this->getJson("$term/generation-preflight")->assertOk()
+        ->assertJsonPath('presets.weekday_daytime.days', ['mon', 'tue', 'wed', 'thu', 'fri'])
+        ->assertJsonPath('presets.compact.move_research', false);
+    $settings = ['request_key' => (string) Str::uuid(), 'workload_type_id' => null];
+    $this->postJson($url, [...$settings, 'options' => ['days' => []]])
+        ->assertUnprocessable()->assertJsonValidationErrors('options.days');
+    $this->postJson($url, [...$settings, 'options' => ['start_time' => '15:00', 'end_time' => '14:00']])
+        ->assertUnprocessable()->assertJsonValidationErrors('options.end_time');
+
+    $options = ['days' => ['wed'], 'start_time' => '10:00', 'end_time' => '12:00',
+        'max_lecture_minutes' => 60, 'require_room' => true, 'move_research' => false];
+    $id = $this->postJson($url, [...$settings, 'options' => $options])->assertAccepted()->json('id');
+    $this->postJson($url, [...$settings, 'options' => [...$options, 'days' => ['thu']]])->assertConflict();
+    $provider = Mockery::mock(ScheduleProvider::class);
+    $provider->shouldReceive('propose')->once()->andReturn([
+        'teaching' => [[
+            'course_offering_id' => $offering->id, 'faculty_id' => $faculty->id, 'room_id' => $room->id,
+            'day' => 'mon', 'time_start' => '07:30', 'time_end' => '09:30',
+        ]],
+        'research' => [], 'unresolved' => [],
+    ]);
+    app()->instance(ScheduleProvider::class, $provider);
+    app()->call([Queue::pushed(GenerateSchedule::class)->first(), 'handle']);
+    $this->getJson("$url/$id")->assertOk()->assertJsonPath('status', 'completed')
+        ->assertJsonPath('settings.options.days', ['wed']);
+    $rows = WorkloadSchedule::query()->where('course_offering_id', $offering->id)->orderBy('time_start')->get();
+    expect($rows->pluck('day')->all())->toBe(['wed', 'wed'])
+        ->and($rows->pluck('time_start')->all())->toBe(['10:00:00', '11:00:00'])
+        ->and($rows->pluck('time_end')->all())->toBe(['11:00:00', '12:00:00'])
+        ->and($rows->pluck('room_id')->all())->toBe([$room->id, $room->id]);
+});
+
 test('queued generation uses provider preferences within workload limits and preserves locked entries', function (string $mode): void {
     $this->seed(RolePermissionSeeder::class);
     Queue::fake();

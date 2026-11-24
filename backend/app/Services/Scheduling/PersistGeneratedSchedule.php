@@ -27,7 +27,7 @@ final class PersistGeneratedSchedule
                 throw new GenerationFailed('The draft changed while generation was running. Start a new run.', retryable: false);
             }
             $allTypes = $input['all_types'] ?? false;
-            if (self::fingerprint($this->generation->inputs($term->id, $settings['section_ids'] ?? null, $allTypes)) !== self::fingerprint($input)) {
+            if (self::fingerprint($this->generation->inputs($term->id, $settings['section_ids'] ?? null, $allTypes, $settings['options'] ?? [])) !== self::fingerprint($input)) {
                 throw new GenerationFailed('Scheduling inputs changed while generation was running. Start a new run.', retryable: false);
             }
             if (! $allTypes && ! WorkloadType::query()->whereKey($settings['workload_type_id'])->exists()) {
@@ -40,7 +40,7 @@ final class PersistGeneratedSchedule
             $entries = WorkloadSchedule::query()->forTerm($term->id);
             $blocks = collect($input['research_blocks'])->keyBy('id');
             $researchFaculty = collect($input['research_activities'])->pluck('faculty_id', 'id');
-            $sectionScoped = ($settings['section_ids'] ?? null) !== null;
+            $moveResearch = $input['move_research_blocks'];
             $movableIds = array_column($input['movable_workload'] ?? [], 'id');
             $workload = $candidate['workload'] ?? [];
             $moves = collect($workload)->keyBy('entry_id');
@@ -54,10 +54,10 @@ final class PersistGeneratedSchedule
 
             // Validate the new draft against retained entries and each entry already inserted.
             (clone $entries)->where('is_locked', false)->whereIn('course_offering_id', $offerings->keys())->delete();
-            if ($sectionScoped && $candidate['research'] !== []) {
-                throw new GenerationFailed('A section-only run cannot move research blocks.');
+            if (! $moveResearch && $candidate['research'] !== []) {
+                throw new GenerationFailed('This run must retain existing research blocks.');
             }
-            if (! $sectionScoped) {
+            if ($moveResearch) {
                 if (count($candidate['research']) !== $blocks->count()) {
                     throw new GenerationFailed('The candidate must place every recorded research block.');
                 }
@@ -68,7 +68,7 @@ final class PersistGeneratedSchedule
             foreach ($retainedEntries as $entry) {
                 $this->validatePlacement($entry, 'Retained workload entry '.$entry->id);
             }
-            if ($sectionScoped) {
+            if (! $moveResearch) {
                 foreach ($blocks as $block) {
                     $this->validatePlacement(new WorkloadSchedule([
                         'academic_term_id' => $term->id,
@@ -150,7 +150,7 @@ final class PersistGeneratedSchedule
                 'retained_entries' => $retainedEntries->count(),
                 'placed_workload' => $movableEntries->count(),
                 'placed_research' => count($candidate['research']),
-                'retained_research' => $sectionScoped ? $blocks->count() : 0,
+                'retained_research' => ! $moveResearch ? $blocks->count() : 0,
                 'faculty_over_limit' => 0,
             ];
             $completed = GenerationRunProgress::record(

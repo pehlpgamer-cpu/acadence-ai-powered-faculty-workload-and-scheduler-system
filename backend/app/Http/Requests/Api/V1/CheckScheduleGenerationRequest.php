@@ -19,6 +19,8 @@ class CheckScheduleGenerationRequest extends FormRequest
     {
         return [
             'all_types' => ['sometimes', 'boolean'],
+            'move_research' => ['sometimes', 'boolean'],
+            'move_other' => ['sometimes', 'boolean'],
             'section_ids' => ['nullable', 'array', 'list', 'min:1', 'max:100'],
             'section_ids.*' => ['required', 'uuid', 'distinct', Rule::exists('college_sections', 'id')
                 ->where('academic_term_id', $this->route('academic_term')->id)->withoutTrashed()],

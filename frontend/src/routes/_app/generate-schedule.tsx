@@ -1,3 +1,4 @@
+import { GenerationOptionsFields, generationOptionsIssue, type GenerationOptions, type GenerationPresets } from '#/components/generation/GenerationOptions'
 import { DataTable } from '#/components/common/DataTable'
 import { CapacityCharts } from '#/components/dashboard/CapacityCharts'
 import { GenerationRunDetails, type RunDetails } from '#/components/generation/GenerationRunDetails'
@@ -74,6 +75,7 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
   const [scope, setScope] = useState('term')
   const [sectionIds, setSectionIds] = useState<string[]>([])
   const [workloadType, setWorkloadType] = useState('all')
+  const [generationOptions, setGenerationOptions] = useState<GenerationOptions>()
   const [providerChoice, setProviderChoice] = useState<string>()
   const [deepSeekKey, setDeepSeekKey] = useState('')
   const userId = useCurrentUser().data?.id
@@ -118,11 +120,13 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
   })
   const preflight = useQuery({
     queryKey: ['generation-preflight', termId, selected, allTypes],
-    queryFn: async () => (await api.get<{ issues: string[]; offerings: number; faculty: number; rooms: number; providers: GenerationProvider[] }>(
+    queryFn: async () => (await api.get<{ issues: string[]; offerings: number; faculty: number; rooms: number; providers: GenerationProvider[]; presets: GenerationPresets }>(
       `${termUrl}/generation-preflight`, { params: { section_ids: selected, all_types: allTypes ? 1 : undefined } },
     )).data,
     enabled: !readOnly && (selected === null || (selected.length > 0 && selected.length <= 100)),
   })
+  const effectiveOptions = generationOptions ?? preflight.data?.presets?.balanced
+  const optionsIssue = generationOptionsIssue(effectiveOptions)
   const providers = preflight.data?.providers ?? []
   const configuredProviders = providers.filter((option) => option.configured)
   const provider = providers.find((option) => option.id === providerChoice)
@@ -135,6 +139,7 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
           request_key: key,
           workload_type_id: allTypes ? null : workloadType,
           section_ids: selected,
+          options: effectiveOptions,
           provider: provider?.id,
           ...(provider?.id === 'deepseek' ? { deepseek_key_id: selectedKey?.id } : {}),
         })).data
@@ -221,6 +226,16 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
               {(input) => (
                 <>
                   <p>{input.offerings} offerings · {input.faculty} faculty · {input.rooms} rooms</p>
+                  {input.presets && effectiveOptions && (
+                    <GenerationOptionsFields presets={input.presets} value={effectiveOptions}
+                      disabled={start.isPending || busy} wholeTerm={scope === 'term'} allTypes={allTypes}
+                      onChange={(options) => {
+                        setGenerationOptions(options)
+                        setRequestKey(undefined)
+                        start.reset()
+                      }} />
+                  )}
+                  {optionsIssue && <FormAlert message={optionsIssue} />}
                   <SelectField name="generation_provider" label="Generation provider"
                     placeholder="Select a provider" value={provider?.id ?? ''} disabled={start.isPending || busy}
                     options={input.providers.map((option) => ({
@@ -269,7 +284,7 @@ function TermGeneration({ termId, readOnly }: { termId: string; readOnly: boolea
           {activeRun && activeRun.id !== selectedRun && (
             <Button type="button" variant="outline" onClick={() => setRunId(activeRun.id)}>View active run</Button>
           )}
-          <Button disabled={!selectable || !provider?.configured || (provider.id === 'deepseek' && !selectedKey) || !workloadType || !preflight.isSuccess || !!preflight.data.issues.length || start.isPending || busy}
+          <Button disabled={!!optionsIssue || !selectable || !provider?.configured || (provider.id === 'deepseek' && !selectedKey) || !workloadType || !preflight.isSuccess || !!preflight.data.issues.length || start.isPending || busy}
             onClick={() => {
               const key = requestKey ?? crypto.randomUUID()
               setRequestKey(key)
