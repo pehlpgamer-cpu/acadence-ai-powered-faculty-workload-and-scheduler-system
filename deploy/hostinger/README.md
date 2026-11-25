@@ -28,7 +28,19 @@ The archive places `public_html/` beside `acadence/`. It includes the built SPA 
 /bin/sh /home/ACCOUNT/domains/DOMAIN/acadence/start.sh
 ```
 
-4. On updates, keep the private environment, app key and writable storage. Run migrations and refresh Laravel's configuration cache after applying the release.
+4. On updates, follow the release procedure below.
 
 5. Run `/opt/alt/php84/usr/bin/php artisan acadence:create-registrar` in an interactive terminal for the initial registrar. Enter the account password at the hidden prompt. Production seeding creates reference records and roles.
 6. Check HTTPS, `/up`, the sign-in page and an authenticated request. Queue an export and verify the next cron run completes it.
+
+## Redeploy and seed the live demo
+
+Back up the existing database and site files. Apply the release archive over the site while keeping the private `acadence/.env`, its app key, and `acadence/storage/`. From the domain directory, run:
+
+```sh
+/bin/sh acadence/release.sh --demo
+```
+
+The release script applies pending migrations, runs Laravel's full `DatabaseSeeder`, and rebuilds the configuration cache. The full demo seed includes the sample registrar and professor accounts, curriculum, offerings, faculty designations, availability, and workload. Existing account passwords are preserved. The script uses the release's production dependencies and does not reset the database. Check `/up` and sign in with the seeded registrar to verify the deployment.
+
+For a non-demo site, run `/bin/sh acadence/release.sh` to seed reference data only.

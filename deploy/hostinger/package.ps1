@@ -55,7 +55,7 @@ try {
         New-Item -ItemType Directory -Path (Join-Path $app $dir) -Force | Out-Null
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'public/index.php'), (Join-Path $PSScriptRoot 'public/.htaccess') -Destination $public
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'cron.sh'), (Join-Path $PSScriptRoot 'start.sh'), (Join-Path $PSScriptRoot 'shared.env.example') -Destination $app
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'cron.sh'), (Join-Path $PSScriptRoot 'start.sh'), (Join-Path $PSScriptRoot 'release.sh'), (Join-Path $PSScriptRoot 'shared.env.example') -Destination $app
 
     $env:COMPOSER_CACHE_DIR = Join-Path $stage 'composer-cache'
     Push-Location $app

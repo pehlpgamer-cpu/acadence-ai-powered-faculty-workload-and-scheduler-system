@@ -33,9 +33,10 @@ class UserSeeder extends Seeder
         ];
 
         foreach ($users as $user) {
-            $model = User::query()->create([
-                'name' => $user['name'],
+            $model = User::query()->firstOrCreate([
                 'email' => $user['email'],
+            ], [
+                'name' => $user['name'],
                 'password' => $user['password'],
             ]);
 
@@ -50,7 +51,7 @@ class UserSeeder extends Seeder
             'name' => $name,
             'email' => $email,
             'password' => Hash::make($password),
-            'email_verified_at' => fake()->dateTime('now'),
+
             'role' => $role,
         ];
     }

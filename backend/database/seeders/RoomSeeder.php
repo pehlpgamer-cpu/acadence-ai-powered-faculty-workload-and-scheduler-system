@@ -14,7 +14,7 @@ class RoomSeeder extends Seeder
         ];
 
         foreach ($rooms as $room) {
-            Room::factory()->create([
+            Room::query()->firstOrCreate(['id' => $room['id']], [
                 'id' => $room['id'],
                 'name' => $room['name'],
                 'room_type_id' => $room['room_type_id'],

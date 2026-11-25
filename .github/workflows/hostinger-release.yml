@@ -35,7 +35,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: dom, gd, mbstring, xml, zip
+          extensions: dom, fileinfo, gd, mbstring, xml, zip
           tools: composer:v2
           coverage: none
       - name: Install frontend dependencies
@@ -49,7 +49,7 @@ jobs:
 
           $archive = [System.IO.Compression.ZipFile]::OpenRead($output)
           try {
-              foreach ($file in 'public_html/index.html', 'public_html/.htaccess', 'acadence/vendor/autoload.php', 'acadence/start.sh') {
+              foreach ($file in 'public_html/index.html', 'public_html/.htaccess', 'acadence/vendor/autoload.php', 'acadence/start.sh', 'acadence/release.sh', 'acadence/database/seeders/DatabaseSeeder.php', 'acadence/database/seeders/UserSeeder.php', 'acadence/database/seeders/BuildingSeeder.php', 'acadence/database/seeders/RoomSeeder.php') {
                   if (-not $archive.GetEntry($file)) {
                       throw "Release is missing $file."
                   }

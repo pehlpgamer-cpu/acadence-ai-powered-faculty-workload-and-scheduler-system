@@ -18,9 +18,7 @@ if [ ! -f "$installed" ]; then
         if ! grep -q '^APP_KEY=.' .env; then
             "$php" artisan key:generate --force --no-interaction
         fi
-        "$php" artisan migrate --force --no-interaction
-        "$php" artisan db:seed --class=ProductionSeeder --force --no-interaction
-        "$php" artisan config:cache --no-interaction
+        /bin/sh ./release.sh
         touch "$installed"
     ) 9>storage/framework/hostinger-install.lock
 fi

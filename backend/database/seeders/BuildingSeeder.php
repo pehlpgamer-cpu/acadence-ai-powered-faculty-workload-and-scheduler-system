@@ -19,7 +19,7 @@ class BuildingSeeder extends Seeder
         ];
 
         foreach ($buildings as $building) {
-            Building::factory()->create([
+            Building::query()->firstOrCreate(['name' => $building['name']], [
                 'id' => $building['id'],
                 'name' => $building['name'],
                 'floors' => $building['floors'],
