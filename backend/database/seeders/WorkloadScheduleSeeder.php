@@ -24,6 +24,18 @@ use Illuminate\Support\Str;
 
 class WorkloadScheduleSeeder extends Seeder
 {
+    public const DEMO_FACULTY_NAMES = [
+        'social' => 'Instructor X',
+        'melendres' => 'Melendres, U.',
+        'rodriguez' => 'Rodriguez, Er.',
+        'binay' => 'Binay, G.',
+        'cabrera' => 'Cabrera, C.',
+        'deguzman' => 'De Guzman, P.',
+        'reyes' => 'Ariana Reyes',
+        'mendoza' => 'Leo Mendoza',
+        'santos' => 'Mika Santos',
+    ];
+
     // Screenshot timings follow the colored blocks. Unlabeled rooms, the abbreviated
     // Friday research methods block, and ITE 311's blank units use demo assumptions.
     private const COURSES = [
@@ -118,19 +130,8 @@ class WorkloadScheduleSeeder extends Seeder
         }
 
         // Visible instructor labels are expanded only where needed. All accounts are demo accounts.
-        $facultyNames = [
-            'social' => 'Instructor X',
-            'melendres' => 'Melendres, U.',
-            'rodriguez' => 'Rodriguez, Er.',
-            'binay' => 'Binay, G.',
-            'cabrera' => 'Cabrera, C.',
-            'deguzman' => 'De Guzman, P.',
-            'reyes' => 'Ariana Reyes',
-            'mendoza' => 'Leo Mendoza',
-            'santos' => 'Mika Santos',
-        ];
         $faculty = [];
-        foreach ($facultyNames as $key => $name) {
+        foreach (self::DEMO_FACULTY_NAMES as $key => $name) {
             $user = User::query()->firstOrCreate(
                 ['email' => "demo.{$key}@example.test"],
                 ['name' => $name, 'password' => Str::random(48)],

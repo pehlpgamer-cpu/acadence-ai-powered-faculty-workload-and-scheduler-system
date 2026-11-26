@@ -44,3 +44,13 @@ Back up the existing database and site files. Apply the release archive over the
 The release script applies pending migrations, runs Laravel's full `DatabaseSeeder`, and rebuilds the configuration cache. The full demo seed includes the sample registrar and professor accounts, curriculum, offerings, faculty designations, availability, and workload. Existing account passwords are preserved. The script uses the release's production dependencies and does not reset the database. Check `/up` and sign in with the seeded registrar to verify the deployment.
 
 For a non-demo site, run `/bin/sh acadence/release.sh` to seed reference data only.
+
+### Set up demo faculty logins
+
+The nine `demo.*@example.test` accounts start with random passwords. After deploying this release and seeding the demo, run the following from the domain directory in an interactive SSH session:
+
+```sh
+/opt/alt/php84/usr/bin/php acadence/artisan acadence:set-demo-faculty-password demo.social@example.test
+```
+
+Enter and confirm a unique password at the hidden prompts. Repeat for the accounts you want to enable using the prefixes `demo.social`, `demo.melendres`, `demo.rodriguez`, `demo.binay`, `demo.cabrera`, `demo.deguzman`, `demo.reyes`, `demo.mendoza`, and `demo.santos` with the suffix `@example.test`. Setting a new password revokes the account's existing API tokens. Future runs of the demo seeder preserve the password you set.
