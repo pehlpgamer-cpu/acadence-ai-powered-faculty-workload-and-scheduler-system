@@ -81,6 +81,17 @@ jobs:
           } finally {
               $archive.Dispose()
           }
+
+          $verified = Join-Path $env:RUNNER_TEMP 'acadence-verified-release'
+          New-Item -ItemType Directory -Path $verified | Out-Null
+          php ./deploy/hostinger/deploy.php extract $output $verified
+          if ($LASTEXITCODE -ne 0) {
+              throw 'The release archive failed the Hostinger receiver checks.'
+          }
+          php ./deploy/hostinger/deploy.php assets (Join-Path $verified 'public_html')
+          if ($LASTEXITCODE -ne 0) {
+              throw 'The release entry page references missing assets.'
+          }
       - uses: actions/upload-artifact@v7
         with:
           path: ${{ runner.temp }}/acadence-hostinger.zip
