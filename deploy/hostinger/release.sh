@@ -17,6 +17,9 @@ fi
 
 test -s .env
 "$php" artisan config:clear --no-interaction
+if [ -n "${ACADENCE_MIGRATION_MARKER:-}" ]; then
+    touch "$ACADENCE_MIGRATION_MARKER"
+fi
 "$php" artisan migrate --force --no-interaction
 "$php" artisan db:seed --class="$seeder" --force --no-interaction
 "$php" artisan config:cache --no-interaction

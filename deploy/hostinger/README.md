@@ -4,9 +4,34 @@ Hostinger serves the built React app and Laravel API from the same HTTPS subdoma
 
 ## Build from GitHub Actions
 
-Once the workflow is on the default branch, open **Actions → Build Hostinger release → Run workflow**. The workflow also builds on relevant pushes and pull requests to `master`.
+Open **Actions → Build Hostinger release → Run workflow** and select `master`. The **package** operation builds `acadence-hostinger.zip` from the locked dependencies and publishes it as an artifact. Relevant pushes and pull requests also build and test the release. The **preflight** and **deploy** operations are available for `master`.
 
-Download `acadence-hostinger.zip` from the workflow run. This workflow builds and verifies the release archive using the locked dependencies. Applying the archive to Hostinger requires a deployment connection or a manual upload.
+## Enable auto-deploy on the existing site
+
+1. Confirm that the target is `acadence.projectsmiledentalclinic.com` and take an initial site and database backup. With an existing administrator SSH session or the Hostinger File Manager terminal, install `deploy.sh` and `deploy.php` in `$HOME/domains/acadence.projectsmiledentalclinic.com/.acadence-deploy`. Set the directory to mode `700` and the files to `600`. The receiver is outside `public_html` and is installed independently of application releases. Reinstall these two trusted files manually whenever they change.
+2. Generate a dedicated Ed25519 key pair for GitHub Actions. Add the public key to the hosting user's `~/.ssh/authorized_keys` with the forced command below. Keep any existing keys. Use mode `700` for `~/.ssh` and `600` for `authorized_keys`. Use the absolute receiver path shown below for this site. Test that the dedicated key rejects a command such as `whoami`.
+
+   ```text
+   restrict,command="/bin/bash /home/u317918921/domains/acadence.projectsmiledentalclinic.com/.acadence-deploy/deploy.sh" ssh-ed25519 PUBLIC_KEY_DATA acadence-github-actions
+   ```
+
+3. Replace the existing **Acadence** hPanel cron command with the following command, keeping its every-minute schedule. Keep one Acadence cron job and let any in-flight worker finish before the first release. The wrapper invokes `acadence/start.sh`, shares the deployment lock, and records when cron runs. Keep other sites' cron jobs in place.
+
+   ```sh
+   /bin/bash /home/u317918921/domains/acadence.projectsmiledentalclinic.com/.acadence-deploy/deploy.sh cron
+   ```
+
+4. Set GitHub Actions variables `HOSTINGER_SSH_HOST`, `HOSTINGER_SSH_PORT`, `HOSTINGER_SSH_USER`, and `HOSTINGER_SSH_KNOWN_HOSTS`. Use the SSH details from hPanel. The final variable contains the full OpenSSH `known_hosts` line for the endpoint, for example `[server-ip]:65002 ssh-ed25519 SERVER_PUBLIC_KEY`. Verify the line's SHA-256 fingerprint against hPanel before saving it. Put the private deploy key in `HOSTINGER_SSH_KEY` in the `hostinger-production` environment, restricted to `master` where supported. Use a repository Actions secret if environment secrets are unavailable. Keep `HOSTINGER_AUTO_DEPLOY` unset during setup.
+5. Run **preflight** on `master`. It checks the live paths, SSH, cron, required tools, installed key, database connectivity, and `/up`. Confirm the first live update, run **deploy** on `master`, and verify sign-in and an authenticated request in Acadence. Queue a small export and confirm it completes on the next cron run.
+6. Set `HOSTINGER_AUTO_DEPLOY=true` as a **repository Actions variable** and verify the next relevant push to `master` deploys its own ZIP. Set the variable to `false` to pause new automatic deployments. The workflow summary logs the commit and the private backup path.
+
+### Recover or retry a release
+
+The receiver preserves `acadence/.env`, `acadence/storage/`, and files outside the managed web entry points and `assets/`. It keeps the latest successful release's recovery backup and any newer failed attempts until the next successful release. It backs up MariaDB on Hostinger immediately before a release with pending migrations. Use SSH to examine backups in `.acadence-deploy/backup.*`.
+
+- A failure before migration starts restores the previous code and exits maintenance mode when rollback succeeds. Fix the cause and rerun the latest deploy job or dispatch a new **deploy** run from `master`.
+- If migration started and the release failed, `recovery-required` blocks deployments and cron and identifies the backup directory. Inspect the release logs, the backup, and `artisan migrate:status` before deciding whether to finish the migration or restore. Restore the database only after deciding how to handle changes made after the backup. Once the correct code and schema are verified, run `artisan up`, clear `recovery-required` under the shared deployment lock, and verify the next cron run.
+- If a job was interrupted, use the same recovery procedure. `code.tar.gz` contains `acadence/` and the managed `public_html/` files. Restore application code while preserving `.env` and `storage/` and preserve non-managed web files. The normal release script seeds reference data. Use the separate manual demo procedure below for sample data.
 
 ## Build the ZIP
 

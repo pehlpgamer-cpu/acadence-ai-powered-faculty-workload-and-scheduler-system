@@ -2,6 +2,12 @@ name: Build Hostinger release
 
 on:
   workflow_dispatch:
+    inputs:
+      operation:
+        description: Hostinger operation
+        type: choice
+        default: package
+        options: [package, preflight, deploy]
   push:
     branches: [master]
     paths:
@@ -21,6 +27,19 @@ permissions:
   contents: read
 
 jobs:
+  verify-deployer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: zip
+          coverage: none
+      - run: bash deploy/hostinger/tests/deploy.test.sh
+
   package:
     runs-on: windows-latest
     steps:
@@ -68,3 +87,56 @@ jobs:
           archive: false
           if-no-files-found: error
           retention-days: 7
+
+  deploy:
+    needs: [package, verify-deployer]
+    if: >-
+      github.ref == 'refs/heads/master' &&
+      ((github.event_name == 'push' && vars.HOSTINGER_AUTO_DEPLOY == 'true') ||
+       (github.event_name == 'workflow_dispatch' && inputs.operation != 'package'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: acadence-hostinger-production
+      cancel-in-progress: false
+    environment: hostinger-production
+    steps:
+      - uses: actions/download-artifact@v8
+        if: inputs.operation != 'preflight'
+        with:
+          name: acadence-hostinger.zip
+          path: ${{ runner.temp }}/acadence-release
+      - name: Run Hostinger operation
+        shell: bash
+        env:
+          OPERATION: ${{ inputs.operation || 'deploy' }}
+          HOSTINGER_SSH_HOST: ${{ vars.HOSTINGER_SSH_HOST }}
+          HOSTINGER_SSH_PORT: ${{ vars.HOSTINGER_SSH_PORT }}
+          HOSTINGER_SSH_USER: ${{ vars.HOSTINGER_SSH_USER }}
+          HOSTINGER_SSH_KNOWN_HOSTS: ${{ vars.HOSTINGER_SSH_KNOWN_HOSTS }}
+          HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          : "${HOSTINGER_SSH_HOST:?}" "${HOSTINGER_SSH_PORT:?}" "${HOSTINGER_SSH_USER:?}"
+          : "${HOSTINGER_SSH_KNOWN_HOSTS:?}" "${HOSTINGER_SSH_KEY:?}"
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$HOSTINGER_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$HOSTINGER_SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          unset HOSTINGER_SSH_KEY
+          connection=(ssh -T -p "$HOSTINGER_SSH_PORT" -i "$ssh_dir/key"
+            -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+            -o "UserKnownHostsFile=$ssh_dir/known_hosts" -o GlobalKnownHostsFile=/dev/null
+            -o UpdateHostKeys=no -o ConnectTimeout=15
+            -o ServerAliveInterval=15 -o ServerAliveCountMax=3
+            "$HOSTINGER_SSH_USER@$HOSTINGER_SSH_HOST")
+          if [[ "$OPERATION" == preflight ]]; then
+            "${connection[@]}" preflight </dev/null
+          elif [[ "$OPERATION" == deploy ]]; then
+            archive="$RUNNER_TEMP/acadence-release/acadence-hostinger.zip"
+            hash=$(sha256sum "$archive")
+            "${connection[@]}" "deploy $GITHUB_RUN_NUMBER $GITHUB_SHA ${hash%% *}" < "$archive"
+          else
+            exit 2
+          fi
