@@ -60,6 +60,13 @@ export function fieldErrors(error: unknown): Record<string, string> {
   )
 }
 
+/** All Laravel validation messages, including multiple issues under the same field. */
+export function validationMessages(error: unknown): string[] {
+  if (!axios.isAxiosError(error) || error.response?.status !== 422) return []
+  const errors = error.response.data?.errors as Record<string, string[]> | undefined
+  return Object.values(errors ?? {}).flat()
+}
+
 export function errorMessage(error: unknown) {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status

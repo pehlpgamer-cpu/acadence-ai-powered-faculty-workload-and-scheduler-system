@@ -3,10 +3,14 @@
 declare(strict_types=1);
 
 use App\Models\AcademicTerm;
-use App\Models\CourseOffering;
+use App\Models\CollegeSection;
+use App\Models\Course;
 use App\Models\FacultyDesignation;
+use App\Models\Program;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 
 test('publishing enforces workload limits and freezes policy values across draft revisions', function (): void {
@@ -50,8 +54,24 @@ test('publishing enforces workload limits and freezes policy values across draft
         ->assertJsonCount(2, 'snapshot.faculty_workloads.0.research.activities');
     $this->postJson("$versions/$version/archive")->assertNoContent();
 
-    CourseOffering::factory()->create(['academic_term_id' => $term->id]);
-    $this->postJson("$versions/$revision/publish")->assertUnprocessable()->assertJsonValidationErrors('course_offerings');
+    $program = Program::factory()->create(['code' => 'BSIT']);
+    $section = CollegeSection::factory()->create([
+        'academic_term_id' => $term->id, 'program_id' => $program->id, 'college_year' => 1, 'section_code' => 'F1',
+    ]);
+    foreach (['IT101' => 120, 'IT102' => 180] as $code => $minutes) {
+        $course = Course::factory()->create([
+            'course_code' => $code, 'lecture_minutes' => $minutes, 'laboratory_minutes' => 0,
+        ]);
+        DB::table('course_offerings')->insert([
+            'id' => Str::uuid(), 'academic_term_id' => $term->id,
+            'college_section_id' => $section->id, 'course_id' => $course->id,
+        ]);
+    }
+    $this->postJson("$versions/$revision/publish")->assertUnprocessable()->assertJsonPath('errors.course_offerings', [
+        'IT101 for BSIT 1-F1 needs 120 more minutes per week (0 of 120 scheduled).',
+        'IT102 for BSIT 1-F1 needs 180 more minutes per week (0 of 180 scheduled).',
+    ]);
+    $this->getJson("$versions/$revision")->assertOk()->assertJsonPath('status', 'draft');
 
     Sanctum::actingAs($faculty);
     $this->getJson("$versions/$version")->assertForbidden();

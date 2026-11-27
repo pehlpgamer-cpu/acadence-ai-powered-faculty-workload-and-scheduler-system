@@ -10,7 +10,7 @@ import { QueryContent } from '#/components/common/QueryContent'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { useCan } from '#/hooks/use-auth'
-import { api, errorMessage, type Page } from '#/lib/api'
+import { api, errorMessage, httpStatus, validationMessages, type Page } from '#/lib/api'
 import { Abilities } from '#/lib/auth'
 
 export const Route = createFileRoute('/_app/schedule-versions')({
@@ -72,10 +72,18 @@ function TermVersions({ termId, readOnly }: { termId: string; readOnly: boolean 
       await client.invalidateQueries({ queryKey: ['schedule-versions', termId] })
     },
   })
+  const issues = [...new Set(validationMessages(action.error))]
+  const rejected = httpStatus(action.error) === 422
+  const publishing = action.variables?.endsWith('/publish')
 
   return (
     <section className="space-y-4 rounded-lg border p-4">
-      {action.error && <FormAlert message={errorMessage(action.error)} />}
+      {action.error && (
+        <FormAlert
+          message={rejected ? (publishing ? 'Unable to publish this draft.' : 'Unable to update this workload version.') : errorMessage(action.error)}
+          details={issues}
+        />
+      )}
       <QueryContent query={versions} loadingLabel="Loading workload versions">
         {({ data, last_page }) => (
           <>

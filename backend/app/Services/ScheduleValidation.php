@@ -99,15 +99,19 @@ final class ScheduleValidation
 
     public static function assertContactTime(string $termId): void
     {
-        $incomplete = CourseOffering::query()->forTerm($termId)->with(['course', 'workloadSchedules'])
+        $incomplete = CourseOffering::query()->forTerm($termId)->with(['course', 'collegeSection.program', 'workloadSchedules'])
             ->get()->filter(fn (CourseOffering $offering) => $offering->scheduled_minutes < $offering->required_minutes);
 
         if ($incomplete->isNotEmpty()) {
             throw ValidationException::withMessages([
                 'course_offerings' => $incomplete->map(fn (CourseOffering $offering) => sprintf(
-                    'Offering %s requires %d minutes and has %d scheduled.',
-                    $offering->id, $offering->required_minutes, $offering->scheduled_minutes,
-                ))->values()->all(),
+                    '%s for %s needs %d more minutes per week (%d of %d scheduled).',
+                    $offering->course?->course_code ?? $offering->id,
+                    $offering->collegeSection?->label ?? $offering->college_section_id,
+                    $offering->required_minutes - $offering->scheduled_minutes,
+                    $offering->scheduled_minutes,
+                    $offering->required_minutes,
+                ))->sort()->values()->all(),
             ]);
         }
     }
